@@ -142,6 +142,12 @@ function markersFor(direction: FlowEdgeData['direction'], arrow: ArrowStyle, col
   }
 }
 
+function englishFlowchartTitle(title: string, fallbackIndex = 1): string {
+  const swedishPrefix = /^Flödesschema\s*(\d*)$/i.exec(title.trim())
+  if (swedishPrefix) return `Flowchart ${swedishPrefix[1] || fallbackIndex}`
+  return title.trim() || `Flowchart ${fallbackIndex}`
+}
+
 function readSavedFlowcharts(): SavedFlowchartDocument {
   try {
     const stored =
@@ -161,10 +167,14 @@ function readSavedFlowcharts(): SavedFlowchartDocument {
           )
         : []
       if (document.version === 2 && boards.length > 0) {
-        const activeBoardId = boards.some((board) => board.id === document.activeBoardId)
+        const normalizedBoards = boards.map((board, index) => ({
+          ...board,
+          title: englishFlowchartTitle(board.title, index + 1),
+        }))
+        const activeBoardId = normalizedBoards.some((board) => board.id === document.activeBoardId)
           ? document.activeBoardId!
-          : boards[0].id
-        return { version: 2, activeBoardId, boards }
+          : normalizedBoards[0].id
+        return { version: 2, activeBoardId, boards: normalizedBoards }
       }
     }
     const legacy =
@@ -180,7 +190,7 @@ function readSavedFlowcharts(): SavedFlowchartDocument {
       ) {
         const migrated: SavedFlowchart = {
           id: 'board-1',
-          title: board.title,
+          title: englishFlowchartTitle(board.title),
           nodes: board.nodes as FlowNode[],
           edges: board.edges as FlowEdge[],
         }
@@ -192,7 +202,7 @@ function readSavedFlowcharts(): SavedFlowchartDocument {
   }
   const firstBoard: SavedFlowchart = {
     id: 'board-1',
-    title: 'Flödesschema 1',
+    title: 'Flowchart 1',
     nodes: [],
     edges: [],
   }
@@ -275,7 +285,8 @@ function FlowchartWorkspace({ language }: { language: string }) {
   const [connectFromId, setConnectFromId] = useState<string | null>(null)
   const canvasRef = useRef<HTMLDivElement>(null)
   const { screenToFlowPosition } = useReactFlow<FlowNode, FlowEdge>()
-  const isSwedish = language === 'sv'
+  void language
+  const isSwedish = false
   const selectedNode = nodes.find((node) => node.selected)
   const selectedEdge = edges.find((edge) => edge.selected)
   const canUndo = undoStack.current.length > 0
