@@ -58,6 +58,7 @@ import {
   attributeControlChart,
   cusumControlChart,
   ewmaControlChart,
+  zoneControlChart,
   zMrControlChart,
 } from '../quality/advancedControlCharts'
 import { analyzeAttributeAgreement } from '../quality/attributeAgreement'
@@ -66,6 +67,7 @@ import { oneSampleEquivalence, twoSampleEquivalence, pairedEquivalence } from '.
 import { logisticRegression } from '../stats/logisticRegression'
 import { poissonRegression } from '../stats/poissonRegression'
 import { principalComponentAnalysis, kMeans } from '../stats/multivariate'
+import { coxProportionalHazards } from '../stats/coxRegression'
 
 const api = {
   describe,
@@ -123,6 +125,7 @@ const api = {
   cusumControlChart,
   ewmaControlChart,
   zMrControlChart,
+  zoneControlChart,
   analyzeAttributeAgreement,
   oneSampleEquivalence,
   twoSampleEquivalence,
@@ -131,6 +134,7 @@ const api = {
   poissonRegression,
   principalComponentAnalysis,
   kMeans,
+  coxProportionalHazards,
   ryanJoiner,
   exactMannWhitney,
 }

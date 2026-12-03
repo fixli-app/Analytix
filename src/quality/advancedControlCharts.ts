@@ -75,6 +75,21 @@ export interface ZMrMovingRangePoint {
   signal: boolean
 }
 
+export interface ZoneControlChartPoint {
+  observation: number
+  value: number
+  zone: 'A+' | 'B+' | 'C+' | 'C-' | 'B-' | 'A-' | 'C'
+  signalRules: string[]
+}
+
+export interface ZoneControlChartResult {
+  count: number
+  centerLine: number
+  sigma: number
+  points: ZoneControlChartPoint[]
+  signals: { observation: number; rules: string[] }[]
+}
+
 export interface ZMrControlChartResult {
   count: number
   target: number
@@ -89,7 +104,86 @@ export type AdvancedControlChartResult =
   | { kind: 'attribute'; result: AttributeControlChartResult }
   | { kind: 'cusum'; result: CusumControlChartResult }
   | { kind: 'ewma'; result: EwmaControlChartResult }
+  | { kind: 'zone'; result: ZoneControlChartResult }
   | { kind: 'zmr'; result: ZMrControlChartResult }
+
+export function zoneControlChart(
+  values: readonly (number | null | undefined)[],
+  target: number | null = null,
+  sigma: number | null = null,
+): ZoneControlChartResult {
+  const complete = values
+    .map((value, index) => ({ observation: index + 1, value }))
+    .filter(
+      (point): point is { observation: number; value: number } =>
+        point.value !== null && point.value !== undefined && Number.isFinite(point.value),
+    )
+  if (complete.length < 8) throw new Error('Zone chart requires at least 8 complete observations.')
+  const centerLine = target ?? mean(complete.map((point) => point.value))
+  const sampleVariance =
+    complete.reduce((sum, point) => sum + (point.value - centerLine) ** 2, 0) /
+    (complete.length - 1)
+  if (sigma !== null && (!Number.isFinite(sigma) || sigma <= 0)) {
+    throw new Error('Zone chart sigma must be finite and greater than 0.')
+  }
+  const dispersion = sigma ?? Math.sqrt(sampleVariance)
+  if (dispersion === 0) throw new Error('Zone chart requires varying observations.')
+
+  const points = complete.map((point) => {
+    const z = (point.value - centerLine) / dispersion
+    let zone: ZoneControlChartPoint['zone']
+    if (z > 2) zone = 'A+'
+    else if (z > 1) zone = 'B+'
+    else if (z > 0) zone = 'C+'
+    else if (z < -2) zone = 'A-'
+    else if (z < -1) zone = 'B-'
+    else if (z < 0) zone = 'C-'
+    else zone = 'C'
+    return { observation: point.observation, value: point.value, zone, signalRules: [] as string[] }
+  })
+
+  for (let index = 0; index < points.length; index += 1) {
+    const rules: string[] = []
+    if (index >= 7) {
+      const side = points[index - 7].zone.endsWith('+')
+        ? '+'
+        : points[index - 7].zone.endsWith('-')
+          ? '-'
+          : ''
+      if (side && points.slice(index - 7, index + 1).every((point) => point.zone.endsWith(side))) {
+        rules.push('8 points on one side')
+      }
+    }
+    if (index >= 4) {
+      for (const side of ['+', '-'] as const) {
+        const window = points.slice(index - 4, index + 1)
+        const outsideC = window.filter(
+          (point) =>
+            point.zone.endsWith(side) && (point.zone.startsWith('A') || point.zone.startsWith('B')),
+        )
+        if (outsideC.length >= 4) rules.push('4 of 5 beyond 1 sigma')
+      }
+    }
+    if (index >= 2) {
+      for (const side of ['+', '-'] as const) {
+        const window = points.slice(index - 2, index + 1)
+        if (
+          window
+            .filter((point) => point.zone.startsWith('A'))
+            .filter((point) => point.zone.endsWith(side)).length >= 2
+        ) {
+          rules.push('2 of 3 in Zone A')
+        }
+      }
+    }
+    points[index].signalRules = rules
+  }
+
+  const signals = points
+    .filter((point) => point.signalRules.length > 0)
+    .map((point) => ({ observation: point.observation, rules: point.signalRules }))
+  return { count: complete.length, centerLine, sigma: dispersion, points, signals }
+}
 
 export function zMrControlChart(
   values: readonly (number | null | undefined)[],

@@ -68,6 +68,8 @@ import type { RyanJoinerResult } from './stats/ryanJoiner'
 import type { LogisticRegressionResult } from './stats/logisticRegression'
 import type { PoissonRegressionResult } from './stats/poissonRegression'
 import type { PcaResult, KMeansResult } from './stats/multivariate'
+import type { CoxRegressionResult } from './stats/coxRegression'
+import { CoxRegressionDialog } from './dialogs/CoxRegressionDialog'
 import { RyanJoinerDialog } from './dialogs/RyanJoinerDialog'
 import { GeneralizedRegressionDialog } from './dialogs/GeneralizedRegressionDialog'
 import { MultivariateDialog } from './dialogs/MultivariateDialog'
@@ -223,6 +225,7 @@ const menuContent: Record<string, string[]> = {
     'generalizedRegression',
     'multivariateAnalysis',
     'survivalAnalysis',
+    'coxRegression',
     'timeSeriesAnalysis',
     'powerSampleSize',
     'nonparametricTests',
@@ -296,6 +299,7 @@ const actionLabelKeys: Record<string, string> = {
   generalizedRegression: 'generalizedRegression',
   multivariateAnalysis: 'multivariateAnalysis',
   survivalAnalysis: 'survivalAnalysis',
+  coxRegression: 'coxRegression',
   timeSeriesAnalysis: 'timeSeriesAnalysis',
   powerSampleSize: 'powerSampleSize',
   flowchartEditor: 'flowchartEditor',
@@ -334,6 +338,7 @@ interface SessionResult {
   poissonRegression?: PoissonRegressionResult
   pca?: PcaResult
   kMeans?: KMeansResult
+  coxRegression?: CoxRegressionResult
   poissonGoodnessOfFit?: PoissonGoodnessOfFitResult
   chiSquare?: ChiSquareIndependenceResult
   chiSquareGoodnessOfFit?: ChiSquareGoodnessOfFitResult
@@ -581,6 +586,10 @@ const dashboardStorageKey = 'meanstat-dashboard-blocks'
 const analysisHistoryStorageKey = 'meanstat-analysis-history'
 const analysisComparisonStorageKey = 'meanstat-analysis-comparison'
 
+function englishSheetName(name: string): string {
+  return name === 'Arbetsblad 1' ? 'Worksheet 1' : name
+}
+
 function loadAnalysisHistory(): SessionHistoryEntry[] {
   try {
     const saved = JSON.parse(localStorage.getItem(analysisHistoryStorageKey) ?? '[]')
@@ -597,6 +606,10 @@ function loadAnalysisHistory(): SessionHistoryEntry[] {
       )
       .map((entry) => ({
         ...entry,
+        source: {
+          ...entry.source,
+          sheetName: englishSheetName(entry.source.sheetName),
+        },
         result: {
           ...entry.result,
           createdAt:
@@ -830,6 +843,62 @@ function advancedControlChartGraph(
           'LCL',
           observations,
           points.map((point) => point.lowerControlLimit),
+          '#8b6555',
+          'dash',
+        ),
+      ],
+    }
+  }
+
+  if (analysis.kind === 'zone') {
+    return {
+      stableKey: analysis.result,
+      kind: 'timeSeries',
+      title: 'Zone chart',
+      xTitle: 'Observation',
+      yTitle: 'Value',
+      sampleCount: analysis.result.count,
+      cumulativeAxis: false,
+      data: [
+        {
+          type: 'scatter',
+          mode: 'lines+markers',
+          name: 'Value',
+          x: observations,
+          y: points.map((point) => point.value),
+          color: '#2f7861',
+        },
+        trace(
+          'CL',
+          observations,
+          points.map(() => analysis.result.centerLine),
+          '#e16d4c',
+        ),
+        trace(
+          '+1σ',
+          observations,
+          points.map(() => analysis.result.centerLine + analysis.result.sigma),
+          '#d2a23b',
+          'dash',
+        ),
+        trace(
+          '-1σ',
+          observations,
+          points.map(() => analysis.result.centerLine - analysis.result.sigma),
+          '#d2a23b',
+          'dash',
+        ),
+        trace(
+          '+2σ',
+          observations,
+          points.map(() => analysis.result.centerLine + 2 * analysis.result.sigma),
+          '#8b6555',
+          'dash',
+        ),
+        trace(
+          '-2σ',
+          observations,
+          points.map(() => analysis.result.centerLine - 2 * analysis.result.sigma),
           '#8b6555',
           'dash',
         ),
@@ -1314,6 +1383,7 @@ function App() {
   const [generalizedRegressionDialogOpen, setGeneralizedRegressionDialogOpen] = useState(false)
   const [multivariateDialogOpen, setMultivariateDialogOpen] = useState(false)
   const [survivalDialogOpen, setSurvivalDialogOpen] = useState(false)
+  const [coxRegressionDialogOpen, setCoxRegressionDialogOpen] = useState(false)
   const [timeSeriesDialogOpen, setTimeSeriesDialogOpen] = useState(false)
   const [powerDialogOpen, setPowerDialogOpen] = useState(false)
   const [flowchartEditorOpen, setFlowchartEditorOpen] = useState(false)
@@ -1357,7 +1427,7 @@ function App() {
       result: next,
       source: fingerprintSource(
         activeSheetId,
-        activeWorksheet?.name ?? 'Worksheet',
+        englishSheetName(activeWorksheet?.name ?? 'Worksheet'),
         visibleRowIndexes,
         columns,
         rows,
@@ -2568,6 +2638,11 @@ function App() {
               request.width,
             ),
           }
+        } else if (request.kind === 'zone') {
+          advancedControlChart = {
+            kind: 'zone',
+            result: await statsWorker.zoneControlChart(values, request.target, request.sigma),
+          }
         } else {
           advancedControlChart = {
             kind: 'zmr',
@@ -3395,6 +3470,62 @@ function App() {
     }
   }
 
+  async function runCoxRegression(
+    timeColumnId: string,
+    statusColumnId: string,
+    predictorIds: string[],
+    alpha: number,
+  ) {
+    const timeColumn = columns.find((column) => column.id === timeColumnId)
+    const statusColumn = columns.find((column) => column.id === statusColumnId)
+    const predictors = predictorIds
+      .map((id) => columns.find((column) => column.id === id))
+      .filter((column): column is SheetColumn => Boolean(column))
+    if (
+      !timeColumn ||
+      timeColumn.type !== 'numeric' ||
+      !statusColumn ||
+      statusColumn.type !== 'numeric' ||
+      timeColumn.id === statusColumn.id ||
+      predictors.length !== predictorIds.length ||
+      predictors.length === 0
+    ) {
+      setToast('Select time, status, and at least one numeric predictor.')
+      return
+    }
+    const times = rows.map((row) => {
+      const raw = row[timeColumnId]?.trim()
+      return raw ? Number(raw.replace(',', '.')) : null
+    })
+    const statuses = rows.map((row) => {
+      const raw = row[statusColumnId]?.trim()
+      return raw ? Number(raw.replace(',', '.')) : null
+    })
+    const predictorValues = predictors.map((column) => ({
+      name: column.name,
+      values: rows.map((row) => {
+        const raw = row[column.id]?.trim()
+        return raw ? Number(raw.replace(',', '.')) : null
+      }),
+    }))
+    try {
+      const result = await statsWorker.coxProportionalHazards(
+        times,
+        statuses,
+        predictorValues,
+        alpha,
+      )
+      setSession({
+        title: 'Cox proportional hazards',
+        columnName: `${timeColumn.name} · ${statusColumn.name} · ${predictors.map((column) => column.name).join(' · ')}`,
+        coxRegression: result,
+        createdAt: new Date(),
+      })
+    } catch (error) {
+      setToast(error instanceof Error ? error.message : 'Cox regression could not be completed.')
+    }
+  }
+
   async function runTimeSeriesAnalysis(columnId: string, options: TimeSeriesOptions) {
     const column = columns.find((item) => item.id === columnId)
     if (!column || column.type !== 'numeric') {
@@ -3603,6 +3734,7 @@ function App() {
     else if (action === 'generalizedRegression') setGeneralizedRegressionDialogOpen(true)
     else if (action === 'multivariateAnalysis') setMultivariateDialogOpen(true)
     else if (action === 'survivalAnalysis') setSurvivalDialogOpen(true)
+    else if (action === 'coxRegression') setCoxRegressionDialogOpen(true)
     else if (action === 'timeSeriesAnalysis') setTimeSeriesDialogOpen(true)
     else if (action === 'powerSampleSize') setPowerDialogOpen(true)
     else if (action === 'flowchartEditor') setFlowchartEditorOpen(true)
@@ -4684,7 +4816,7 @@ function App() {
                       <tr>
                         <td>Worksheet</td>
                         {comparisonEntries.map((entry) => (
-                          <td key={entry.id}>{entry.source.sheetName}</td>
+                          <td key={entry.id}>{englishSheetName(entry.source.sheetName)}</td>
                         ))}
                       </tr>
                       <tr>
@@ -7278,6 +7410,64 @@ function App() {
                   </p>
                 </section>
               )}
+              {session.coxRegression && (
+                <section className="t-test-result" aria-label="Cox proportional hazards result">
+                  <h4>Cox proportional hazards</h4>
+                  <div className="summary-grid">
+                    <div className="stat-cell">
+                      <span>Complete rows</span>
+                      <strong>{session.coxRegression.count}</strong>
+                    </div>
+                    <div className="stat-cell">
+                      <span>Events</span>
+                      <strong>{session.coxRegression.eventCount}</strong>
+                    </div>
+                    <div className="stat-cell">
+                      <span>Concordance</span>
+                      <strong>{formatValue(session.coxRegression.concordance)}</strong>
+                    </div>
+                    <div className="stat-cell">
+                      <span>Converged</span>
+                      <strong>{session.coxRegression.converged ? 'Yes' : 'No'}</strong>
+                    </div>
+                  </div>
+                  <div className="contingency-scroll">
+                    <table className="contingency-table">
+                      <thead>
+                        <tr>
+                          <th scope="col">Predictor</th>
+                          <th scope="col">Coefficient</th>
+                          <th scope="col">Hazard ratio</th>
+                          <th scope="col">SE</th>
+                          <th scope="col">z</th>
+                          <th scope="col">p-value</th>
+                          <th scope="col">95% CI</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {session.coxRegression.coefficients.map((coefficient) => (
+                          <tr key={coefficient.term}>
+                            <th scope="row">{coefficient.term}</th>
+                            <td>{formatValue(coefficient.estimate)}</td>
+                            <td>{formatValue(coefficient.hazardRatio)}</td>
+                            <td>{formatValue(coefficient.standardError)}</td>
+                            <td>{formatValue(coefficient.zStatistic)}</td>
+                            <td>{formatPValue(coefficient.pValue, language)}</td>
+                            <td>
+                              {formatValue(coefficient.confidenceInterval[0])}–
+                              {formatValue(coefficient.confidenceInterval[1])}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <p className="session-caption">
+                    Cox regression uses partial likelihood and assumes proportional hazards;
+                    independent reference verification remains outstanding.
+                  </p>
+                </section>
+              )}
               {session.survival && (
                 <section
                   className="t-test-result"
@@ -7609,7 +7799,9 @@ function App() {
                         {formatValue(
                           session.advancedControlChart.kind === 'attribute'
                             ? session.advancedControlChart.result.centerLine
-                            : session.advancedControlChart.result.target,
+                            : session.advancedControlChart.kind === 'zone'
+                              ? session.advancedControlChart.result.centerLine
+                              : session.advancedControlChart.result.target,
                         )}
                       </strong>
                     </div>
@@ -7619,21 +7811,23 @@ function App() {
                       ? `Standardiserad tvåsidig CUSUM; k = ${formatValue(session.advancedControlChart.result.referenceValue)}, h = ${formatValue(session.advancedControlChart.result.decisionInterval)}, σ = ${formatValue(session.advancedControlChart.result.sigma)}. σ och mål är användarangivna.`
                       : session.advancedControlChart.kind === 'ewma'
                         ? `EWMA λ = ${formatValue(session.advancedControlChart.result.lambda)}, L = ${formatValue(session.advancedControlChart.result.width)}, σ = ${formatValue(session.advancedControlChart.result.sigma)}. Gränser varierar med tid; σ och mål är användarangivna.`
-                        : session.advancedControlChart.kind === 'zmr'
-                          ? language === 'sv'
-                            ? `Z-MR: z = (x − mål) / σ; Z-gränser är ±3, MR-Z UCL = 3,267 × MR̄z. Mål och σ anges av användaren.`
-                            : `Z-MR: z = (x − target) / σ; Z limits are ±3, MR-Z UCL = 3.267 × MR̄z. Target and σ are user-specified.`
-                          : session.advancedControlChart.result.kind === 'pPrime' ||
-                              session.advancedControlChart.result.kind === 'uPrime'
-                            ? `Laney-justering med σz = ${formatValue(session.advancedControlChart.result.dispersionMultiplier ?? 1)} (MR̄/1,128).`
-                            : session.advancedControlChart.result.kind === 'p' ||
-                                session.advancedControlChart.result.kind === 'u'
-                              ? language === 'sv'
-                                ? 'Subgruppsspecifika 3σ-gränser använder respektive nämnare.'
-                                : 'Subgroup-specific 3σ limits use each denominator.'
-                              : language === 'sv'
-                                ? '3σ-gränser; variationens tidsstabilitet och modellantaganden har inte testats.'
-                                : '3σ limits; process stability over time and model assumptions were not tested.'}
+                        : session.advancedControlChart.kind === 'zone'
+                          ? `Zone chart: 2 of 3 in Zone A, 4 of 5 beyond 1σ, and 8 points on one side. Center = ${formatValue(session.advancedControlChart.result.centerLine)}, σ = ${formatValue(session.advancedControlChart.result.sigma)}.`
+                          : session.advancedControlChart.kind === 'zmr'
+                            ? language === 'sv'
+                              ? `Z-MR: z = (x − mål) / σ; Z-gränser är ±3, MR-Z UCL = 3,267 × MR̄z. Mål och σ anges av användaren.`
+                              : `Z-MR: z = (x − target) / σ; Z limits are ±3, MR-Z UCL = 3.267 × MR̄z. Target and σ are user-specified.`
+                            : session.advancedControlChart.result.kind === 'pPrime' ||
+                                session.advancedControlChart.result.kind === 'uPrime'
+                              ? `Laney-justering med σz = ${formatValue(session.advancedControlChart.result.dispersionMultiplier ?? 1)} (MR̄/1,128).`
+                              : session.advancedControlChart.result.kind === 'p' ||
+                                  session.advancedControlChart.result.kind === 'u'
+                                ? language === 'sv'
+                                  ? 'Subgruppsspecifika 3σ-gränser använder respektive nämnare.'
+                                  : 'Subgroup-specific 3σ limits use each denominator.'
+                                : language === 'sv'
+                                  ? '3σ-gränser; variationens tidsstabilitet och modellantaganden har inte testats.'
+                                  : '3σ limits; process stability over time and model assumptions were not tested.'}
                   </p>
                 </section>
               )}
@@ -8968,6 +9162,16 @@ function App() {
           onOpenChange={setLinearRegressionDialogOpen}
           onSubmit={(responseColumnId, predictorColumnIds, alpha, modelOptions) => {
             void runLinearRegression(responseColumnId, predictorColumnIds, alpha, modelOptions)
+          }}
+        />
+        <CoxRegressionDialog
+          open={coxRegressionDialogOpen}
+          columns={columns}
+          initialTimeColumn={numericColumns[0]?.id ?? ''}
+          initialStatusColumn={numericColumns[1]?.id ?? ''}
+          onOpenChange={setCoxRegressionDialogOpen}
+          onSubmit={(timeColumnId, statusColumnId, predictorIds, alpha) => {
+            void runCoxRegression(timeColumnId, statusColumnId, predictorIds, alpha)
           }}
         />
         <SurvivalDialog

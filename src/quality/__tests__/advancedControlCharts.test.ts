@@ -3,6 +3,7 @@ import {
   attributeControlChart,
   cusumControlChart,
   ewmaControlChart,
+  zoneControlChart,
   zMrControlChart,
 } from '../advancedControlCharts'
 
@@ -111,6 +112,22 @@ describe('ewmaControlChart', () => {
   it('validates smoothing weight and control width', () => {
     expect(() => ewmaControlChart([1, 2], 0, 1, 0, 3)).toThrow('lambda')
     expect(() => ewmaControlChart([1, 2], 0, 1, 0.2, 0)).toThrow('width')
+  })
+})
+
+describe('zoneControlChart', () => {
+  it('requires at least eight varying observations', () => {
+    expect(() => zoneControlChart([1, 2, 3])).toThrow('at least 8')
+    expect(() => zoneControlChart([1, 1, 1, 1, 1, 1, 1, 1])).toThrow('varying observations')
+  })
+
+  it('signals an eight-point run on one side', () => {
+    const result = zoneControlChart([11, 12, 13, 14, 15, 16, 17, 18], 10, 1)
+    expect(result.count).toBe(8)
+    expect(result.points.at(-1)?.zone).toBe('A+')
+    expect(result.signals.some((signal) => signal.rules.includes('8 points on one side'))).toBe(
+      true,
+    )
   })
 })
 

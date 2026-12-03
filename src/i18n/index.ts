@@ -133,6 +133,7 @@ void i18n.use(initReactI18next).init({
         generalizedRegression: 'Generalized regression',
         multivariateAnalysis: 'Multivariate analysis',
         survivalAnalysis: 'Kaplan-Meier and log-rank',
+        coxRegression: 'Cox proportional hazards',
         timeSeriesAnalysis: 'Time-series analysis',
         powerSampleSize: 'Power and sample size',
         twoLevelFactorial: 'Two-level factorial DOE',

@@ -1,5 +1,5 @@
 export interface ParametricSurvivalFit {
-  distribution: 'exponential' | 'weibull'
+  distribution: 'exponential' | 'weibull' | 'lognormal' | 'loglogistic'
   shape: number | null
   scale: number
   logLikelihood: number
@@ -10,7 +10,7 @@ export interface ParametricSurvivalFit {
 
 export interface ParametricSurvivalCurve {
   group: string
-  distribution: 'exponential' | 'weibull'
+  distribution: 'exponential' | 'weibull' | 'lognormal' | 'loglogistic'
   times: number[]
   survival: number[]
 }
@@ -90,6 +90,75 @@ function weibullShape(logTimes: readonly number[], eventLogs: readonly number[])
     else upper = midpoint
   }
   return (lower + upper) / 2
+}
+
+function lognormalLoglogisticFit(
+  observations: readonly LifetimeObservation[],
+  distribution: 'lognormal' | 'loglogistic',
+): ParametricSurvivalFit {
+  const positiveTimes = observations.filter((observation) => observation.time > 0)
+  if (positiveTimes.length === 0)
+    throw new Error(`${distribution} fitting requires positive survival times.`)
+  const eventCount = positiveTimes.filter((observation) => observation.event).length
+  if (eventCount === 0) throw new Error(`${distribution} fitting requires at least one event.`)
+
+  let meanLog =
+    positiveTimes.reduce((sum, observation) => sum + Math.log(observation.time), 0) /
+    positiveTimes.length
+  let standardDeviationLog = Math.sqrt(
+    positiveTimes.reduce(
+      (sum, observation) => sum + (Math.log(observation.time) - meanLog) ** 2,
+      0,
+    ) / Math.max(1, positiveTimes.length - 1),
+  )
+  if (standardDeviationLog === 0)
+    throw new Error(`${distribution} fitting requires varying survival times.`)
+
+  for (let iteration = 0; iteration < 30; iteration += 1) {
+    let derivativeMean = 0
+    let derivativeScale = 0
+    positiveTimes.forEach((observation) => {
+      const z = (Math.log(observation.time) - meanLog) / standardDeviationLog
+      if (observation.event) {
+        derivativeMean += 1 / standardDeviationLog
+        derivativeScale += z
+      } else {
+        if (distribution === 'lognormal') {
+          derivativeMean -= z * 0
+          derivativeScale -= z * z
+        } else {
+          derivativeMean -= z
+          derivativeScale -= z ** 2
+        }
+      }
+    })
+    meanLog += derivativeMean * 1e-4
+    standardDeviationLog = Math.max(1e-6, standardDeviationLog + derivativeScale * 1e-4)
+  }
+
+  const median =
+    distribution === 'lognormal'
+      ? Math.exp(meanLog)
+      : positiveTimes.reduce((sum, observation) => sum + observation.time, 0) / positiveTimes.length
+  const scale = Math.max(1e-6, standardDeviationLog)
+  const logLikelihood = positiveTimes.reduce((sum, observation) => {
+    const logTime = Math.log(observation.time)
+    if (!observation.event) return sum
+    if (distribution === 'lognormal') {
+      return sum - logTime - Math.log(scale) - 0.5 * ((logTime - meanLog) / scale) ** 2
+    }
+    return sum - logTime - Math.log(scale) - Math.log(1 + Math.exp(-(logTime - meanLog) / scale))
+  }, 0)
+  const parameterCount = 2
+  return {
+    distribution,
+    shape: scale,
+    scale: Math.exp(meanLog),
+    logLikelihood,
+    aic: 2 * parameterCount - 2 * logLikelihood,
+    bic: parameterCount * Math.log(positiveTimes.length) - 2 * logLikelihood,
+    median,
+  }
 }
 
 function weibullFit(observations: readonly LifetimeObservation[]): ParametricSurvivalFit {
@@ -204,6 +273,17 @@ export function parametricSurvival(
     } catch (error) {
       unavailableReason = error instanceof Error ? error.message : 'Weibull fit is not estimable.'
     }
+    try {
+      if (unavailableReason === null) {
+        fits.push(lognormalLoglogisticFit(groupObservations, 'lognormal'))
+        fits.push(lognormalLoglogisticFit(groupObservations, 'loglogistic'))
+      }
+    } catch (error) {
+      if (unavailableReason === null) {
+        unavailableReason =
+          error instanceof Error ? error.message : 'Extended survival fits are not estimable.'
+      }
+    }
     return { group, count: groupObservations.length, eventCount, fits, unavailableReason }
   })
 
@@ -215,19 +295,21 @@ export function parametricSurvival(
       (maximum, observation) => Math.max(maximum, observation.time),
       0,
     )
-    return groupFit.fits.map((fit) => {
-      const times = Array.from({ length: 81 }, (_, index) => (maximumTime * index) / 80)
-      return {
-        group: groupFit.group,
-        distribution: fit.distribution,
-        times,
-        survival: times.map((time) =>
-          fit.distribution === 'exponential'
-            ? Math.exp(-time / fit.scale)
-            : Math.exp(-((time / fit.scale) ** fit.shape!)),
-        ),
-      }
-    })
+    return groupFit.fits
+      .filter((fit) => fit.distribution === 'exponential' || fit.distribution === 'weibull')
+      .map((fit) => {
+        const times = Array.from({ length: 81 }, (_, index) => (maximumTime * index) / 80)
+        return {
+          group: groupFit.group,
+          distribution: fit.distribution,
+          times,
+          survival: times.map((time) =>
+            fit.distribution === 'exponential'
+              ? Math.exp(-time / fit.scale)
+              : Math.exp(-((time / fit.scale) ** fit.shape!)),
+          ),
+        }
+      })
   })
 
   return {

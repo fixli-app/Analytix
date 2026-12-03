@@ -19,6 +19,7 @@ const methods: TimeSeriesMethod[] = [
   'movingAverage',
   'simpleExponential',
   'holt',
+  'winters',
   'acf',
 ]
 
@@ -37,6 +38,8 @@ export function TimeSeriesDialog({
   const [alpha, setAlpha] = useState('0.3')
   const [beta, setBeta] = useState('0.2')
   const [maxLag, setMaxLag] = useState('12')
+  const [seasonLength, setSeasonLength] = useState('4')
+  const [gamma, setGamma] = useState('0.2')
   const isSwedish = language === 'sv'
 
   useEffect(() => {
@@ -48,6 +51,8 @@ export function TimeSeriesDialog({
     setAlpha('0.3')
     setBeta('0.2')
     setMaxLag('12')
+    setSeasonLength('4')
+    setGamma('0.2')
   }, [initialColumn, open])
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -62,6 +67,13 @@ export function TimeSeriesDialog({
       options.forecastHorizon = Number(forecastHorizon)
     }
     if (method === 'holt') options.beta = Number(beta)
+    if (method === 'winters') {
+      options.alpha = Number(alpha)
+      options.beta = Number(beta)
+      options.gamma = Number(gamma)
+      options.seasonLength = Number(seasonLength)
+      options.forecastHorizon = Number(forecastHorizon)
+    }
     if (method === 'acf') options.maxLag = Number(maxLag)
     onSubmit(columnId, options)
     onOpenChange(false)
@@ -74,6 +86,7 @@ export function TimeSeriesDialog({
       movingAverage: ['Glidande medelvärde', 'Moving average'],
       simpleExponential: ['Enkel exponentiell utjämning', 'Simple exponential smoothing'],
       holt: ['Holt (nivå + trend)', 'Holt (level + trend)'],
+      winters: ['Winters säsongsutjämning', 'Winters seasonal smoothing'],
       acf: ['ACF / PACF', 'ACF / PACF'],
     }
     return labels[value][isSwedish ? 0 : 1]
@@ -132,7 +145,8 @@ export function TimeSeriesDialog({
             {(method === 'linearTrend' ||
               method === 'quadraticTrend' ||
               method === 'simpleExponential' ||
-              method === 'holt') && (
+              method === 'holt' ||
+              method === 'winters') && (
               <label className="dialog-field">
                 <span>{isSwedish ? 'Prognossteg' : 'Forecast horizon'}</span>
                 <input
@@ -158,7 +172,7 @@ export function TimeSeriesDialog({
                 />
               </label>
             )}
-            {(method === 'simpleExponential' || method === 'holt') && (
+            {(method === 'simpleExponential' || method === 'holt' || method === 'winters') && (
               <label className="dialog-field">
                 <span>α</span>
                 <input
@@ -172,7 +186,7 @@ export function TimeSeriesDialog({
                 />
               </label>
             )}
-            {method === 'holt' && (
+            {(method === 'holt' || method === 'winters') && (
               <label className="dialog-field">
                 <span>β</span>
                 <input
@@ -185,6 +199,34 @@ export function TimeSeriesDialog({
                   required
                 />
               </label>
+            )}
+            {method === 'winters' && (
+              <>
+                <label className="dialog-field">
+                  <span>γ</span>
+                  <input
+                    type="number"
+                    min="0.0001"
+                    max="1"
+                    step="any"
+                    value={gamma}
+                    onChange={(event) => setGamma(event.target.value)}
+                    required
+                  />
+                </label>
+                <label className="dialog-field">
+                  <span>Season length</span>
+                  <input
+                    type="number"
+                    min="2"
+                    max="500"
+                    step="1"
+                    value={seasonLength}
+                    onChange={(event) => setSeasonLength(event.target.value)}
+                    required
+                  />
+                </label>
+              </>
             )}
             {method === 'acf' && (
               <label className="dialog-field">

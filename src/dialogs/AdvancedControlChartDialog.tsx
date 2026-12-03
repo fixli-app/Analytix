@@ -29,6 +29,12 @@ export type AdvancedControlChartRequest =
       width: number
     }
   | {
+      kind: 'zone'
+      columnId: string
+      target: number
+      sigma: number
+    }
+  | {
       kind: 'zmr'
       columnId: string
       target: number
@@ -44,7 +50,7 @@ interface AdvancedControlChartDialogProps {
   onSubmit: (request: AdvancedControlChartRequest) => void
 }
 
-type ChartSelection = AttributeControlChartKind | 'cusum' | 'ewma' | 'zmr'
+type ChartSelection = AttributeControlChartKind | 'cusum' | 'ewma' | 'zone' | 'zmr'
 
 const chartLabels: Record<ChartSelection, [string, string]> = {
   p: ['P-diagram', 'P chart'],
@@ -55,6 +61,7 @@ const chartLabels: Record<ChartSelection, [string, string]> = {
   uPrime: ['U′-diagram (Laney)', 'U′ chart (Laney)'],
   cusum: ['CUSUM', 'CUSUM'],
   ewma: ['EWMA', 'EWMA'],
+  zone: ['Zone-diagram', 'Zone chart'],
   zmr: ['Z-MR', 'Z-MR'],
 }
 
@@ -197,6 +204,13 @@ export function AdvancedControlChartDialog({
           lambda: smoothing,
           width: limitWidth,
         })
+      } else if (chart === 'zone') {
+        onSubmit({
+          kind: 'zone',
+          columnId: selectedCountColumn,
+          target: selectedTarget,
+          sigma: selectedSigma,
+        })
       } else {
         onSubmit({
           kind: 'zmr',
@@ -226,8 +240,8 @@ export function AdvancedControlChartDialog({
             <div>
               <Dialog.Title className="dialog-title">
                 {isSwedish
-                  ? 'Attribut-, CUSUM-, EWMA- och Z-MR-diagram'
-                  : 'Attribute, CUSUM, EWMA, and Z-MR charts'}
+                  ? 'Attribut-, CUSUM-, EWMA-, Zone- och Z-MR-diagram'
+                  : 'Attribute, CUSUM, EWMA, Zone, and Z-MR charts'}
               </Dialog.Title>
               <Dialog.Description className="dialog-description">
                 {isSwedish
@@ -308,7 +322,7 @@ export function AdvancedControlChartDialog({
                 />
               </label>
             )}
-            {(chart === 'cusum' || chart === 'ewma' || chart === 'zmr') && (
+            {(chart === 'cusum' || chart === 'ewma' || chart === 'zone' || chart === 'zmr') && (
               <div className="data-operation-grid">
                 <label className="dialog-field">
                   <span>{isSwedish ? 'Mål / centrum' : 'Target / center'}</span>

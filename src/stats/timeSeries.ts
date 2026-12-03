@@ -1,7 +1,13 @@
 import { Matrix, QrDecomposition } from 'ml-matrix'
 
 export type TimeSeriesMethod =
-  'linearTrend' | 'quadraticTrend' | 'movingAverage' | 'simpleExponential' | 'holt' | 'acf'
+  | 'linearTrend'
+  | 'quadraticTrend'
+  | 'movingAverage'
+  | 'simpleExponential'
+  | 'holt'
+  | 'winters'
+  | 'acf'
 
 export interface TimeSeriesOptions {
   method: TimeSeriesMethod
@@ -10,6 +16,8 @@ export interface TimeSeriesOptions {
   alpha?: number
   beta?: number
   maxLag?: number
+  seasonLength?: number
+  gamma?: number
 }
 
 export interface TimeSeriesPoint {
@@ -307,6 +315,61 @@ function autocorrelations(
   }))
 }
 
+function wintersSmoothing(
+  points: readonly CompletePoint[],
+  originalLength: number,
+  horizon: number,
+  seasonLength: number,
+  alpha: number,
+  beta: number,
+  gamma: number,
+): TimeSeriesResult {
+  if (!Number.isInteger(seasonLength) || seasonLength < 2 || points.length < seasonLength * 2) {
+    throw new Error('Winters smoothing requires at least two complete seasons.')
+  }
+  if ([alpha, beta, gamma].some((value) => !Number.isFinite(value) || value <= 0 || value > 1)) {
+    throw new Error('Winters smoothing parameters must be greater than 0 and at most 1.')
+  }
+  const values = points.map((point) => point.value)
+  let level = values.slice(0, seasonLength).reduce((sum, value) => sum + value, 0) / seasonLength
+  let trend = (values[seasonLength] - values[0]) / seasonLength
+  const initialSeasonals = Array.from({ length: seasonLength }, (_, index) => values[index] - level)
+  const seasonal = [...initialSeasonals]
+  const fitted: TimeSeriesPoint[] = []
+  const residuals: number[] = []
+
+  values.forEach((value, index) => {
+    const seasonIndex = index % seasonLength
+    if (index >= seasonLength) {
+      const previousLevel = level
+      const previousSeasonal = seasonal[seasonIndex]
+      level = alpha * (value - previousSeasonal) + (1 - alpha) * (level + trend)
+      trend = beta * (level - previousLevel) + (1 - beta) * trend
+      seasonal[seasonIndex] = gamma * (value - level) + (1 - gamma) * previousSeasonal
+    }
+    const fittedValue = level + trend + seasonal[seasonIndex]
+    const residual = value - fittedValue
+    fitted.push({ observation: points[index].observation, value, fitted: fittedValue, residual })
+    residuals.push(residual)
+  })
+
+  const forecasts = Array.from({ length: horizon }, (_, index) => {
+    const seasonIndex = (points.length + index) % seasonLength
+    return {
+      observation: originalLength + index + 1,
+      value: level + (index + 1) * trend + seasonal[seasonIndex],
+    }
+  })
+  const rmse = Math.sqrt(
+    residuals.reduce((sum, residual) => sum + residual ** 2, 0) / residuals.length,
+  )
+  return makeResult('winters', originalLength, values, fitted, forecasts, {
+    rootMeanSquareError: rmse,
+    smoothingParameters: { alpha, beta },
+    window: seasonLength,
+  })
+}
+
 export function analyzeTimeSeries(
   input: readonly (number | null | undefined)[],
   options: TimeSeriesOptions,
@@ -341,6 +404,17 @@ export function analyzeTimeSeries(
         horizon,
         options.alpha ?? 0.3,
         options.beta ?? 0.2,
+      )
+    case 'winters':
+      if (horizon < 1) throw new Error('Enter a forecast horizon from 1 to 100.')
+      return wintersSmoothing(
+        points,
+        input.length,
+        horizon,
+        options.seasonLength ?? 4,
+        options.alpha ?? 0.3,
+        options.beta ?? 0.2,
+        options.gamma ?? 0.2,
       )
     case 'acf': {
       if (points.length !== input.length) {
