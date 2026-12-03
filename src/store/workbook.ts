@@ -145,6 +145,9 @@ export const useWorkbookStore = create<WorkbookState>()(
         while (state.columns.some((column) => column.id === `C${nextNumber}`)) nextNumber += 1
         columnId = `C${nextNumber}`
         state.columns.push({ id: columnId, name, type: 'numeric' })
+        while (state.rows.length < values.length) {
+          state.rows.push(Object.fromEntries(state.columns.map((column) => [column.id, ''])))
+        }
         state.rows.forEach((row, index) => {
           row[columnId] = values[index] ?? ''
         })
@@ -160,6 +163,9 @@ export const useWorkbookStore = create<WorkbookState>()(
         while (state.columns.some((column) => column.id === `C${nextNumber}`)) nextNumber += 1
         columnId = `C${nextNumber}`
         state.columns.push({ id: columnId, name, type })
+        while (state.rows.length < values.length) {
+          state.rows.push(Object.fromEntries(state.columns.map((column) => [column.id, ''])))
+        }
         state.rows.forEach((row, index) => {
           row[columnId] = values[index] ?? ''
         })

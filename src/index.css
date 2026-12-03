@@ -1,11 +1,9 @@
 @import 'tailwindcss';
 
 html {
-  min-width: 360px;
   min-height: 100%;
 }
 body {
-  min-width: 360px;
   min-height: 100vh;
 }
 #root {

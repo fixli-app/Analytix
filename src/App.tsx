@@ -585,6 +585,7 @@ interface SessionHistoryEntry {
 const dashboardStorageKey = 'meanstat-dashboard-blocks'
 const analysisHistoryStorageKey = 'meanstat-analysis-history'
 const analysisComparisonStorageKey = 'meanstat-analysis-comparison'
+const activeAnalysisStorageKey = 'meanstat-active-analysis'
 
 function englishSheetName(name: string): string {
   return name === 'Arbetsblad 1' ? 'Worksheet 1' : name
@@ -1336,7 +1337,13 @@ function App() {
   const [sortDirection, setSortDirection] = useState<'ascending' | 'descending'>('ascending')
   const [session, setSessionState] = useState<SessionResult | null>(null)
   const [sessionHistory, setSessionHistory] = useState<SessionHistoryEntry[]>(loadAnalysisHistory)
-  const [activeSessionId, setActiveSessionId] = useState<string | null>(null)
+  const [activeSessionId, setActiveSessionId] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem(activeAnalysisStorageKey)
+    } catch {
+      return null
+    }
+  })
   const [comparisonIds, setComparisonIds] = useState<string[]>(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(analysisComparisonStorageKey) ?? '[]')
@@ -1410,11 +1417,14 @@ function App() {
   const [workbookReady, setWorkbookReady] = useState(false)
   const [isDeletingProject, setIsDeletingProject] = useState(false)
   const suppressNextAutosaveRef = useRef(false)
+  const analysisRequestRef = useRef(0)
+  const fileImportRequestRef = useRef(0)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const projectInputRef = useRef<HTMLInputElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
 
   function setSession(next: SessionResult | null) {
+    ++analysisRequestRef.current
     if (next === null) {
       setSessionState(null)
       setSessionHistory([])
@@ -1569,6 +1579,36 @@ function App() {
   }, [language, sessionHistory])
 
   useEffect(() => {
+    setComparisonIds((current) =>
+      current.filter((id) => sessionHistory.some((entry) => entry.id === id)),
+    )
+  }, [sessionHistory])
+
+  useEffect(() => {
+    if (sessionHistory.length === 0) {
+      setActiveSessionId(null)
+      setSessionState(null)
+      return
+    }
+    const persistedId = activeSessionId
+    const activeEntry = persistedId
+      ? sessionHistory.find((entry) => entry.id === persistedId)
+      : undefined
+    const nextEntry = activeEntry ?? sessionHistory[0]
+    if (activeSessionId !== nextEntry.id) setActiveSessionId(nextEntry.id)
+    setSessionState(nextEntry.result)
+  }, [activeSessionId, sessionHistory])
+
+  useEffect(() => {
+    try {
+      if (activeSessionId) localStorage.setItem(activeAnalysisStorageKey, activeSessionId)
+      else localStorage.removeItem(activeAnalysisStorageKey)
+    } catch {
+      return
+    }
+  }, [activeSessionId])
+
+  useEffect(() => {
     try {
       localStorage.setItem(analysisComparisonStorageKey, JSON.stringify(comparisonIds))
     } catch {
@@ -1696,6 +1736,46 @@ function App() {
       window.removeEventListener('beforeunload', flushAutosave)
     }
   }, [workbookReady])
+
+  useEffect(() => {
+    if (!menuOpen) return
+    const onPointerDown = (event: globalThis.PointerEvent) => {
+      const target = event.target
+      if (target instanceof Element && target.closest('.menubar, .menu-popover')) return
+      setMenuOpen(null)
+    }
+    const onKeyboard = (event: globalThis.KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        setMenuOpen(null)
+        document.querySelector<HTMLButtonElement>(`.menu-button[aria-expanded="false"]`)?.focus()
+        return
+      }
+      if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+      const items = Array.from(
+        document.querySelectorAll<HTMLButtonElement>('.menu-popover [role="menuitem"]'),
+      ).filter((item) => !item.disabled)
+      if (items.length === 0) return
+      event.preventDefault()
+      const currentIndex = items.indexOf(document.activeElement as HTMLButtonElement)
+      const nextIndex =
+        event.key === 'ArrowDown'
+          ? (currentIndex + 1 + items.length) % items.length
+          : (currentIndex - 1 + items.length) % items.length
+      items[nextIndex].focus()
+    }
+    window.requestAnimationFrame(() => {
+      document
+        .querySelector<HTMLButtonElement>('.menu-popover [role="menuitem"]:not(:disabled)')
+        ?.focus()
+    })
+    window.addEventListener('pointerdown', onPointerDown)
+    window.addEventListener('keydown', onKeyboard)
+    return () => {
+      window.removeEventListener('pointerdown', onPointerDown)
+      window.removeEventListener('keydown', onKeyboard)
+    }
+  }, [menuOpen])
 
   useEffect(() => {
     const listener = (event: globalThis.KeyboardEvent) => {
@@ -3909,6 +3989,7 @@ function App() {
 
   async function handleDataFile(file?: File) {
     if (!file) return
+    const importRequestId = ++fileImportRequestRef.current
     try {
       let data: unknown[][]
       if (/\.xlsx?$/i.test(file.name)) {
@@ -3924,6 +4005,7 @@ function App() {
         if (parsed.errors.length) throw new Error(parsed.errors[0].message)
         data = parsed.data
       }
+      if (importRequestId !== fileImportRequestRef.current) return
       const parsed = parseTable(data)
       if (!parsed) throw new Error('Filen behöver innehålla en rubrikrad och minst en datarad.')
       replaceData(parsed.columns, parsed.rows)
@@ -3938,8 +4020,10 @@ function App() {
 
   async function openProject(file?: File) {
     if (!file) return
+    const importRequestId = ++fileImportRequestRef.current
     try {
       const value: unknown = JSON.parse(await file.text())
+      if (importRequestId !== fileImportRequestRef.current) return
       if (isWorkbookDocument(value)) replaceWorkbook(value)
       else if (isWorkbookSnapshot(value)) replaceWorkbook(value)
       else throw new Error('Invalid project file format.')
@@ -4182,6 +4266,7 @@ function App() {
             key={key}
             className="menu-button"
             type="button"
+            aria-haspopup="menu"
             aria-expanded={menuOpen === key}
             onClick={(event) => toggleMenu(event.currentTarget, key)}
           >

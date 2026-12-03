@@ -48,7 +48,16 @@ export function DashboardDialog({
 }: DashboardDialogProps) {
   const [selectedGraphId, setSelectedGraphId] = useState('')
   const [comparisonGraphIds, setComparisonGraphIds] = useState<string[]>([])
+  const [graphQuery, setGraphQuery] = useState('')
+  const [removedBlock, setRemovedBlock] = useState<DashboardBlock | null>(null)
+  const [draggedBlockId, setDraggedBlockId] = useState<string | null>(null)
   const isSwedish = language === 'sv'
+
+  useEffect(() => {
+    setComparisonGraphIds((current) =>
+      current.filter((id) => graphs.some((source) => source.id === id)),
+    )
+  }, [graphs])
 
   useEffect(() => {
     if (!graphs.some((source) => source.id === selectedGraphId)) {
@@ -115,6 +124,41 @@ export function DashboardDialog({
     setComparisonGraphIds([])
   }
 
+  function removeBlock(block: DashboardBlock) {
+    setRemovedBlock(block)
+    onBlocksChange(blocks.filter((item) => item.id !== block.id))
+  }
+
+  function undoRemove() {
+    if (!removedBlock) return
+    onBlocksChange([...blocks, removedBlock])
+    setRemovedBlock(null)
+  }
+
+  function clearDashboard() {
+    if (blocks.length === 0) return
+    if (
+      !window.confirm(
+        language === 'sv' ? 'Rensa alla dashboardblock?' : 'Clear all dashboard blocks?',
+      )
+    )
+      return
+    setRemovedBlock(blocks[0])
+    onBlocksChange([])
+  }
+
+  function dropBlock(targetId: string) {
+    if (!draggedBlockId || draggedBlockId === targetId) return
+    const from = blocks.findIndex((block) => block.id === draggedBlockId)
+    const to = blocks.findIndex((block) => block.id === targetId)
+    if (from < 0 || to < 0) return
+    const reordered = [...blocks]
+    const [moved] = reordered.splice(from, 1)
+    reordered.splice(to, 0, moved)
+    onBlocksChange(reordered)
+    setDraggedBlockId(null)
+  }
+
   function moveBlock(id: string, direction: -1 | 1) {
     const index = blocks.findIndex((block) => block.id === id)
     const nextIndex = index + direction
@@ -164,6 +208,15 @@ export function DashboardDialog({
           </div>
           <div className="dashboard-toolbar">
             <label className="dialog-field">
+              <span>{isSwedish ? 'Sök analysgraf' : 'Search analysis graphs'}</span>
+              <input
+                type="search"
+                value={graphQuery}
+                onChange={(event) => setGraphQuery(event.target.value)}
+                placeholder={isSwedish ? 'Filtrera grafer' : 'Filter graphs'}
+              />
+            </label>
+            <label className="dialog-field">
               <span>{isSwedish ? 'Analysgraf' : 'Analysis graph'}</span>
               <select
                 value={selectedGraphId}
@@ -173,11 +226,17 @@ export function DashboardDialog({
                 {graphs.length === 0 && (
                   <option value="">{isSwedish ? 'Inga analysgrafer' : 'No analysis charts'}</option>
                 )}
-                {graphs.map((source) => (
-                  <option value={source.id} key={source.id}>
-                    {source.label}
-                  </option>
-                ))}
+                {graphs
+                  .filter((source) =>
+                    source.label
+                      .toLocaleLowerCase()
+                      .includes(graphQuery.trim().toLocaleLowerCase()),
+                  )
+                  .map((source) => (
+                    <option value={source.id} key={source.id}>
+                      {source.label}
+                    </option>
+                  ))}
               </select>
             </label>
             <button
@@ -191,6 +250,16 @@ export function DashboardDialog({
             <button className="quality-add-button" type="button" onClick={addText}>
               <Plus size={14} /> {isSwedish ? 'Lägg till text' : 'Add text'}
             </button>
+            {blocks.length > 0 && (
+              <button className="quality-add-button" type="button" onClick={clearDashboard}>
+                <Trash2 size={14} /> {isSwedish ? 'Rensa dashboard' : 'Clear dashboard'}
+              </button>
+            )}
+            {removedBlock && (
+              <button className="quality-add-button" type="button" onClick={undoRemove}>
+                <ArrowUp size={14} /> {isSwedish ? 'Ångra borttagning' : 'Undo removal'}
+              </button>
+            )}
             {graphs.length >= 2 && (
               <div className="dashboard-comparison-picker">
                 <span>{isSwedish ? 'Jämför grafer' : 'Compare graphs'}</span>
@@ -227,6 +296,10 @@ export function DashboardDialog({
                 <section
                   className={`dashboard-block dashboard-block-${block.kind} dashboard-block-${block.layout ?? 'standard'}`}
                   key={block.id}
+                  draggable
+                  onDragStart={() => setDraggedBlockId(block.id)}
+                  onDragOver={(event) => event.preventDefault()}
+                  onDrop={() => dropBlock(block.id)}
                 >
                   <div className="dashboard-block-actions">
                     {block.kind === 'chart' ? (
@@ -294,7 +367,7 @@ export function DashboardDialog({
                       className="icon-button"
                       type="button"
                       aria-label={`${isSwedish ? 'Ta bort dashboardblock' : 'Remove dashboard block'} ${index + 1}`}
-                      onClick={() => onBlocksChange(blocks.filter((item) => item.id !== block.id))}
+                      onClick={() => removeBlock(block)}
                     >
                       <Trash2 size={14} />
                     </button>

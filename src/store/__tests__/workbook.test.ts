@@ -214,6 +214,22 @@ describe('workbook history and editing', () => {
     expect(useWorkbookStore.getState().columns).toHaveLength(1)
   })
 
+  it('extends existing rows when an appended column produces more values', () => {
+    const columnId = useWorkbookStore
+      .getState()
+      .appendNumericColumn('Generated', ['1', '2', '3', '4', '5'])
+
+    expect(useWorkbookStore.getState().rows).toHaveLength(5)
+    expect(useWorkbookStore.getState().rows.map((row) => row[columnId])).toEqual([
+      '1',
+      '2',
+      '3',
+      '4',
+      '5',
+    ])
+    expect(useWorkbookStore.getState().rows.map((row) => row.C1)).toEqual(['1', '', '', '', ''])
+  })
+
   it('appends typed columns and restores them with undo', () => {
     const columnId = useWorkbookStore
       .getState()
