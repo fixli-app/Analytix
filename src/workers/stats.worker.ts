@@ -40,6 +40,7 @@ import {
 } from '../stats/nonparametric'
 import { bootstrapInterval, permutationDifference } from '../stats/resampling'
 import { analyzeTwoLevelFactorial } from '../doe/twoLevelFactorial'
+import { createFractionalFactorial } from '../doe/fractionalFactorial'
 import { twoWayAnova } from '../stats/twoWayAnova'
 import { linearRegression } from '../stats/linearRegression'
 import { multipleLinearRegression } from '../stats/regressionModel'
@@ -62,6 +63,9 @@ import {
 import { analyzeAttributeAgreement } from '../quality/attributeAgreement'
 import { ryanJoiner } from '../stats/ryanJoiner'
 import { oneSampleEquivalence, twoSampleEquivalence, pairedEquivalence } from '../stats/equivalence'
+import { logisticRegression } from '../stats/logisticRegression'
+import { poissonRegression } from '../stats/poissonRegression'
+import { principalComponentAnalysis, kMeans } from '../stats/multivariate'
 
 const api = {
   describe,
@@ -103,6 +107,7 @@ const api = {
   bootstrapInterval,
   permutationDifference,
   analyzeTwoLevelFactorial,
+  createFractionalFactorial,
   twoWayAnova,
   linearRegression,
   multipleLinearRegression,
@@ -122,6 +127,10 @@ const api = {
   oneSampleEquivalence,
   twoSampleEquivalence,
   pairedEquivalence,
+  logisticRegression,
+  poissonRegression,
+  principalComponentAnalysis,
+  kMeans,
   ryanJoiner,
   exactMannWhitney,
 }

@@ -12,6 +12,7 @@ export type TwoLevelFactorialRequest =
       centerPoints: number
       randomize: boolean
       seed: number
+      fractionLevel?: number
     }
   | {
       kind: 'analyze'
@@ -36,6 +37,8 @@ export function TwoLevelFactorialDialog({
   onSubmit,
 }: TwoLevelFactorialDialogProps) {
   const [tab, setTab] = useState<'create' | 'analyze'>('create')
+  const [designType, setDesignType] = useState<'full' | 'fractional'>('full')
+  const [fractionLevel, setFractionLevel] = useState('2')
   const [factors, setFactors] = useState<FactorDefinition[]>([
     { name: 'A', low: -1, high: 1 },
     { name: 'B', low: -1, high: 1 },
@@ -130,6 +133,7 @@ export function TwoLevelFactorialDialog({
         centerPoints: centerCount,
         randomize,
         seed: randomSeed,
+        fractionLevel: designType === 'fractional' ? Number(fractionLevel) : undefined,
       })
     } else {
       const significance = Number(alpha)
@@ -213,6 +217,31 @@ export function TwoLevelFactorialDialog({
             {tab === 'create' ? (
               <>
                 <div className="doe-parameters">
+                  <label className="dialog-field">
+                    <span>{isSwedish ? 'Designtyp' : 'Design type'}</span>
+                    <select
+                      value={designType}
+                      onChange={(event) =>
+                        setDesignType(event.target.value as 'full' | 'fractional')
+                      }
+                    >
+                      <option value="full">Full factorial</option>
+                      <option value="fractional">Fractional factorial</option>
+                    </select>
+                  </label>
+                  {designType === 'fractional' && (
+                    <label className="dialog-field">
+                      <span>Fraction level</span>
+                      <select
+                        value={fractionLevel}
+                        onChange={(event) => setFractionLevel(event.target.value)}
+                      >
+                        <option value="2">Half fraction (2)</option>
+                        <option value="3">Quarter fraction (3)</option>
+                        <option value="4">One-eighth fraction (4)</option>
+                      </select>
+                    </label>
+                  )}
                   <label className="dialog-field">
                     <span>{isSwedish ? 'Antal faktorer' : 'Number of factors'}</span>
                     <select

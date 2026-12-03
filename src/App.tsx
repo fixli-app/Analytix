@@ -65,7 +65,12 @@ import type { TwoSampleTResult } from './stats/twoSampleT'
 import type { PairedTResult } from './stats/pairedT'
 import type { EquivalenceResult } from './stats/equivalence'
 import type { RyanJoinerResult } from './stats/ryanJoiner'
+import type { LogisticRegressionResult } from './stats/logisticRegression'
+import type { PoissonRegressionResult } from './stats/poissonRegression'
+import type { PcaResult, KMeansResult } from './stats/multivariate'
 import { RyanJoinerDialog } from './dialogs/RyanJoinerDialog'
+import { GeneralizedRegressionDialog } from './dialogs/GeneralizedRegressionDialog'
+import { MultivariateDialog } from './dialogs/MultivariateDialog'
 import { EquivalenceDialog } from './dialogs/EquivalenceDialog'
 import type { OneProportionResult } from './stats/oneProportion'
 import type { TwoProportionsResult } from './stats/twoProportions'
@@ -105,6 +110,7 @@ import type { OneWayAnovaResult } from './stats/oneWayAnova'
 import type { TwoWayAnovaResult } from './stats/twoWayAnova'
 import type { TwoLevelFactorialAnalysis } from './doe/twoLevelFactorial'
 import { createTwoLevelFactorial } from './doe/twoLevelFactorial'
+import { createFractionalFactorial } from './doe/fractionalFactorial'
 import type { LinearRegressionResult } from './stats/linearRegression'
 import type { KaplanMeierResult } from './stats/survival'
 import type { ParametricSurvivalResult } from './stats/parametricSurvival'
@@ -214,6 +220,8 @@ const menuContent: Record<string, string[]> = {
     'twoWayAnova',
     'twoLevelFactorial',
     'linearRegression',
+    'generalizedRegression',
+    'multivariateAnalysis',
     'survivalAnalysis',
     'timeSeriesAnalysis',
     'powerSampleSize',
@@ -285,6 +293,8 @@ const actionLabelKeys: Record<string, string> = {
   twoWayAnova: 'twoWayAnova',
   twoLevelFactorial: 'twoLevelFactorial',
   linearRegression: 'linearRegression',
+  generalizedRegression: 'generalizedRegression',
+  multivariateAnalysis: 'multivariateAnalysis',
   survivalAnalysis: 'survivalAnalysis',
   timeSeriesAnalysis: 'timeSeriesAnalysis',
   powerSampleSize: 'powerSampleSize',
@@ -320,6 +330,10 @@ interface SessionResult {
   normalKS?: NormalKsResult
   normalAD?: AndersonDarlingNormalResult
   ryanJoiner?: RyanJoinerResult
+  logisticRegression?: LogisticRegressionResult
+  poissonRegression?: PoissonRegressionResult
+  pca?: PcaResult
+  kMeans?: KMeansResult
   poissonGoodnessOfFit?: PoissonGoodnessOfFitResult
   chiSquare?: ChiSquareIndependenceResult
   chiSquareGoodnessOfFit?: ChiSquareGoodnessOfFitResult
@@ -1297,6 +1311,8 @@ function App() {
   const [twoWayAnovaDialogOpen, setTwoWayAnovaDialogOpen] = useState(false)
   const [twoLevelFactorialDialogOpen, setTwoLevelFactorialDialogOpen] = useState(false)
   const [linearRegressionDialogOpen, setLinearRegressionDialogOpen] = useState(false)
+  const [generalizedRegressionDialogOpen, setGeneralizedRegressionDialogOpen] = useState(false)
+  const [multivariateDialogOpen, setMultivariateDialogOpen] = useState(false)
   const [survivalDialogOpen, setSurvivalDialogOpen] = useState(false)
   const [timeSeriesDialogOpen, setTimeSeriesDialogOpen] = useState(false)
   const [powerDialogOpen, setPowerDialogOpen] = useState(false)
@@ -3216,6 +3232,116 @@ function App() {
     }
   }
 
+  async function runGeneralizedRegressionAnalysis(
+    mode: 'logistic' | 'poisson',
+    responseId: string,
+    predictorIds: string[],
+    exposureId: string,
+    alpha: number,
+  ) {
+    const responseColumn = columns.find((column) => column.id === responseId)
+    const predictors = predictorIds
+      .map((id) => columns.find((column) => column.id === id))
+      .filter((column): column is SheetColumn => Boolean(column))
+    if (
+      !responseColumn ||
+      responseColumn.type !== 'numeric' ||
+      predictors.length !== predictorIds.length
+    ) {
+      setToast('Select a numeric response and at least one numeric predictor.')
+      return
+    }
+    const response = rows.map((row) => {
+      const raw = row[responseId]?.trim()
+      return raw ? Number(raw.replace(',', '.')) : null
+    })
+    const predictorValues = predictors.map((column) => ({
+      name: column.name,
+      values: rows.map((row) => {
+        const raw = row[column.id]?.trim()
+        return raw ? Number(raw.replace(',', '.')) : null
+      }),
+    }))
+    try {
+      if (mode === 'logistic') {
+        const result = await statsWorker.logisticRegression(response, predictorValues, alpha)
+        setSession({
+          title: 'Logistic regression',
+          columnName: responseColumn.name,
+          logisticRegression: result,
+          createdAt: new Date(),
+        })
+      } else {
+        const exposure = exposureId
+          ? rows.map((row) => {
+              const raw = row[exposureId]?.trim()
+              return raw ? Number(raw.replace(',', '.')) : null
+            })
+          : null
+        const result = await statsWorker.poissonRegression(
+          response,
+          predictorValues,
+          exposure,
+          alpha,
+        )
+        setSession({
+          title: 'Poisson regression',
+          columnName: responseColumn.name,
+          poissonRegression: result,
+          createdAt: new Date(),
+        })
+      }
+    } catch (error) {
+      setToast(
+        error instanceof Error ? error.message : 'Generalized regression could not be completed.',
+      )
+    }
+  }
+
+  async function runMultivariateAnalysis(
+    mode: 'pca' | 'kmeans',
+    selectedIds: string[],
+    componentCount: number,
+    clusterCount: number,
+  ) {
+    const selected = selectedIds
+      .map((id) => columns.find((column) => column.id === id))
+      .filter((column): column is SheetColumn => Boolean(column))
+    if (selected.length < 2 || selected.length !== selectedIds.length) {
+      setToast('Choose at least two valid numeric variables.')
+      return
+    }
+    const data = selected.map((column) =>
+      rows.map((row) => {
+        const raw = row[column.id]?.trim()
+        return raw ? Number(raw.replace(',', '.')) : null
+      }),
+    )
+    try {
+      if (mode === 'pca') {
+        const result = await statsWorker.principalComponentAnalysis(data, componentCount)
+        setSession({
+          title: 'Principal component analysis',
+          columnName: selected.map((column) => column.name).join(' · '),
+          pca: result,
+          createdAt: new Date(),
+        })
+      } else {
+        const result = await statsWorker.kMeans(data, clusterCount)
+        setSession({
+          title: 'K-means clustering',
+          columnName: selected.map((column) => column.name).join(' · '),
+          kMeans: result,
+          createdAt: new Date(),
+        })
+      }
+    } catch (error) {
+      setToast(
+        error instanceof Error ? error.message : 'Multivariate analysis could not be completed.',
+      )
+    }
+  }
+
   async function runSurvivalAnalysis(
     timeColumnId: string,
     statusColumnId: string,
@@ -3317,19 +3443,25 @@ function App() {
   async function runTwoLevelFactorial(request: TwoLevelFactorialRequest) {
     try {
       if (request.kind === 'create') {
-        const design = createTwoLevelFactorial(
-          request.factors,
-          request.replicates,
-          request.centerPoints,
-          request.randomize,
-          request.seed,
-        )
+        const design = request.fractionLevel
+          ? createFractionalFactorial(
+              request.factors,
+              request.fractionLevel,
+              request.randomize,
+              request.seed,
+            )
+          : createTwoLevelFactorial(
+              request.factors,
+              request.replicates,
+              request.centerPoints,
+              request.randomize,
+              request.seed,
+            )
+        const runCount = 'totalRuns' in design ? design.totalRuns : design.standardRuns
         createWorksheet('DOE')
         replaceData(design.columns, design.rows)
         setToast(
-          language === 'sv'
-            ? `DOE worksheet created with ${design.totalRuns} runs and ${request.factors.length} factors.`
-            : `DOE worksheet created with ${design.totalRuns} runs and ${request.factors.length} factors.`,
+          `DOE worksheet created with ${runCount} runs and ${request.factors.length} factors.`,
         )
         return
       }
@@ -3468,6 +3600,8 @@ function App() {
     else if (action === 'twoWayAnova') setTwoWayAnovaDialogOpen(true)
     else if (action === 'twoLevelFactorial') setTwoLevelFactorialDialogOpen(true)
     else if (action === 'linearRegression') setLinearRegressionDialogOpen(true)
+    else if (action === 'generalizedRegression') setGeneralizedRegressionDialogOpen(true)
+    else if (action === 'multivariateAnalysis') setMultivariateDialogOpen(true)
     else if (action === 'survivalAnalysis') setSurvivalDialogOpen(true)
     else if (action === 'timeSeriesAnalysis') setTimeSeriesDialogOpen(true)
     else if (action === 'powerSampleSize') setPowerDialogOpen(true)
@@ -4697,6 +4831,96 @@ function App() {
                       ? 'The difference is within the equivalence bounds at the selected significance level.'
                       : 'The difference is not demonstrated to be within the equivalence bounds.'}
                   </p>
+                </section>
+              )}
+              {session.logisticRegression && (
+                <section className="t-test-result" aria-label="Logistic regression result">
+                  <h4>Logistic regression</h4>
+                  <div className="summary-grid">
+                    <div className="stat-cell">
+                      <span>Rows</span>
+                      <strong>{session.logisticRegression.count}</strong>
+                    </div>
+                    <div className="stat-cell">
+                      <span>Accuracy</span>
+                      <strong>{formatValue(session.logisticRegression.accuracy * 100)}%</strong>
+                    </div>
+                    <div className="stat-cell">
+                      <span>McFadden R²</span>
+                      <strong>{formatValue(session.logisticRegression.rSquared)}</strong>
+                    </div>
+                    <div className="stat-cell">
+                      <span>Converged</span>
+                      <strong>{session.logisticRegression.converged ? 'Yes' : 'No'}</strong>
+                    </div>
+                  </div>
+                </section>
+              )}
+              {session.poissonRegression && (
+                <section className="t-test-result" aria-label="Poisson regression result">
+                  <h4>Poisson regression</h4>
+                  <div className="summary-grid">
+                    <div className="stat-cell">
+                      <span>Rows</span>
+                      <strong>{session.poissonRegression.count}</strong>
+                    </div>
+                    <div className="stat-cell">
+                      <span>Deviance</span>
+                      <strong>{formatValue(session.poissonRegression.deviance)}</strong>
+                    </div>
+                    <div className="stat-cell">
+                      <span>Pseudo R²</span>
+                      <strong>{formatValue(session.poissonRegression.pseudoRSquared)}</strong>
+                    </div>
+                    <div className="stat-cell">
+                      <span>Converged</span>
+                      <strong>{session.poissonRegression.converged ? 'Yes' : 'No'}</strong>
+                    </div>
+                  </div>
+                </section>
+              )}
+              {session.pca && (
+                <section className="t-test-result" aria-label="PCA result">
+                  <h4>Principal component analysis</h4>
+                  <div className="summary-grid">
+                    <div className="stat-cell">
+                      <span>Rows</span>
+                      <strong>{session.pca.count}</strong>
+                    </div>
+                    <div className="stat-cell">
+                      <span>Variables</span>
+                      <strong>{session.pca.variables}</strong>
+                    </div>
+                    {session.pca.components.slice(0, 3).map((component, index) => (
+                      <div className="stat-cell" key={index}>
+                        <span>PC {index + 1}</span>
+                        <strong>{formatValue(component.proportion * 100)}%</strong>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
+              {session.kMeans && (
+                <section className="t-test-result" aria-label="K-means result">
+                  <h4>K-means clustering</h4>
+                  <div className="summary-grid">
+                    <div className="stat-cell">
+                      <span>Rows</span>
+                      <strong>{session.kMeans.count}</strong>
+                    </div>
+                    <div className="stat-cell">
+                      <span>Clusters</span>
+                      <strong>{session.kMeans.clusters}</strong>
+                    </div>
+                    <div className="stat-cell">
+                      <span>Iterations</span>
+                      <strong>{session.kMeans.iterations}</strong>
+                    </div>
+                    <div className="stat-cell">
+                      <span>Within SS</span>
+                      <strong>{formatValue(session.kMeans.withinClusterSumSquares)}</strong>
+                    </div>
+                  </div>
                 </section>
               )}
               {session.oneSampleT && (
@@ -8553,6 +8777,23 @@ function App() {
               upperBound,
               alpha,
             )
+          }}
+        />
+        <GeneralizedRegressionDialog
+          open={generalizedRegressionDialogOpen}
+          columns={numericColumns}
+          initialResponse={targetColumn}
+          onOpenChange={setGeneralizedRegressionDialogOpen}
+          onSubmit={(mode, responseId, predictorIds, exposureId, alpha) => {
+            void runGeneralizedRegressionAnalysis(mode, responseId, predictorIds, exposureId, alpha)
+          }}
+        />
+        <MultivariateDialog
+          open={multivariateDialogOpen}
+          columns={numericColumns}
+          onOpenChange={setMultivariateDialogOpen}
+          onSubmit={(mode, selectedIds, componentCount, clusterCount) => {
+            void runMultivariateAnalysis(mode, selectedIds, componentCount, clusterCount)
           }}
         />
         <RyanJoinerDialog
