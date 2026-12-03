@@ -68,6 +68,11 @@ import { logisticRegression } from '../stats/logisticRegression'
 import { poissonRegression } from '../stats/poissonRegression'
 import { principalComponentAnalysis, kMeans } from '../stats/multivariate'
 import { coxProportionalHazards } from '../stats/coxRegression'
+import { fitSecondOrderResponseSurface } from '../doe/responseSurface'
+import { ordinalLogisticRegression } from '../stats/ordinalRegression'
+import { manova } from '../stats/manova'
+import { nestedAnova } from '../stats/nestedAnova'
+import { ancova } from '../stats/ancova'
 
 const api = {
   describe,
@@ -135,6 +140,11 @@ const api = {
   principalComponentAnalysis,
   kMeans,
   coxProportionalHazards,
+  fitSecondOrderResponseSurface,
+  ordinalLogisticRegression,
+  ancova,
+  manova,
+  nestedAnova,
   ryanJoiner,
   exactMannWhitney,
 }

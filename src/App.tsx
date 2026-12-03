@@ -20,6 +20,7 @@ import {
   Clock3,
   Columns3,
   Download,
+  FileText,
   Grid2X2,
   LayoutDashboard,
   Moon,
@@ -54,6 +55,11 @@ import { workbookDocument } from './store/workbook'
 import { filterRowIndexes } from './utils/filterRows'
 import { selectionBounds, selectionToTsv } from './utils/worksheetSelection'
 import type { DescriptiveSummary } from './stats/descriptive'
+import { ReportBuilderDialog, type ReportSection } from './dialogs/ReportBuilderDialog'
+import { MacroDialog } from './dialogs/MacroDialog'
+import { DecisionGuideDialog } from './dialogs/DecisionGuideDialog'
+import { loadMacros, saveMacros, type MacroAction, type MacroRecording } from './utils/macros'
+import { verificationRecords } from './stats/verification'
 import {
   fingerprintSource,
   incompatibleComparisonReason,
@@ -69,6 +75,14 @@ import type { LogisticRegressionResult } from './stats/logisticRegression'
 import type { PoissonRegressionResult } from './stats/poissonRegression'
 import type { PcaResult, KMeansResult } from './stats/multivariate'
 import type { CoxRegressionResult } from './stats/coxRegression'
+import type { OrdinalRegressionResult } from './stats/ordinalRegression'
+import type { AncovaResult } from './stats/ancova'
+import type { ManovaResult } from './stats/manova'
+import type { NestedAnovaResult } from './stats/nestedAnova'
+import { NestedAnovaDialog } from './dialogs/NestedAnovaDialog'
+import { ManovaDialog } from './dialogs/ManovaDialog'
+import { AncovaDialog } from './dialogs/AncovaDialog'
+import { OrdinalRegressionDialog } from './dialogs/OrdinalRegressionDialog'
 import { CoxRegressionDialog } from './dialogs/CoxRegressionDialog'
 import { RyanJoinerDialog } from './dialogs/RyanJoinerDialog'
 import { GeneralizedRegressionDialog } from './dialogs/GeneralizedRegressionDialog'
@@ -112,6 +126,8 @@ import type { OneWayAnovaResult } from './stats/oneWayAnova'
 import type { TwoWayAnovaResult } from './stats/twoWayAnova'
 import type { TwoLevelFactorialAnalysis } from './doe/twoLevelFactorial'
 import { createTwoLevelFactorial } from './doe/twoLevelFactorial'
+import type { ResponseSurfaceResult } from './doe/responseSurface'
+import { ResponseSurfaceDialog } from './dialogs/ResponseSurfaceDialog'
 import { createFractionalFactorial } from './doe/fractionalFactorial'
 import type { LinearRegressionResult } from './stats/linearRegression'
 import type { KaplanMeierResult } from './stats/survival'
@@ -220,9 +236,14 @@ const menuContent: Record<string, string[]> = {
     'compareVariances',
     'oneWayAnova',
     'twoWayAnova',
+    'ancova',
+    'manova',
+    'nestedAnova',
     'twoLevelFactorial',
+    'responseSurface',
     'linearRegression',
     'generalizedRegression',
+    'ordinalRegression',
     'multivariateAnalysis',
     'survivalAnalysis',
     'coxRegression',
@@ -250,7 +271,7 @@ const menuContent: Record<string, string[]> = {
     'advancedControlCharts',
   ],
   editor: ['flowchartEditor'],
-  tools: ['settings'],
+  tools: ['settings', 'macros', 'decisionGuide'],
   window: ['worksheetWindow', 'sessionWindow'],
   help: ['aboutMeanStat', 'analysisStatus'],
 }
@@ -267,6 +288,8 @@ const actionLabelKeys: Record<string, string> = {
   descriptiveStatistics: 'descriptiveStatistics',
   columnCalculator: 'columnCalculator',
   settings: 'settings',
+  macros: 'macros',
+  decisionGuide: 'decisionGuide',
   worksheetWindow: 'worksheetWindow',
   sessionWindow: 'sessionWindow',
   aboutMeanStat: 'aboutMeanStat',
@@ -294,9 +317,14 @@ const actionLabelKeys: Record<string, string> = {
   compareVariances: 'compareVariances',
   oneWayAnova: 'oneWayAnova',
   twoWayAnova: 'twoWayAnova',
+  manova: 'manova',
+  nestedAnova: 'nestedAnova',
   twoLevelFactorial: 'twoLevelFactorial',
+  responseSurface: 'responseSurface',
   linearRegression: 'linearRegression',
   generalizedRegression: 'generalizedRegression',
+  ordinalRegression: 'ordinalRegression',
+  ancova: 'ancova',
   multivariateAnalysis: 'multivariateAnalysis',
   survivalAnalysis: 'survivalAnalysis',
   coxRegression: 'coxRegression',
@@ -336,6 +364,10 @@ interface SessionResult {
   ryanJoiner?: RyanJoinerResult
   logisticRegression?: LogisticRegressionResult
   poissonRegression?: PoissonRegressionResult
+  ordinalRegression?: OrdinalRegressionResult
+  ancova?: AncovaResult
+  manova?: ManovaResult
+  nestedAnova?: NestedAnovaResult
   pca?: PcaResult
   kMeans?: KMeansResult
   coxRegression?: CoxRegressionResult
@@ -372,6 +404,7 @@ interface SessionResult {
   nonparametric?: NonparametricResult
   resampling?: ResamplingResult
   twoLevelFactorial?: TwoLevelFactorialAnalysis
+  responseSurface?: ResponseSurfaceResult
   linearRegression?: LinearRegressionResult
   survival?: KaplanMeierResult
   parametricSurvival?: ParametricSurvivalResult
@@ -1353,6 +1386,13 @@ function App() {
     }
   })
   const [dashboardOpen, setDashboardOpen] = useState(false)
+  const [reportBuilderOpen, setReportBuilderOpen] = useState(false)
+  const [macroDialogOpen, setMacroDialogOpen] = useState(false)
+  const [decisionGuideOpen, setDecisionGuideOpen] = useState(false)
+  const [macros, setMacros] = useState<MacroRecording[]>(loadMacros)
+  const [macroRecording, setMacroRecording] = useState<MacroAction[]>([])
+  const [isRecordingMacro, setIsRecordingMacro] = useState(false)
+  const [macroName, setMacroName] = useState('New macro')
   const [dashboardBlocks, setDashboardBlocks] = useState<DashboardBlock[]>(loadDashboardBlocks)
   const [oneSampleTDialogOpen, setOneSampleTDialogOpen] = useState(false)
   const [oneSampleZDialogOpen, setOneSampleZDialogOpen] = useState(false)
@@ -1386,8 +1426,13 @@ function App() {
   const [oneWayAnovaDialogOpen, setOneWayAnovaDialogOpen] = useState(false)
   const [twoWayAnovaDialogOpen, setTwoWayAnovaDialogOpen] = useState(false)
   const [twoLevelFactorialDialogOpen, setTwoLevelFactorialDialogOpen] = useState(false)
+  const [responseSurfaceDialogOpen, setResponseSurfaceDialogOpen] = useState(false)
   const [linearRegressionDialogOpen, setLinearRegressionDialogOpen] = useState(false)
   const [generalizedRegressionDialogOpen, setGeneralizedRegressionDialogOpen] = useState(false)
+  const [ordinalRegressionDialogOpen, setOrdinalRegressionDialogOpen] = useState(false)
+  const [ancovaDialogOpen, setAncovaDialogOpen] = useState(false)
+  const [manovaDialogOpen, setManovaDialogOpen] = useState(false)
+  const [nestedAnovaDialogOpen, setNestedAnovaDialogOpen] = useState(false)
   const [multivariateDialogOpen, setMultivariateDialogOpen] = useState(false)
   const [survivalDialogOpen, setSurvivalDialogOpen] = useState(false)
   const [coxRegressionDialogOpen, setCoxRegressionDialogOpen] = useState(false)
@@ -1422,6 +1467,49 @@ function App() {
   const fileInputRef = useRef<HTMLInputElement>(null)
   const projectInputRef = useRef<HTMLInputElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
+
+  function recordMacroAction(action: MacroAction) {
+    if (isRecordingMacro) setMacroRecording((current) => [...current, action])
+  }
+
+  function startMacro(name: string) {
+    setMacroName(name)
+    setMacroRecording([])
+    setIsRecordingMacro(true)
+    setToast(`Recording macro: ${name}`)
+  }
+
+  function stopMacro() {
+    const name = macroName
+    if (macroRecording.length === 0) {
+      setIsRecordingMacro(false)
+      setToast('Macro recording has no actions.')
+      return
+    }
+    const macro: MacroRecording = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      name,
+      createdAt: new Date().toISOString(),
+      actions: macroRecording,
+    }
+    const next = [...macros, macro]
+    setMacros(next)
+    saveMacros(next)
+    setMacroRecording([])
+    setIsRecordingMacro(false)
+    setToast(`Macro saved: ${name}`)
+  }
+
+  function runMacro(macro: MacroRecording) {
+    macro.actions.forEach((action) => {
+      if (action.type === 'set-cell') setCell(action.row, action.columnId, action.value)
+      else if (action.type === 'rename-column') renameColumn(action.columnId, action.name)
+      else if (action.type === 'add-row') insertRow(activeCell.row)
+      else if (action.type === 'add-column') addColumn()
+      else if (action.type === 'create-worksheet') createWorksheet(action.name)
+    })
+    setToast(`Macro ran: ${macro.name}`)
+  }
 
   function setSession(next: SessionResult | null) {
     ++analysisRequestRef.current
@@ -3651,6 +3739,173 @@ function App() {
     }
   }
 
+  async function runOrdinalRegression(predictorId: string, outcomeId: string) {
+    const predictor = columns.find((column) => column.id === predictorId)
+    const outcome = columns.find((column) => column.id === outcomeId)
+    if (!predictor || predictor.type !== 'numeric' || !outcome || outcome.type !== 'text') {
+      setToast('Select a numeric predictor and ordered text outcome.')
+      return
+    }
+    const predictorValues = rows.map((row) => {
+      const raw = row[predictorId]?.trim()
+      return raw ? Number(raw.replace(',', '.')) : null
+    })
+    const outcomeValues = rows.map((row) => row[outcomeId]?.trim() || null)
+    try {
+      const result = await statsWorker.ordinalLogisticRegression(
+        predictorValues,
+        outcomeValues,
+        predictor.name,
+      )
+      setSession({
+        title: 'Ordinal logistic regression',
+        columnName: `${outcome.name} · ${predictor.name}`,
+        ordinalRegression: result,
+        createdAt: new Date(),
+      })
+    } catch (error) {
+      setToast(
+        error instanceof Error ? error.message : 'Ordinal regression could not be completed.',
+      )
+    }
+  }
+
+  async function runNestedAnova(responseId: string, outerId: string, nestedId: string) {
+    const response = columns.find((column) => column.id === responseId)
+    const outer = columns.find((column) => column.id === outerId)
+    const nested = columns.find((column) => column.id === nestedId)
+    if (!response || response.type !== 'numeric' || !outer || !nested) {
+      setToast('Select numeric response and two text factors.')
+      return
+    }
+    const responses = rows.map((row) => {
+      const raw = row[responseId]?.trim()
+      return raw ? Number(raw.replace(',', '.')) : null
+    })
+    const outers = rows.map((row) => row[outerId]?.trim() || null)
+    const nesteds = rows.map((row) => row[nestedId]?.trim() || null)
+    try {
+      const result = await statsWorker.nestedAnova(responses, outers, nesteds)
+      setSession({
+        title: 'Nested ANOVA',
+        columnName: `${response.name} · ${outer.name} / ${nested.name}`,
+        nestedAnova: result,
+        createdAt: new Date(),
+      })
+    } catch (error) {
+      setToast(error instanceof Error ? error.message : 'Nested ANOVA could not be completed.')
+    }
+  }
+
+  async function runManova(groupId: string, responseIds: string[]) {
+    const groupColumn = columns.find((column) => column.id === groupId)
+    const responseColumns = responseIds
+      .map((id) => columns.find((column) => column.id === id))
+      .filter((column): column is SheetColumn => Boolean(column))
+    if (
+      !groupColumn ||
+      responseColumns.length !== responseIds.length ||
+      responseColumns.length < 2
+    ) {
+      setToast('Select a group factor and at least two numeric response variables.')
+      return
+    }
+    const groups = rows.map((row) => row[groupId]?.trim() || null)
+    const responses = responseColumns.map((column) =>
+      rows.map((row) => {
+        const raw = row[column.id]?.trim()
+        return raw ? Number(raw.replace(',', '.')) : null
+      }),
+    )
+    try {
+      const result = await statsWorker.manova(responses, groups)
+      setSession({
+        title: 'MANOVA',
+        columnName: `${groupColumn.name} · ${responseColumns.map((column) => column.name).join(' · ')}`,
+        manova: result,
+        createdAt: new Date(),
+      })
+    } catch (error) {
+      setToast(error instanceof Error ? error.message : 'MANOVA could not be completed.')
+    }
+  }
+
+  async function runAncova(responseId: string, groupId: string, covariateId: string) {
+    const responseColumn = columns.find((column) => column.id === responseId)
+    const groupColumn = columns.find((column) => column.id === groupId)
+    const covariateColumn = columns.find((column) => column.id === covariateId)
+    if (
+      !responseColumn ||
+      responseColumn.type !== 'numeric' ||
+      !groupColumn ||
+      !covariateColumn ||
+      covariateColumn.type !== 'numeric'
+    ) {
+      setToast('Select numeric response/covariate columns and a group factor.')
+      return
+    }
+    const response = rows.map((row) => {
+      const raw = row[responseId]?.trim()
+      return raw ? Number(raw.replace(',', '.')) : null
+    })
+    const groups = rows.map((row) => row[groupId]?.trim() || null)
+    const covariate = rows.map((row) => {
+      const raw = row[covariateId]?.trim()
+      return raw ? Number(raw.replace(',', '.')) : null
+    })
+    try {
+      const result = await statsWorker.ancova(response, groups, covariate, {
+        response: responseColumn.name,
+        covariate: covariateColumn.name,
+      })
+      setSession({
+        title: 'ANCOVA',
+        columnName: `${responseColumn.name} · ${groupColumn.name} · ${covariateColumn.name}`,
+        ancova: result,
+        createdAt: new Date(),
+      })
+    } catch (error) {
+      setToast(error instanceof Error ? error.message : 'ANCOVA could not be completed.')
+    }
+  }
+
+  async function runResponseSurface(x1Id: string, x2Id: string, responseId: string) {
+    const x1Column = columns.find((column) => column.id === x1Id)
+    const x2Column = columns.find((column) => column.id === x2Id)
+    const responseColumn = columns.find((column) => column.id === responseId)
+    if (!x1Column || !x2Column || !responseColumn) {
+      setToast('Select two factors and one response column.')
+      return
+    }
+    const x1 = rows.map((row) => {
+      const raw = row[x1Id]?.trim()
+      return raw ? Number(raw.replace(',', '.')) : null
+    })
+    const x2 = rows.map((row) => {
+      const raw = row[x2Id]?.trim()
+      return raw ? Number(raw.replace(',', '.')) : null
+    })
+    const response = rows.map((row) => {
+      const raw = row[responseId]?.trim()
+      return raw ? Number(raw.replace(',', '.')) : null
+    })
+    try {
+      const result = await statsWorker.fitSecondOrderResponseSurface({ x1, x2, response })
+      setSession({
+        title: 'Response surface analysis',
+        columnName: `${responseColumn.name} · ${x1Column.name} · ${x2Column.name}`,
+        responseSurface: result,
+        createdAt: new Date(),
+      })
+    } catch (error) {
+      setToast(
+        error instanceof Error
+          ? error.message
+          : 'Response surface analysis could not be completed.',
+      )
+    }
+  }
+
   async function runTwoLevelFactorial(request: TwoLevelFactorialRequest) {
     try {
       if (request.kind === 'create') {
@@ -3733,9 +3988,13 @@ function App() {
       setTargetColumn('')
       setProjectName('New project')
       setToast('New project created.')
-    } else if (action === 'addRow') insertRow(activeCell.row)
-    else if (action === 'addColumn') addColumn()
-    else if (action === 'undo') undo()
+    } else if (action === 'addRow') {
+      insertRow(activeCell.row)
+      recordMacroAction({ type: 'add-row' })
+    } else if (action === 'addColumn') {
+      addColumn()
+      recordMacroAction({ type: 'add-column', name: `Column ${columns.length + 1}` })
+    } else if (action === 'undo') undo()
     else if (action === 'redo') redo()
     else if (action === 'sortAscending' && activeColumn) {
       sortByColumn(activeColumn.id, 'ascending')
@@ -3766,6 +4025,8 @@ function App() {
     else if (action === 'descriptiveStatistics') void runAnalysis()
     else if (action === 'copySession') void copySession()
     else if (action === 'settings') setAppDialog('settings')
+    else if (action === 'macros') setMacroDialogOpen(true)
+    else if (action === 'decisionGuide') setDecisionGuideOpen(true)
     else if (action === 'aboutMeanStat') setAppDialog('about')
     else if (action === 'analysisStatus') setAppDialog('analysis')
     else if (action === 'worksheetWindow') {
@@ -3809,9 +4070,14 @@ function App() {
     else if (action === 'compareVariances') setVarianceDialogOpen(true)
     else if (action === 'oneWayAnova') setOneWayAnovaDialogOpen(true)
     else if (action === 'twoWayAnova') setTwoWayAnovaDialogOpen(true)
+    else if (action === 'manova') setManovaDialogOpen(true)
+    else if (action === 'nestedAnova') setNestedAnovaDialogOpen(true)
     else if (action === 'twoLevelFactorial') setTwoLevelFactorialDialogOpen(true)
+    else if (action === 'responseSurface') setResponseSurfaceDialogOpen(true)
     else if (action === 'linearRegression') setLinearRegressionDialogOpen(true)
     else if (action === 'generalizedRegression') setGeneralizedRegressionDialogOpen(true)
+    else if (action === 'ordinalRegression') setOrdinalRegressionDialogOpen(true)
+    else if (action === 'ancova') setAncovaDialogOpen(true)
     else if (action === 'multivariateAnalysis') setMultivariateDialogOpen(true)
     else if (action === 'survivalAnalysis') setSurvivalDialogOpen(true)
     else if (action === 'coxRegression') setCoxRegressionDialogOpen(true)
@@ -4342,11 +4608,25 @@ function App() {
             aria-label={t('searchRows')}
           />
         </label>
-        <button className="toolbar-button" type="button" onClick={() => insertRow(activeCell.row)}>
+        <button
+          className="toolbar-button"
+          type="button"
+          onClick={() => {
+            insertRow(activeCell.row)
+            recordMacroAction({ type: 'add-row' })
+          }}
+        >
           <Rows3 size={15} />
           {t('addRow')}
         </button>
-        <button className="toolbar-button" type="button" onClick={addColumn}>
+        <button
+          className="toolbar-button"
+          type="button"
+          onClick={() => {
+            addColumn()
+            recordMacroAction({ type: 'add-column', name: `Column ${columns.length + 1}` })
+          }}
+        >
           <Columns3 size={15} />
           {t('addColumn')}
         </button>
@@ -4652,6 +4932,11 @@ function App() {
                               return
                             }
                             renameColumn(column.id, nextName)
+                            recordMacroAction({
+                              type: 'rename-column',
+                              columnId: column.id,
+                              name: nextName,
+                            })
                             setRenamingColumnId(null)
                           }}
                         >
@@ -4766,7 +5051,15 @@ function App() {
                             onDragStart={() => setIsDraggingSelection(true)}
                             onDragEnter={() => activateCell(rowIndex, columnIndex, true)}
                             onDraftChange={setHasDraft}
-                            onCommit={(value) => setCell(rowIndex, column.id, value)}
+                            onCommit={(value) => {
+                              setCell(rowIndex, column.id, value)
+                              recordMacroAction({
+                                type: 'set-cell',
+                                row: rowIndex,
+                                columnId: column.id,
+                                value,
+                              })
+                            }}
                           />
                         </td>
                       ))}
@@ -5065,6 +5358,10 @@ function App() {
                     <div className="stat-cell">
                       <span>McFadden R²</span>
                       <strong>{formatValue(session.logisticRegression.rSquared)}</strong>
+                    </div>
+                    <div className="stat-cell">
+                      <span>AUC</span>
+                      <strong>{formatValue(session.logisticRegression.auc)}</strong>
                     </div>
                     <div className="stat-cell">
                       <span>Converged</span>
@@ -7553,6 +7850,79 @@ function App() {
                   </p>
                 </section>
               )}
+              {session.manova && (
+                <section className="t-test-result" aria-label="MANOVA result">
+                  <h4>MANOVA</h4>
+                  <div className="summary-grid">
+                    <div className="stat-cell">
+                      <span>Complete rows</span>
+                      <strong>{session.manova.count}</strong>
+                    </div>
+                    <div className="stat-cell">
+                      <span>Responses</span>
+                      <strong>{session.manova.responseCount}</strong>
+                    </div>
+                    <div className="stat-cell">
+                      <span>Groups</span>
+                      <strong>{session.manova.groupCount}</strong>
+                    </div>
+                    <div className="stat-cell">
+                      <span>Wilks lambda</span>
+                      <strong>{formatValue(session.manova.wilksLambda)}</strong>
+                    </div>
+                    <div className="stat-cell">
+                      <span>Approx. F</span>
+                      <strong>{formatValue(session.manova.approximateF)}</strong>
+                    </div>
+                    <div className="stat-cell">
+                      <span>p-value</span>
+                      <strong>{formatPValue(session.manova.pValue, language)}</strong>
+                    </div>
+                  </div>
+                  <p className="session-caption">
+                    Independent reference verification remains outstanding for this MANOVA
+                    approximation.
+                  </p>
+                </section>
+              )}
+              {session.ancova && (
+                <section className="t-test-result" aria-label="ANCOVA result">
+                  <h4>ANCOVA</h4>
+                  <div className="summary-grid">
+                    <div className="stat-cell">
+                      <span>Complete rows</span>
+                      <strong>{session.ancova.count}</strong>
+                    </div>
+                    <div className="stat-cell">
+                      <span>Groups</span>
+                      <strong>{session.ancova.groupCount}</strong>
+                    </div>
+                    <div className="stat-cell">
+                      <span>Covariate F</span>
+                      <strong>{formatValue(session.ancova.covariateFStatistic)}</strong>
+                    </div>
+                    <div className="stat-cell">
+                      <span>Covariate p-value</span>
+                      <strong>{formatPValue(session.ancova.covariatePValue, language)}</strong>
+                    </div>
+                    <div className="stat-cell">
+                      <span>Group F</span>
+                      <strong>{formatValue(session.ancova.groupFStatistic)}</strong>
+                    </div>
+                    <div className="stat-cell">
+                      <span>Group p-value</span>
+                      <strong>{formatPValue(session.ancova.groupPValue, language)}</strong>
+                    </div>
+                  </div>
+                  <p className="session-caption">
+                    Adjusted group means:{' '}
+                    {session.ancova.adjustedGroupMeans
+                      .map((item) => `${item.group} = ${formatValue(item.mean)}`)
+                      .join(', ')}
+                    .
+                  </p>
+                </section>
+              )}
               {session.survival && (
                 <section
                   className="t-test-result"
@@ -8768,6 +9138,15 @@ function App() {
             <button
               className="session-action"
               type="button"
+              onClick={() => setReportBuilderOpen(true)}
+              disabled={!session}
+            >
+              <FileText size={13} />
+              Report
+            </button>
+            <button
+              className="session-action"
+              type="button"
               onClick={() => void copySession()}
               disabled={!session}
             >
@@ -9058,6 +9437,36 @@ function App() {
             )
           }}
         />
+        <NestedAnovaDialog
+          open={nestedAnovaDialogOpen}
+          columns={columns}
+          onOpenChange={setNestedAnovaDialogOpen}
+          onSubmit={(responseId, outerId, nestedId) =>
+            void runNestedAnova(responseId, outerId, nestedId)
+          }
+        />
+        <ManovaDialog
+          open={manovaDialogOpen}
+          columns={columns}
+          onOpenChange={setManovaDialogOpen}
+          onSubmit={(groupId, responseIds) => void runManova(groupId, responseIds)}
+        />
+        <AncovaDialog
+          open={ancovaDialogOpen}
+          columns={columns}
+          onOpenChange={setAncovaDialogOpen}
+          onSubmit={(responseId, groupId, covariateId) =>
+            void runAncova(responseId, groupId, covariateId)
+          }
+        />
+        <OrdinalRegressionDialog
+          open={ordinalRegressionDialogOpen}
+          columns={columns}
+          initialResponse={columns.find((column) => column.type === 'text')?.id ?? ''}
+          initialPredictor={numericColumns[0]?.id ?? ''}
+          onOpenChange={setOrdinalRegressionDialogOpen}
+          onSubmit={(predictorId, outcomeId) => void runOrdinalRegression(predictorId, outcomeId)}
+        />
         <GeneralizedRegressionDialog
           open={generalizedRegressionDialogOpen}
           columns={numericColumns}
@@ -9120,6 +9529,34 @@ function App() {
           onSubmit={(selection) => {
             void runGraphAnalysis(selection)
           }}
+        />
+        <DecisionGuideDialog open={decisionGuideOpen} onOpenChange={setDecisionGuideOpen} />
+        <MacroDialog
+          open={macroDialogOpen}
+          recording={isRecordingMacro}
+          actionCount={macroRecording.length}
+          macros={macros}
+          onOpenChange={setMacroDialogOpen}
+          onStart={startMacro}
+          onStop={stopMacro}
+          onRun={runMacro}
+          onDelete={(id) => {
+            const next = macros.filter((macro) => macro.id !== id)
+            setMacros(next)
+            saveMacros(next)
+          }}
+        />
+        <ReportBuilderDialog
+          open={reportBuilderOpen}
+          appName="MeanStat"
+          sections={sessionHistory.map<ReportSection>((entry) => ({
+            id: entry.id,
+            title: `${entry.result.title} · ${entry.result.columnName}`,
+            body: entry.result.summary
+              ? `Count: ${entry.result.summary.count}\nMean: ${formatValue(entry.result.summary.mean)}\nMedian: ${formatValue(entry.result.summary.median)}\nStandard deviation: ${formatValue(entry.result.summary.standardDeviation)}`
+              : 'Analysis result available. Independent reference verification remains outstanding.',
+          }))}
+          onOpenChange={setReportBuilderOpen}
         />
         <DashboardDialog
           open={dashboardOpen}
@@ -9291,6 +9728,12 @@ function App() {
           language={language}
           onOpenChange={setFlowchartEditorOpen}
         />
+        <ResponseSurfaceDialog
+          open={responseSurfaceDialogOpen}
+          columns={columns}
+          onOpenChange={setResponseSurfaceDialogOpen}
+          onSubmit={(x1Id, x2Id, responseId) => void runResponseSurface(x1Id, x2Id, responseId)}
+        />
         <TwoLevelFactorialDialog
           open={twoLevelFactorialDialogOpen}
           columns={columns}
@@ -9443,10 +9886,26 @@ function App() {
                     : `${menuContent.statistics.length + 1} statistical commands, ${menuContent.graphs.length} graph tools, and ${menuContent.quality.length} quality tools are available in the menus.`}
                 </p>
                 <p>
-                  {language === 'sv'
-                    ? 'Analysresultat visar uttryckligen när oberoende referensverifiering saknas. Öppna dialoger är inte i sig ett bevis på numerisk verifiering.'
-                    : 'Analysis results explicitly identify when independent reference verification is missing. An available dialog does not by itself imply numerical verification.'}
+                  Analysis results identify when independent reference verification is missing. A
+                  working dialog does not by itself imply numerical verification.
                 </p>
+                <div className="verification-registry" aria-label="Verification registry">
+                  {verificationRecords().map((record) => (
+                    <div className="verification-registry-row" key={record.methodId}>
+                      <strong>{record.methodName}</strong>
+                      <span>
+                        {record.status === 'externally-verified'
+                          ? 'Externally verified'
+                          : record.status === 'fixture'
+                            ? 'Fixture tested'
+                            : 'Unverified'}
+                      </span>
+                      <small>
+                        {record.fixtureCount} fixture(s) · {record.source.join(', ')}
+                      </small>
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
           </Dialog.Content>

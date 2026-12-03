@@ -20,6 +20,7 @@ const methods: TimeSeriesMethod[] = [
   'simpleExponential',
   'holt',
   'winters',
+  'ar1',
   'acf',
 ]
 
@@ -87,6 +88,7 @@ export function TimeSeriesDialog({
       simpleExponential: ['Enkel exponentiell utjämning', 'Simple exponential smoothing'],
       holt: ['Holt (nivå + trend)', 'Holt (level + trend)'],
       winters: ['Winters säsongsutjämning', 'Winters seasonal smoothing'],
+      ar1: ['AR(1) autoregressiv modell', 'AR(1) autoregressive model'],
       acf: ['ACF / PACF', 'ACF / PACF'],
     }
     return labels[value][isSwedish ? 0 : 1]

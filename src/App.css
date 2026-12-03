@@ -1190,6 +1190,26 @@ input:focus-visible {
   font-size: 11px;
   line-height: 1.6;
 }
+.verification-registry {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+}
+.verification-registry-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 3px 8px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  background: var(--canvas);
+}
+.verification-registry-row span,
+.verification-registry-row small {
+  color: var(--muted);
+}
+.verification-registry-row small {
+  grid-column: 1 / -1;
+}
 .app-dialog-copy p {
   margin: 0;
 }

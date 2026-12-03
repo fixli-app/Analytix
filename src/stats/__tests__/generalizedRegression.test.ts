@@ -13,6 +13,9 @@ describe('generalized regression', () => {
     expect(result.converged).toBe(true)
     expect(result.predictions).toHaveLength(6)
     expect(result.accuracy).toBeGreaterThanOrEqual(0.5)
+    expect(result.roc).toHaveLength(101)
+    expect(result.auc).toBeGreaterThanOrEqual(0)
+    expect(result.auc).toBeLessThanOrEqual(1)
   })
 
   it('fits Poisson count data with exposure', () => {

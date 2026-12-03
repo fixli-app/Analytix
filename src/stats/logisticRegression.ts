@@ -26,6 +26,8 @@ export interface LogisticRegressionResult {
   iterations: number
   converged: boolean
   predictions: number[]
+  roc: { threshold: number; sensitivity: number; specificity: number }[]
+  auc: number
 }
 
 export function logisticRegression(
@@ -167,6 +169,34 @@ export function logisticRegression(
     (count, row, index) => count + ((predictions[index] >= 0.5 ? 1 : 0) === row.response ? 1 : 0),
     0,
   )
+  const positiveRows = rows.filter((row) => row.response === 1)
+  const negativeRows = rows.filter((row) => row.response === 0)
+  const roc = Array.from({ length: 101 }, (_, index) => {
+    const threshold = index / 100
+    const sensitivity =
+      positiveRows.length === 0
+        ? 0
+        : positiveRows.filter((row) => {
+            const rowIndex = rows.indexOf(row)
+            return predictions[rowIndex] >= threshold
+          }).length / positiveRows.length
+    const specificity =
+      negativeRows.length === 0
+        ? 0
+        : negativeRows.filter((row) => {
+            const rowIndex = rows.indexOf(row)
+            return predictions[rowIndex] < threshold
+          }).length / negativeRows.length
+    return { threshold, sensitivity, specificity }
+  })
+  let auc = 0
+  for (let index = 1; index < roc.length; index += 1) {
+    auc +=
+      ((roc[index].threshold - roc[index - 1].threshold) *
+        (roc[index].sensitivity + roc[index - 1].sensitivity)) /
+      2
+  }
+
   return {
     count: rows.length,
     droppedCount: response.length - rows.length,
@@ -178,5 +208,7 @@ export function logisticRegression(
     iterations,
     converged,
     predictions,
+    roc,
+    auc,
   }
 }

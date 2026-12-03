@@ -7,6 +7,7 @@ export type TimeSeriesMethod =
   | 'simpleExponential'
   | 'holt'
   | 'winters'
+  | 'ar1'
   | 'acf'
 
 export interface TimeSeriesOptions {
@@ -64,6 +65,48 @@ function summarize(values: readonly number[]) {
     maximum: values.reduce((maximum, value) => Math.max(maximum, value), -Infinity),
     sumSquared,
   }
+}
+
+function ar1Smoothing(
+  points: readonly CompletePoint[],
+  originalLength: number,
+  horizon: number,
+): TimeSeriesResult {
+  if (points.length < 4)
+    throw new Error('AR(1) analysis requires at least four complete observations.')
+  const values = points.map((point) => point.value)
+  const average = mean(values)
+  let numerator = 0
+  let denominator = 0
+  for (let index = 1; index < values.length; index += 1) {
+    numerator += (values[index - 1] - average) * (values[index] - average)
+  }
+  for (let index = 0; index < values.length - 1; index += 1) {
+    denominator += (values[index] - average) ** 2
+  }
+  const phi = denominator === 0 ? 0 : Math.max(-0.99, Math.min(0.99, numerator / denominator))
+  const intercept = average * (1 - phi)
+  const fitted = points.map((_point, index) =>
+    index === 0 ? average : intercept + phi * values[index - 1],
+  )
+  const residuals = values.map((value, index) => value - fitted[index])
+  const rmse = Math.sqrt(
+    residuals.reduce((sum, residual) => sum + residual ** 2, 0) / residuals.length,
+  )
+  let last = values[values.length - 1]
+  const forecasts = Array.from({ length: horizon }, (_, index) => {
+    last = intercept + phi * last
+    return { observation: originalLength + index + 1, value: last }
+  })
+  const fittedPoints = points.map((point, index) => ({
+    observation: point.observation,
+    value: point.value,
+    fitted: fitted[index],
+    residual: residuals[index],
+  }))
+  return makeResult('ar1', originalLength, values, fittedPoints, forecasts, {
+    rootMeanSquareError: rmse,
+  })
 }
 
 function makeResult(
@@ -405,6 +448,8 @@ export function analyzeTimeSeries(
         options.alpha ?? 0.3,
         options.beta ?? 0.2,
       )
+    case 'ar1':
+      return ar1Smoothing(points, input.length, horizon)
     case 'winters':
       if (horizon < 1) throw new Error('Enter a forecast horizon from 1 to 100.')
       return wintersSmoothing(
