@@ -349,7 +349,10 @@ function loadWorkspace(): QualityWorkspace {
   const defaults = createDefaultWorkspace()
   try {
     const saved = JSON.parse(
-      localStorage.getItem('statlab-quality-workspace') ?? 'null',
+      localStorage.getItem('meanstat-quality-workspace') ??
+        localStorage.getItem('statlab-quality-workspace') ??
+        localStorage.getItem('moreanalys-quality-workspace') ??
+        'null',
     ) as Partial<QualityWorkspace> | null
     if (!saved) return defaults
     return {
@@ -473,7 +476,7 @@ export function QualityStudioDialog({
 
   useEffect(() => {
     try {
-      localStorage.setItem('statlab-quality-workspace', JSON.stringify(workspace))
+      localStorage.setItem('meanstat-quality-workspace', JSON.stringify(workspace))
     } catch {
       return
     }

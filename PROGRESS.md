@@ -1,4 +1,4 @@
-# MoreAnalys progress
+# MeanStat progress
 
 Status values: **ej påbörjad**, **klar**, **klar och verifierad**. A feature may only be marked verified after its focused tests pass and, for statistical analyses, its result matches a reference fixture with a stated tolerance. All items start as not started; work in progress is described separately at the end.
 
@@ -12,7 +12,7 @@ Denna roadmap är en intern arbetslista, inte en fullständig inventering av Min
 - [x] Svensk standard, engelska resurser och ljust/mörkt tema. Status: klar för grundvyn; fullständig lokalisering återstår.
 - [x] Web Worker/Comlink-infrastruktur med beskrivande statistik som worker-uppgift. Status: klar för denna analys.
 - [x] Ångra/gör om för cellredigering och rektangulär inklistring. Status: klar och verifierad med tester.
-- [x] CSV/XLSX-import, CSV-export, `.statlab` JSON öppna/spara samt IndexedDB-autospar. Status: klar i grundflödet; bredare import/exporttester återstår.
+- [x] CSV/XLSX-import, CSV-export, `.meanstat` JSON öppna/spara med äldre `.statlab`-projektkompatibilitet samt IndexedDB-autospar. Status: klar i grundflödet; bredare import/exporttester återstår.
 - [ ] Komplett datablad: flera arbetsblad, fullständig cellmarkering, Excel-kopiering, rader/kolumners borttagning/infogning, sortering/filter, typning och 500 000-raders benchmark. Status: delmoduler klara; virtuellt redigerbart blad, arbetsbladshantering, rektangelmarkering med Shift-klick/piltangenter/musdrag och TSV-kopiering finns. Robust klistra-in/kopiering av stora urval, avancerad datahantering och benchmark återstår.
 - [ ] Komplett sessionsfönster, sökning/export till HTML/DOCX och full projektnavigator för grafer/makron. Status: delmoduler klara: sessionshistorik i aktiv appsession (upp till 40 resultat med växling, individuell borttagning och rensning), Dashboard med grafer/textblock och localStorage-autospar, samt lokal multi-board-flödesschemaeditor med sju nodformer, fyra sidportar, klick-för-klick-koppling, fyra pilriktningar, undo/redo, duplicering, anpassade färger, pilrutter och JSON/PNG/SVG-export. Historik är ännu inte beständig över omladdning; sessionssökning/export, dashboardexport och full projektnavigator återstår.
 - [ ] Full funktionalitet för menyrad, dialoger, tangentbordsflöden och hjälp. Status: ej påbörjad; tillgängliga grundåtgärder är kopplade och övrigt är markerat som kommande.
@@ -98,10 +98,11 @@ Denna roadmap är en intern arbetslista, inte en fullständig inventering av Min
 
 ## Aktuell session
 
-- Startläge: fortsättning på befintlig MoreAnalys-grund.
+- Startläge: fortsättning på befintlig MeanStat-grund.
 - Arbetsbok: första besök utan lokal autosparning visar ett tomt blad; återkommande användares workbook återställs före autosparning. Kolumnrubriker kan byta namn för alla datatyper. Filmenyn kan radera hela arbetsboken lokalt utan att rensa språk, tema eller separat verktygsdata.
 - Delvis levererat: virtuellt redigerbart datablad med flera arbetsblad, projekt-/autosparsstöd, import/export, session och testade analysdelmängder. Oberoende statistisk referensverifiering återstår.
 - Senaste kontroller: `npm run format:check`, `npm run typecheck`, `npm run lint`, `npm test -- --run` (52 filer, 251 tester) och `npm run build` passerar efter ändringarna för tom start, kolumnnamn och projektradering; Plotly ger fortfarande en varning om stor chunk.
+- Produktidentitet: appen heter MeanStat i sidtitel, topbar, Om-dialog, paketnamn, exportfilnamn och projektfiländelse `.meanstat`; äldre `.statlab`-projekt och gamla lokala lagringsnycklar stöds som migration/kompatibilitet. Browserkontroll verifierade sidtitel och synlig topbar på MeanStat.
 - Arbetsbok browserkontrollerad på isolerad origin: nytt besök visar tomt blad, tre kolumner kan döpas om och återställs efter omladdning, projektradering gör arbetsboken tom även efter omladdning och bevarar valt tema.
 - Webbläsarkontroll: flödesschemaeditor verifierade med start/processnoder, kopplingspil, etikett/färg/arrow-style, multi-board create/switch/delete, v1-migrering, autospar och JSON-export; även 390 px utan horisontell överströmning. Power: N-sökning, powerläge, tvåproportionstest och kurvgraf; tidsserie trend/ACF-PACF; Kaplan–Meier/log-rank och censurerade exponential-/Weibull-fits verifierades. Arbetsbok och boards återställdes efter prover.
 - Senaste flödesschemabatch: sju former, historik för innehållsändringar/namn/drag, duplicering, fyra sidportar, klick-för-klick-koppling, framåt/bakåt/båda/ingen pilriktning, färgväljare, tre pilrutter samt PNG/SVG-export. Browserkontrollerade koppling och samtliga riktningsmarkörer; diagrammets lagrade testdata återställdes efter prover. Den inbäddade browsern exponerar inte nedladdningshändelser (även befintlig JSON-export), så bildfilernas faktiska nedladdning är inte browserverifierad.

@@ -95,8 +95,9 @@ interface FlowchartEditorProps {
   onOpenChange: (open: boolean) => void
 }
 
-const storageKey = 'statlab-flowcharts-v2'
-const legacyStorageKey = 'statlab-flowchart-v1'
+const storageKey = 'meanstat-flowcharts-v2'
+const legacyStorageKey = 'meanstat-flowchart-v1'
+const oldStorageKeys = ['statlab-flowcharts-v2', 'moreanalys-flowcharts-v2']
 const colorPalette = [
   { name: 'Sage', value: '#d8eee4' },
   { name: 'Coral', value: '#f9ddd2' },
@@ -143,7 +144,9 @@ function markersFor(direction: FlowEdgeData['direction'], arrow: ArrowStyle, col
 
 function readSavedFlowcharts(): SavedFlowchartDocument {
   try {
-    const stored = localStorage.getItem(storageKey)
+    const stored =
+      localStorage.getItem(storageKey) ??
+      oldStorageKeys.map((key) => localStorage.getItem(key)).find((value) => value !== null)
     if (stored) {
       const document = JSON.parse(stored) as Partial<SavedFlowchartDocument>
       const boards = Array.isArray(document.boards)
@@ -164,7 +167,10 @@ function readSavedFlowcharts(): SavedFlowchartDocument {
         return { version: 2, activeBoardId, boards }
       }
     }
-    const legacy = localStorage.getItem(legacyStorageKey)
+    const legacy =
+      localStorage.getItem(legacyStorageKey) ??
+      localStorage.getItem('statlab-flowchart-v1') ??
+      localStorage.getItem('moreanalys-flowchart-v1')
     if (legacy) {
       const board = JSON.parse(legacy) as Partial<SavedFlowchart> & { version?: number }
       if (

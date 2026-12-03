@@ -230,7 +230,7 @@ const menuContent: Record<string, string[]> = {
   editor: ['flowchartEditor'],
   tools: ['settings'],
   window: ['worksheetWindow', 'sessionWindow'],
-  help: ['aboutStatLab', 'analysisStatus'],
+  help: ['aboutMeanStat', 'analysisStatus'],
 }
 const actionLabelKeys: Record<string, string> = {
   newProject: 'newProject',
@@ -247,7 +247,7 @@ const actionLabelKeys: Record<string, string> = {
   settings: 'settings',
   worksheetWindow: 'worksheetWindow',
   sessionWindow: 'sessionWindow',
-  aboutStatLab: 'aboutStatLab',
+  aboutMeanStat: 'aboutMeanStat',
   analysisStatus: 'analysisStatus',
   sortAscending: 'sortAscending',
   sortDescending: 'sortDescending',
@@ -547,11 +547,15 @@ interface SessionHistoryEntry {
   result: SessionResult
 }
 
-const dashboardStorageKey = 'statlab-dashboard-blocks'
+const dashboardStorageKey = 'meanstat-dashboard-blocks'
 
 function loadDashboardBlocks(): DashboardBlock[] {
   try {
-    const saved: unknown = JSON.parse(localStorage.getItem(dashboardStorageKey) ?? '[]')
+    const savedValue =
+      localStorage.getItem(dashboardStorageKey) ??
+      localStorage.getItem('statlab-dashboard-blocks') ??
+      localStorage.getItem('moreanalys-dashboard-blocks')
+    const saved: unknown = JSON.parse(savedValue ?? '[]')
     if (!Array.isArray(saved)) return []
     return saved.filter(
       (block): block is DashboardBlock =>
@@ -1077,12 +1081,17 @@ function isWorkbookDocument(value: unknown): value is WorkbookDocument {
 
 function App() {
   const [language, setLanguage] = useState(() => {
-    const savedLanguage = localStorage.getItem('statlab-language')
+    const savedLanguage =
+      localStorage.getItem('meanstat-language') ??
+      localStorage.getItem('statlab-language') ??
+      localStorage.getItem('moreanalys-language')
     return savedLanguage === 'en' || savedLanguage === 'sv' ? savedLanguage : i18n.language
   })
   const [projectName, setProjectName] = useState(
     () =>
-      localStorage.getItem('statlab-project-name') ||
+      localStorage.getItem('meanstat-project-name') ??
+      localStorage.getItem('statlab-project-name') ??
+      localStorage.getItem('moreanalys-project-name') ??
       (language === 'sv' ? 'Nytt projekt' : 'New project'),
   )
   const t = (key: string) => i18n.t(key, { lng: language })
@@ -1175,9 +1184,13 @@ function App() {
   const [commandIndex, setCommandIndex] = useState(0)
   const [appDialog, setAppDialog] = useState<'settings' | 'about' | 'analysis' | null>(null)
   const [toast, setToast] = useState('')
-  const [theme, setTheme] = useState<'light' | 'dark'>(() =>
-    localStorage.getItem('statlab-theme') === 'dark' ? 'dark' : 'light',
-  )
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
+    const savedTheme =
+      localStorage.getItem('meanstat-theme') ??
+      localStorage.getItem('statlab-theme') ??
+      localStorage.getItem('moreanalys-theme')
+    return savedTheme === 'dark' ? 'dark' : 'light'
+  })
   const [savedAt, setSavedAt] = useState<Date | null>(null)
   const [workbookReady, setWorkbookReady] = useState(false)
   const [isDeletingProject, setIsDeletingProject] = useState(false)
@@ -1384,16 +1397,16 @@ function App() {
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme
-    localStorage.setItem('statlab-theme', theme)
+    localStorage.setItem('meanstat-theme', theme)
   }, [theme])
 
   useEffect(() => {
-    localStorage.setItem('statlab-language', language)
+    localStorage.setItem('meanstat-language', language)
     void i18n.changeLanguage(language)
   }, [language])
 
   useEffect(() => {
-    localStorage.setItem('statlab-project-name', projectName)
+    localStorage.setItem('meanstat-project-name', projectName)
   }, [projectName])
 
   useEffect(() => {
@@ -3132,7 +3145,7 @@ function App() {
     else if (action === 'descriptiveStatistics') void runAnalysis()
     else if (action === 'copySession') void copySession()
     else if (action === 'settings') setAppDialog('settings')
-    else if (action === 'aboutStatLab') setAppDialog('about')
+    else if (action === 'aboutMeanStat') setAppDialog('about')
     else if (action === 'analysisStatus') setAppDialog('analysis')
     else if (action === 'worksheetWindow') {
       document.getElementById('arbetsblad')?.scrollIntoView({ behavior: 'smooth' })
@@ -3193,7 +3206,7 @@ function App() {
       fields: columns.map((column) => column.name),
       data: rows.map((row) => columns.map((column) => row[column.id] ?? '')),
     })
-    downloadFile(csv, 'moreanalys-data.csv', 'text/csv;charset=utf-8')
+    downloadFile(csv, 'meanstat-data.csv', 'text/csv;charset=utf-8')
   }
 
   function exportLinearRegressionDiagnostics() {
@@ -3262,8 +3275,8 @@ function App() {
 
   function saveProject() {
     const data = { ...workbookDocument(useWorkbookStore.getState()), name: projectName }
-    const fileName = projectName.trim().replace(/[\\/:*?"<>|]+/g, '-') || 'moreanalys'
-    downloadFile(JSON.stringify(data, null, 2), `${fileName}.statlab`, 'application/json')
+    const fileName = projectName.trim().replace(/[\\/:*?"<>|]+/g, '-') || 'meanstat'
+    downloadFile(JSON.stringify(data, null, 2), `${fileName}.meanstat`, 'application/json')
   }
 
   function applyDataOperation(result: DataOperationResult) {
@@ -3386,7 +3399,7 @@ function App() {
       if (isWorkbookDocument(value)) replaceWorkbook(value)
       else if (isWorkbookSnapshot(value)) replaceWorkbook(value)
       else throw new Error('Projektfilen har fel format.')
-      setProjectName(file.name.replace(/\.(statlab|json)$/i, ''))
+      setProjectName(file.name.replace(/\.(meanstat|statlab|json)$/i, ''))
       setToast(`${file.name} öppnat.`)
     } catch (error) {
       setToast(error instanceof Error ? error.message : 'Projektet kunde inte öppnas.')
@@ -3563,10 +3576,10 @@ function App() {
   return (
     <div className="app-shell">
       <header className="topbar">
-        <a className="brand" href="#arbetsblad" aria-label="MoreAnalys startsida">
+        <a className="brand" href="#arbetsblad" aria-label="MeanStat startsida">
           <span className="brand-mark">M</span>
           <span className="brand-name">
-            More<span>Analys</span>
+            Mean<span>Stat</span>
           </span>
         </a>
         <div className="project-name">
@@ -7821,7 +7834,7 @@ function App() {
                 session &&
                 downloadFile(
                   `${session.title} · ${session.columnName}\n${JSON.stringify(session.summary, null, 2)}\nEj verifierad analys.`,
-                  'moreanalys-session.txt',
+                  'meanstat-session.txt',
                   'text/plain',
                 )
               }
@@ -7860,7 +7873,7 @@ function App() {
         ref={projectInputRef}
         className="hidden-input"
         type="file"
-        accept=".statlab,.json,application/json"
+        accept=".meanstat,.statlab,.json,application/json"
         onChange={(event) => {
           void openProject(event.target.files?.[0])
           event.target.value = ''
@@ -8359,8 +8372,8 @@ function App() {
                   : 'Settings'
                 : appDialog === 'about'
                   ? language === 'sv'
-                    ? 'Om MoreAnalys'
-                    : 'About MoreAnalys'
+                    ? 'Om MeanStat'
+                    : 'About MeanStat'
                   : language === 'sv'
                     ? 'Analysstatus'
                     : 'Analysis status'}
@@ -8372,8 +8385,8 @@ function App() {
                   : 'Choose the workspace language and appearance.'
                 : appDialog === 'about'
                   ? language === 'sv'
-                    ? 'MoreAnalys är en fristående statistisk arbetsbok.'
-                    : 'MoreAnalys is an independent statistical workbook.'
+                    ? 'MeanStat är en fristående statistisk arbetsbok.'
+                    : 'MeanStat is an independent statistical workbook.'
                   : language === 'sv'
                     ? 'Översikt över verktyg och verifieringsstatus.'
                     : 'Overview of available tools and verification status.'}
@@ -8431,8 +8444,8 @@ function App() {
             ) : appDialog === 'about' ? (
               <p className="app-dialog-copy">
                 {language === 'sv'
-                  ? 'MoreAnalys erbjuder ett virtuellt arbetsblad och lokala verktyg för statistik, diagram och kvalitetsanalys. Resultat markeras som ej verifierade tills de jämförts med dokumenterade referensvärden.'
-                  : 'MoreAnalys provides a virtual worksheet and local tools for statistics, graphs, and quality analysis. Results remain unverified until compared with documented reference values.'}
+                  ? 'MeanStat erbjuder ett virtuellt arbetsblad och lokala verktyg för statistik, diagram och kvalitetsanalys. Resultat markeras som ej verifierade tills de jämförts med dokumenterade referensvärden.'
+                  : 'MeanStat provides a virtual worksheet and local tools for statistics, graphs, and quality analysis. Results remain unverified until compared with documented reference values.'}
               </p>
             ) : (
               <div className="app-dialog-copy">
