@@ -1,5 +1,24 @@
 import { describe, expect, it } from 'vitest'
-import { normalProcessCapability } from '../processCapability'
+import { normalProcessCapability, subgroupProcessCapability } from '../processCapability'
+
+describe('subgroupProcessCapability', () => {
+  it('uses pooled within-subgroup variation for within capability', () => {
+    const result = subgroupProcessCapability([1, 2, 2, 3, 4, 5, 5, 6], 4, 0, 7, 3.5)
+
+    expect(result.count).toBe(8)
+    expect(result.mean).toBe(3.5)
+    expect(result.withinStandardDeviation).toBeGreaterThan(0)
+    expect(result.overallStandardDeviation).toBeGreaterThan(0)
+    expect(result.cp).toBeGreaterThan(0)
+    expect(result.cpm).not.toBeNull()
+  })
+
+  it('rejects incomplete or non-equal subgroup batches', () => {
+    expect(() => subgroupProcessCapability([1, 2, 3], 2, 0, 4)).toThrow(
+      'Subgroup capability requires at least two complete, equal-sized subgroups.',
+    )
+  })
+})
 
 describe('normalProcessCapability', () => {
   it('separates within and overall capability for individual observations', () => {

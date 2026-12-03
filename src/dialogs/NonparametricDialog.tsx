@@ -14,6 +14,7 @@ import type {
 
 export type NonparametricRequest =
   | { kind: 'mannWhitney'; column1: string; column2: string; alpha: number }
+  | { kind: 'exactMannWhitney'; column1: string; column2: string; alpha: number }
   | { kind: 'kruskalWallis'; measurement: string; group: string; alpha: number }
   | { kind: 'sign'; column: string; median: number; alpha: number }
   | { kind: 'runs'; column: string; alpha: number }
@@ -23,6 +24,7 @@ export type NonparametricRequest =
 
 export type NonparametricResult =
   | { kind: 'mannWhitney'; result: MannWhitneyResult }
+  | { kind: 'exactMannWhitney'; result: MannWhitneyResult }
   | { kind: 'kruskalWallis'; result: KruskalWallisResult }
   | { kind: 'sign'; result: SignTestResult }
   | { kind: 'runs'; result: RunsTestResult }
@@ -79,7 +81,7 @@ export function NonparametricDialog({
     event.preventDefault()
     const significance = Number(alpha)
     if (!Number.isFinite(significance) || significance <= 0 || significance >= 1) return
-    if (test === 'mannWhitney') {
+    if (test === 'mannWhitney' || test === 'exactMannWhitney') {
       if (!column1 || !column2 || column1 === column2) return
       onSubmit({ kind: test, column1, column2, alpha: significance })
     } else if (test === 'kruskalWallis') {
@@ -109,6 +111,7 @@ export function NonparametricDialog({
   const labels: Record<TestKind, string> = isSwedish
     ? {
         mannWhitney: 'Mann–Whitney',
+        exactMannWhitney: 'Exact Mann–Whitney',
         kruskalWallis: 'Kruskal–Wallis',
         sign: 'Teckentest',
         runs: 'Runs-test',
@@ -118,6 +121,7 @@ export function NonparametricDialog({
       }
     : {
         mannWhitney: 'Mann–Whitney',
+        exactMannWhitney: 'Exact Mann–Whitney',
         kruskalWallis: 'Kruskal–Wallis',
         sign: 'Sign test',
         runs: 'Runs test',
@@ -167,7 +171,7 @@ export function NonparametricDialog({
             ))}
           </div>
           <form onSubmit={submit}>
-            {test === 'mannWhitney' && (
+            {(test === 'mannWhitney' || test === 'exactMannWhitney') && (
               <>
                 {[column1, column2].map((columnId, index) => (
                   <label className="dialog-field" key={index}>

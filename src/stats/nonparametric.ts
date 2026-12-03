@@ -464,6 +464,80 @@ export function moodMedian(
   }
 }
 
+export function exactMannWhitney(
+  firstValues: readonly (number | null | undefined)[],
+  secondValues: readonly (number | null | undefined)[],
+  alpha = 0.05,
+): MannWhitneyResult {
+  const first = completeNumeric(firstValues)
+  const second = completeNumeric(secondValues)
+  if (first.length === 0 || second.length === 0) {
+    throw new Error('Each group requires at least one observation.')
+  }
+  if (first.length + second.length > 20) {
+    throw new Error('Exact Mann-Whitney inference supports at most 20 pooled observations.')
+  }
+  validateAlpha(alpha)
+
+  const pooled = [
+    ...first.map((value) => ({ value, group: 0 })),
+    ...second.map((value) => ({ value, group: 1 })),
+  ]
+  if (new Set(pooled.map((item) => item.value)).size !== pooled.length) {
+    throw new Error('Exact Mann-Whitney inference does not support ties.')
+  }
+
+  const ranked = pooled
+    .map((item, index) => ({ ...item, index }))
+    .sort((left, right) => left.value - right.value)
+  const rankSumFirst = ranked.reduce(
+    (sum, item, rankIndex) => sum + (item.group === 0 ? rankIndex + 1 : 0),
+    0,
+  )
+  const uFirst = rankSumFirst - (first.length * (first.length + 1)) / 2
+  const uSecond = first.length * second.length - uFirst
+  const statistic = Math.min(uFirst, uSecond)
+
+  const enumeratedValues = ranked.map((item) => item.group)
+  let countAtOrBelow = 0
+  let total = 0
+  const combinations: number[] = []
+
+  function visit(start: number, selected: number[]) {
+    if (selected.length === first.length) {
+      const rankSum = selected.reduce((sum, index) => sum + index + 1, 0)
+      const u = rankSum - (first.length * (first.length + 1)) / 2
+      combinations.push(u)
+      return
+    }
+    for (
+      let index = start;
+      index <= enumeratedValues.length - (first.length - selected.length);
+      index += 1
+    ) {
+      visit(index + 1, [...selected, index])
+    }
+  }
+  visit(0, [])
+  for (const u of combinations) {
+    total += 1
+    if (u <= statistic) countAtOrBelow += 1
+  }
+  const oneSided = countAtOrBelow / total
+  const pValue = Math.min(1, 2 * oneSided)
+
+  const rankBiserialCorrelation = (uFirst - uSecond) / (first.length * second.length)
+  return {
+    count1: first.length,
+    count2: second.length,
+    uStatistic: statistic,
+    zStatistic: 0,
+    pValue,
+    rankBiserialCorrelation,
+    alpha,
+  }
+}
+
 export function friedman(
   treatmentValues: readonly (readonly (number | null | undefined)[])[],
   treatmentNames: readonly string[],

@@ -10,9 +10,18 @@ export interface DashboardGraphSource {
   graph: GraphModel
 }
 
+export type DashboardBlockLayout = 'compact' | 'standard' | 'wide'
+
 export type DashboardBlock =
-  | { id: string; kind: 'chart'; title: string; graph: GraphModel }
-  | { id: string; kind: 'text'; title: string; text: string }
+  | { id: string; kind: 'chart'; title: string; graph: GraphModel; layout?: DashboardBlockLayout }
+  | {
+      id: string
+      kind: 'comparison'
+      title: string
+      graphs: GraphModel[]
+      layout?: DashboardBlockLayout
+    }
+  | { id: string; kind: 'text'; title: string; text: string; layout?: DashboardBlockLayout }
 
 interface DashboardDialogProps {
   open: boolean
@@ -38,6 +47,7 @@ export function DashboardDialog({
   onOpenChange,
 }: DashboardDialogProps) {
   const [selectedGraphId, setSelectedGraphId] = useState('')
+  const [comparisonGraphIds, setComparisonGraphIds] = useState<string[]>([])
   const isSwedish = language === 'sv'
 
   useEffect(() => {
@@ -59,12 +69,50 @@ export function DashboardDialog({
     delete snapshot.stableKey
     onBlocksChange([
       ...blocks,
-      { id: newId(), kind: 'chart', title: source.graph.title, graph: snapshot },
+      {
+        id: newId(),
+        kind: 'chart',
+        title: source.graph.title,
+        graph: snapshot,
+        layout: 'standard',
+      },
     ])
   }
 
   function addText() {
-    onBlocksChange([...blocks, { id: newId(), kind: 'text', title: '', text: '' }])
+    onBlocksChange([
+      ...blocks,
+      { id: newId(), kind: 'text', title: '', text: '', layout: 'compact' },
+    ])
+  }
+
+  function toggleComparisonGraph(id: string) {
+    setComparisonGraphIds((current) =>
+      current.includes(id) ? current.filter((item) => item !== id) : [...current, id].slice(-6),
+    )
+  }
+
+  function addComparison() {
+    const comparisonGraphs = comparisonGraphIds
+      .map((id) => graphs.find((source) => source.id === id)?.graph)
+      .filter((graph): graph is GraphModel => Boolean(graph))
+      .map((graph) => {
+        const snapshot = structuredClone(graph)
+        delete snapshot.stableKey
+        return snapshot
+      })
+    if (comparisonGraphs.length < 2) return
+    onBlocksChange([
+      ...blocks,
+      {
+        id: newId(),
+        kind: 'comparison',
+        title: 'Analysis comparison',
+        graphs: comparisonGraphs,
+        layout: 'wide',
+      },
+    ])
+    setComparisonGraphIds([])
   }
 
   function moveBlock(id: string, direction: -1 | 1) {
@@ -143,6 +191,31 @@ export function DashboardDialog({
             <button className="quality-add-button" type="button" onClick={addText}>
               <Plus size={14} /> {isSwedish ? 'Lägg till text' : 'Add text'}
             </button>
+            {graphs.length >= 2 && (
+              <div className="dashboard-comparison-picker">
+                <span>{isSwedish ? 'Jämför grafer' : 'Compare graphs'}</span>
+                <div className="dashboard-comparison-options">
+                  {graphs.map((source) => (
+                    <label key={source.id}>
+                      <input
+                        type="checkbox"
+                        checked={comparisonGraphIds.includes(source.id)}
+                        onChange={() => toggleComparisonGraph(source.id)}
+                      />
+                      <span>{source.label}</span>
+                    </label>
+                  ))}
+                </div>
+                <button
+                  className="quality-add-button"
+                  type="button"
+                  onClick={addComparison}
+                  disabled={comparisonGraphIds.length < 2}
+                >
+                  <LineChart size={14} /> {isSwedish ? 'Jämför valda' : 'Compare selected'}
+                </button>
+              </div>
+            )}
           </div>
           {blocks.length === 0 ? (
             <p className="session-caption" role="status">
@@ -151,7 +224,10 @@ export function DashboardDialog({
           ) : (
             <div className="dashboard-blocks">
               {blocks.map((block, index) => (
-                <section className="dashboard-block" key={block.id}>
+                <section
+                  className={`dashboard-block dashboard-block-${block.kind} dashboard-block-${block.layout ?? 'standard'}`}
+                  key={block.id}
+                >
                   <div className="dashboard-block-actions">
                     {block.kind === 'chart' ? (
                       <input
@@ -159,6 +235,13 @@ export function DashboardDialog({
                         aria-label={
                           isSwedish ? `Graftitel ${index + 1}` : `Chart title ${index + 1}`
                         }
+                        value={block.title}
+                        onChange={(event) => updateBlock(block.id, { title: event.target.value })}
+                      />
+                    ) : block.kind === 'comparison' ? (
+                      <input
+                        className="dashboard-block-title"
+                        aria-label={`${isSwedish ? 'Jämförelse titel' : 'Comparison title'} ${index + 1}`}
                         value={block.title}
                         onChange={(event) => updateBlock(block.id, { title: event.target.value })}
                       />
@@ -173,6 +256,20 @@ export function DashboardDialog({
                         onChange={(event) => setText(block, 'title', event.target.value)}
                       />
                     )}
+                    <select
+                      className="dashboard-layout-select"
+                      aria-label={`${isSwedish ? 'Blockstorlek' : 'Block size'} ${index + 1}`}
+                      value={block.layout ?? 'standard'}
+                      onChange={(event) =>
+                        updateBlock(block.id, {
+                          layout: event.target.value as DashboardBlockLayout,
+                        })
+                      }
+                    >
+                      <option value="compact">Compact</option>
+                      <option value="standard">Standard</option>
+                      <option value="wide">Wide</option>
+                    </select>
                     <button
                       className="icon-button"
                       type="button"
@@ -208,6 +305,17 @@ export function DashboardDialog({
                       language={language}
                       theme={theme}
                     />
+                  ) : block.kind === 'comparison' ? (
+                    <div className="dashboard-comparison-grid">
+                      {block.graphs.map((graph, graphIndex) => (
+                        <GraphPlot
+                          key={`${block.id}-${graphIndex}`}
+                          graph={graph}
+                          language={language}
+                          theme={theme}
+                        />
+                      ))}
+                    </div>
                   ) : (
                     <textarea
                       className="dashboard-text-block"

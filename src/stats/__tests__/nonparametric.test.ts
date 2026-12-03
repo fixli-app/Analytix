@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  exactMannWhitney,
   friedman,
   kruskalWallis,
   mannWhitney,
@@ -24,6 +25,15 @@ describe('nonparametric tests', () => {
     expect(tied.pValue).toBeLessThan(1)
   })
 
+  it('computes exact small-sample Mann-Whitney inference', () => {
+    const result = exactMannWhitney([1, 2, 3], [4, 5, 6])
+    expect(result.count1).toBe(3)
+    expect(result.count2).toBe(3)
+    expect(result.uStatistic).toBe(0)
+    expect(result.pValue).toBeGreaterThan(0)
+    expect(result.pValue).toBeLessThanOrEqual(0.2)
+  })
+
   it('computes Kruskal-Wallis H and tie-corrected group summaries', () => {
     const result = kruskalWallis(
       [1, 2, 3, 4, 5, 6, 7, 8, 9],
@@ -37,6 +47,12 @@ describe('nonparametric tests', () => {
     const tied = kruskalWallis([1, 1, 2, 2, 3, 3], ['A', 'B', 'A', 'B', 'A', 'B'])
     expect(tied.tieCorrection).toBeLessThan(1)
     expect(tied.statistic).toBe(0)
+  })
+
+  it('rejects ties for exact Mann-Whitney enumeration', () => {
+    expect(() => exactMannWhitney([1, 2, 2], [2, 3, 4])).toThrow(
+      'Exact Mann-Whitney inference does not support ties.',
+    )
   })
 
   it('computes an exact two-sided sign test and excludes ties', () => {

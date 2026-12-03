@@ -136,6 +136,7 @@ void i18n.use(initReactI18next).init({
         resamplingTests: 'Bootstrap and permutation',
         normalKS: 'Kolmogorov-Smirnov against normal',
         normalAD: 'Anderson-Darling normality test',
+        ryanJoiner: 'Ryan-Joiner normality test',
         poissonGOF: 'Poisson goodness-of-fit',
         chiSquare: 'Contingency table and chi-square test',
         chiSquareUniform: 'Chi-square goodness-of-fit (equal proportions)',

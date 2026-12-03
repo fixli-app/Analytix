@@ -54,10 +54,18 @@ import { workbookDocument } from './store/workbook'
 import { filterRowIndexes } from './utils/filterRows'
 import { selectionBounds, selectionToTsv } from './utils/worksheetSelection'
 import type { DescriptiveSummary } from './stats/descriptive'
+import {
+  fingerprintSource,
+  incompatibleComparisonReason,
+  type AnalysisSourceSnapshot,
+  type AnalysisRecord,
+} from './stats/analysisComparison'
 import type { OneSampleTResult } from './stats/oneSampleT'
 import type { TwoSampleTResult } from './stats/twoSampleT'
 import type { PairedTResult } from './stats/pairedT'
 import type { EquivalenceResult } from './stats/equivalence'
+import type { RyanJoinerResult } from './stats/ryanJoiner'
+import { RyanJoinerDialog } from './dialogs/RyanJoinerDialog'
 import { EquivalenceDialog } from './dialogs/EquivalenceDialog'
 import type { OneProportionResult } from './stats/oneProportion'
 import type { TwoProportionsResult } from './stats/twoProportions'
@@ -212,6 +220,7 @@ const menuContent: Record<string, string[]> = {
     'nonparametricTests',
     'resamplingTests',
     'normalAD',
+    'ryanJoiner',
     'poissonGOF',
     'normalKS',
     'chiSquare',
@@ -284,6 +293,7 @@ const actionLabelKeys: Record<string, string> = {
   resamplingTests: 'resamplingTests',
   normalKS: 'normalKS',
   normalAD: 'normalAD',
+  ryanJoiner: 'ryanJoiner',
   poissonGOF: 'poissonGOF',
   chiSquare: 'chiSquare',
   chiSquareUniform: 'chiSquareUniform',
@@ -309,6 +319,7 @@ interface SessionResult {
   oneSampleZ?: OneSampleZResult
   normalKS?: NormalKsResult
   normalAD?: AndersonDarlingNormalResult
+  ryanJoiner?: RyanJoinerResult
   poissonGoodnessOfFit?: PoissonGoodnessOfFitResult
   chiSquare?: ChiSquareIndependenceResult
   chiSquareGoodnessOfFit?: ChiSquareGoodnessOfFitResult
@@ -549,9 +560,42 @@ function graphsForSession(result: SessionResult, language: string): GraphModel[]
 interface SessionHistoryEntry {
   id: string
   result: SessionResult
+  source: AnalysisSourceSnapshot
 }
 
 const dashboardStorageKey = 'meanstat-dashboard-blocks'
+const analysisHistoryStorageKey = 'meanstat-analysis-history'
+const analysisComparisonStorageKey = 'meanstat-analysis-comparison'
+
+function loadAnalysisHistory(): SessionHistoryEntry[] {
+  try {
+    const saved = JSON.parse(localStorage.getItem(analysisHistoryStorageKey) ?? '[]')
+    if (!Array.isArray(saved)) return []
+    return saved
+      .filter(
+        (entry): entry is SessionHistoryEntry =>
+          Boolean(entry) &&
+          typeof entry === 'object' &&
+          typeof entry.id === 'string' &&
+          typeof entry.result === 'object' &&
+          entry.source &&
+          typeof entry.source.sheetId === 'string',
+      )
+      .map((entry) => ({
+        ...entry,
+        result: {
+          ...entry.result,
+          createdAt:
+            entry.result.createdAt instanceof Date
+              ? entry.result.createdAt
+              : new Date(entry.result.createdAt ?? Date.now()),
+        },
+      }))
+      .slice(0, 40)
+  } catch {
+    return []
+  }
+}
 
 function loadDashboardBlocks(): DashboardBlock[] {
   try {
@@ -567,7 +611,7 @@ function loadDashboardBlocks(): DashboardBlock[] {
         typeof block === 'object' &&
         'id' in block &&
         'kind' in block &&
-        (block.kind === 'text' || block.kind === 'chart'),
+        (block.kind === 'text' || block.kind === 'chart' || block.kind === 'comparison'),
     )
   } catch {
     return []
@@ -575,7 +619,7 @@ function loadDashboardBlocks(): DashboardBlock[] {
 }
 
 function formatValue(value: number): string {
-  return new Intl.NumberFormat('sv-SE', { maximumFractionDigits: 3 }).format(value)
+  return new Intl.NumberFormat('en-US', { maximumFractionDigits: 3 }).format(value)
 }
 
 function formatPValue(value: number, language: string): string {
@@ -583,6 +627,74 @@ function formatPValue(value: number, language: string): string {
   return new Intl.NumberFormat(language === 'sv' ? 'sv-SE' : 'en-US', {
     maximumFractionDigits: 3,
   }).format(value)
+}
+
+function comparisonMetrics(result: SessionResult): {
+  estimate: string
+  statistic: string
+  pValue: string
+  interval: string
+  decision: string
+} {
+  if (result.equivalence) {
+    const equivalence = result.equivalence
+    return {
+      estimate: formatValue(equivalence.difference),
+      statistic: formatValue(
+        Math.max(equivalence.lowerTestStatistic, Math.abs(equivalence.upperTestStatistic)),
+      ),
+      pValue: formatPValue(equivalence.pValue, 'en'),
+      interval: `[${formatValue(equivalence.confidenceInterval[0])}, ${formatValue(equivalence.confidenceInterval[1])}]`,
+      decision: equivalence.equivalent ? 'Equivalent' : 'Not demonstrated equivalent',
+    }
+  }
+  if (result.oneSampleT) {
+    const value = result.oneSampleT
+    return {
+      estimate: formatValue(value.mean),
+      statistic: formatValue(value.statistic),
+      pValue: formatPValue(value.pValue, 'en'),
+      interval: `[${formatValue(value.confidenceInterval[0])}, ${formatValue(value.confidenceInterval[1])}]`,
+      decision: value.pValue < value.alpha ? 'Reject H0' : 'Do not reject H0',
+    }
+  }
+  if (result.twoSampleT) {
+    const value = result.twoSampleT
+    return {
+      estimate: formatValue(value.difference),
+      statistic: formatValue(value.statistic),
+      pValue: formatPValue(value.pValue, 'en'),
+      interval: `[${formatValue(value.confidenceInterval[0])}, ${formatValue(value.confidenceInterval[1])}]`,
+      decision: value.pValue < value.alpha ? 'Reject H0' : 'Do not reject H0',
+    }
+  }
+  if (result.pairedT) {
+    const value = result.pairedT
+    return {
+      estimate: formatValue(value.meanDifference),
+      statistic: formatValue(value.statistic),
+      pValue: formatPValue(value.pValue, 'en'),
+      interval: `[${formatValue(value.confidenceInterval[0])}, ${formatValue(value.confidenceInterval[1])}]`,
+      decision: value.pValue < value.alpha ? 'Reject H0' : 'Do not reject H0',
+    }
+  }
+  if (result.processCapability) {
+    const value = result.processCapability
+    return {
+      estimate: formatValue(value.mean),
+      statistic: `Cp/Cpk ${formatValue(value.cp)} / ${formatValue(value.cpk)}`,
+      pValue: 'Not applicable',
+      interval: `[${formatValue(value.lowerSpecLimit)}, ${formatValue(value.upperSpecLimit)}]`,
+      decision: value.cpk >= 1.33 ? 'Generally capable' : 'Improve process',
+    }
+  }
+  return {
+    estimate: result.summary ? formatValue(result.summary.mean) : 'Not applicable',
+    statistic: 'See result details',
+    pValue: 'See result details',
+    interval: 'Not applicable',
+    decision: 'See result details',
+  }
 }
 
 function imrSignalDescription(rule: ControlChartSignal['rule'], language: string): string {
@@ -1140,14 +1252,23 @@ function App() {
   const [pendingDeleteWorksheetId, setPendingDeleteWorksheetId] = useState<string | null>(null)
   const [sortDirection, setSortDirection] = useState<'ascending' | 'descending'>('ascending')
   const [session, setSessionState] = useState<SessionResult | null>(null)
-  const [sessionHistory, setSessionHistory] = useState<SessionHistoryEntry[]>([])
+  const [sessionHistory, setSessionHistory] = useState<SessionHistoryEntry[]>(loadAnalysisHistory)
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null)
+  const [comparisonIds, setComparisonIds] = useState<string[]>(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(analysisComparisonStorageKey) ?? '[]')
+      return Array.isArray(saved) ? saved.filter((id): id is string => typeof id === 'string') : []
+    } catch {
+      return []
+    }
+  })
   const [dashboardOpen, setDashboardOpen] = useState(false)
   const [dashboardBlocks, setDashboardBlocks] = useState<DashboardBlock[]>(loadDashboardBlocks)
   const [oneSampleTDialogOpen, setOneSampleTDialogOpen] = useState(false)
   const [oneSampleZDialogOpen, setOneSampleZDialogOpen] = useState(false)
   const [normalKSDialogOpen, setNormalKSDialogOpen] = useState(false)
   const [normalADDialogOpen, setNormalADDialogOpen] = useState(false)
+  const [ryanJoinerDialogOpen, setRyanJoinerDialogOpen] = useState(false)
   const [poissonGoodnessOfFitDialogOpen, setPoissonGoodnessOfFitDialogOpen] = useState(false)
   const [chiSquareDialogOpen, setChiSquareDialogOpen] = useState(false)
   const [chiSquareGoodnessOfFitDialogOpen, setChiSquareGoodnessOfFitDialogOpen] = useState(false)
@@ -1214,9 +1335,18 @@ function App() {
       setActiveSessionId(null)
       return
     }
+    const activeWorksheet = worksheets.find((worksheet) => worksheet.id === activeSheetId)
     const entry = {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       result: next,
+      source: fingerprintSource(
+        activeSheetId,
+        activeWorksheet?.name ?? 'Worksheet',
+        visibleRowIndexes,
+        columns,
+        rows,
+        0,
+      ),
     }
     setSessionState(next)
     setSessionHistory((current) => [entry, ...current].slice(0, 40))
@@ -1294,6 +1424,7 @@ function App() {
   }
 
   function removeSession(entryId: string) {
+    setComparisonIds((current) => current.filter((id) => id !== entryId))
     const remaining = sessionHistory.filter((entry) => entry.id !== entryId)
     setSessionHistory(remaining)
     if (entryId !== activeSessionId) return
@@ -1303,6 +1434,7 @@ function App() {
   }
 
   function clearSessionHistory() {
+    setComparisonIds([])
     setSessionHistory([])
     setActiveSessionId(null)
     setSessionState(null)
@@ -1349,6 +1481,22 @@ function App() {
     })
     return sources
   }, [language, sessionHistory])
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(analysisComparisonStorageKey, JSON.stringify(comparisonIds))
+    } catch {
+      return
+    }
+  }, [comparisonIds])
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(analysisHistoryStorageKey, JSON.stringify(sessionHistory))
+    } catch {
+      return
+    }
+  }, [sessionHistory])
 
   useEffect(() => {
     try {
@@ -1555,7 +1703,7 @@ function App() {
     try {
       let result: NonparametricResult
       let columnName: string
-      if (request.kind === 'mannWhitney') {
+      if (request.kind === 'mannWhitney' || request.kind === 'exactMannWhitney') {
         const firstColumn = columns.find((column) => column.id === request.column1)
         const secondColumn = columns.find((column) => column.id === request.column2)
         if (!firstColumn || !secondColumn) throw new Error('Choose both numeric group columns.')
@@ -1569,7 +1717,10 @@ function App() {
         })
         result = {
           kind: request.kind,
-          result: await statsWorker.mannWhitney(first, second, request.alpha),
+          result:
+            request.kind === 'exactMannWhitney'
+              ? await statsWorker.exactMannWhitney(first, second, request.alpha)
+              : await statsWorker.mannWhitney(first, second, request.alpha),
         }
         columnName = `${firstColumn.name} · ${secondColumn.name}`
       } else if (request.kind === 'kruskalWallis') {
@@ -1865,6 +2016,33 @@ function App() {
     }
   }
 
+  async function runRyanJoinerAnalysis(columnId: string, alpha: number) {
+    const column = columns.find((item) => item.id === columnId)
+    if (!column || column.type !== 'numeric') {
+      setToast('Select a numeric column for the Ryan-Joiner test.')
+      return
+    }
+    const values = rows.map((row) => {
+      const raw = row[column.id]?.trim()
+      return raw ? Number(raw.replace(',', '.')) : null
+    })
+    try {
+      const [result, summary] = await Promise.all([
+        statsWorker.ryanJoiner(values, alpha),
+        statsWorker.describe(values),
+      ])
+      setSession({
+        title: 'Ryan-Joiner normality test',
+        columnName: column.name,
+        summary,
+        ryanJoiner: result,
+        createdAt: new Date(),
+      })
+    } catch (error) {
+      setToast(error instanceof Error ? error.message : 'Ryan-Joiner test could not be completed.')
+    }
+  }
+
   async function runNormalKSAnalysis(columnId: string, mean: number, standardDeviation: number) {
     const column = columns.find((item) => item.id === columnId)
     if (!column || column.type !== 'numeric') {
@@ -1926,6 +2104,7 @@ function App() {
     lowerSpecLimit: number,
     upperSpecLimit: number,
     target: number | null,
+    subgroupSize: number | null = null,
   ) {
     const column = columns.find((item) => item.id === columnId)
     if (!column || column.type !== 'numeric') {
@@ -1937,14 +2116,24 @@ function App() {
       return raw ? Number(raw.replace(',', '.')) : null
     })
     try {
-      const result = await statsWorker.normalProcessCapability(
-        values,
-        lowerSpecLimit,
-        upperSpecLimit,
-        target,
-      )
+      const result =
+        subgroupSize === null
+          ? await statsWorker.normalProcessCapability(
+              values,
+              lowerSpecLimit,
+              upperSpecLimit,
+              target,
+            )
+          : await statsWorker.subgroupProcessCapability(
+              values,
+              subgroupSize,
+              lowerSpecLimit,
+              upperSpecLimit,
+              target,
+            )
       setSession({
-        title: 'Processkapabilitet (normal)',
+        title:
+          subgroupSize === null ? 'Process capability (normal)' : 'Process capability (subgroups)',
         columnName: column.name,
         processCapability: result,
         createdAt: new Date(),
@@ -3250,6 +3439,7 @@ function App() {
     else if (action === 'twoSampleZ') setTwoSampleZDialogOpen(true)
     else if (action === 'normalKS') setNormalKSDialogOpen(true)
     else if (action === 'normalAD') setNormalADDialogOpen(true)
+    else if (action === 'ryanJoiner') setRyanJoinerDialogOpen(true)
     else if (action === 'poissonGOF') setPoissonGoodnessOfFitDialogOpen(true)
     else if (action === 'chiSquare') setChiSquareDialogOpen(true)
     else if (action === 'chiSquareUniform') setChiSquareGoodnessOfFitDialogOpen(true)
@@ -3656,6 +3846,20 @@ function App() {
     setMenuPosition({ top, left, maxHeight })
     setMenuOpen(key)
   }
+
+  const comparisonEntries = sessionHistory
+    .filter((entry) => comparisonIds.includes(entry.id))
+    .map<AnalysisRecord>((entry) => ({
+      id: entry.id,
+      kind: entry.result.title,
+      title: entry.result.title,
+      columnName: entry.result.columnName,
+      createdAt: entry.result.createdAt?.toISOString() ?? new Date(0).toISOString(),
+      source: entry.source,
+      result: entry.result,
+      status: 'success',
+    }))
+  const comparisonWarning = incompatibleComparisonReason(comparisonEntries)
 
   if (!workbookReady) {
     return (
@@ -4284,6 +4488,18 @@ function App() {
                     <span>{entry.result.title}</span>
                     <small>{entry.result.columnName}</small>
                   </button>
+                  <input
+                    type="checkbox"
+                    checked={comparisonIds.includes(entry.id)}
+                    aria-label={`Compare ${entry.result.title}`}
+                    onChange={() =>
+                      setComparisonIds((current) =>
+                        current.includes(entry.id)
+                          ? current.filter((id) => id !== entry.id)
+                          : [...current, entry.id].slice(-6),
+                      )
+                    }
+                  />
                   <button
                     className="icon-button"
                     type="button"
@@ -4295,6 +4511,93 @@ function App() {
                 </div>
               ))}
             </nav>
+          )}
+          {comparisonEntries.length >= 2 && (
+            <section className="analysis-comparison" aria-label="Analysis comparison">
+              <h3>Analysis comparison</h3>
+              {comparisonWarning ? (
+                <p className="session-caption">{comparisonWarning}</p>
+              ) : (
+                <div className="analysis-comparison-table-wrap">
+                  <table className="analysis-comparison-table">
+                    <thead>
+                      <tr>
+                        <th>Metric</th>
+                        {comparisonEntries.map((entry) => (
+                          <th key={entry.id}>{entry.title}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td>Column</td>
+                        {comparisonEntries.map((entry) => (
+                          <td key={entry.id}>{entry.columnName}</td>
+                        ))}
+                      </tr>
+                      <tr>
+                        <td>Created</td>
+                        {comparisonEntries.map((entry) => (
+                          <td key={entry.id}>{new Date(entry.createdAt).toLocaleTimeString()}</td>
+                        ))}
+                      </tr>
+                      <tr>
+                        <td>Rows</td>
+                        {comparisonEntries.map((entry) => (
+                          <td key={entry.id}>{entry.source.rowIndexes.length}</td>
+                        ))}
+                      </tr>
+                      <tr>
+                        <td>Worksheet</td>
+                        {comparisonEntries.map((entry) => (
+                          <td key={entry.id}>{entry.source.sheetName}</td>
+                        ))}
+                      </tr>
+                      <tr>
+                        <td>Estimate</td>
+                        {comparisonEntries.map((entry) => (
+                          <td key={entry.id}>
+                            {comparisonMetrics(entry.result as SessionResult).estimate}
+                          </td>
+                        ))}
+                      </tr>
+                      <tr>
+                        <td>Statistic</td>
+                        {comparisonEntries.map((entry) => (
+                          <td key={entry.id}>
+                            {comparisonMetrics(entry.result as SessionResult).statistic}
+                          </td>
+                        ))}
+                      </tr>
+                      <tr>
+                        <td>p-value</td>
+                        {comparisonEntries.map((entry) => (
+                          <td key={entry.id}>
+                            {comparisonMetrics(entry.result as SessionResult).pValue}
+                          </td>
+                        ))}
+                      </tr>
+                      <tr>
+                        <td>Interval</td>
+                        {comparisonEntries.map((entry) => (
+                          <td key={entry.id}>
+                            {comparisonMetrics(entry.result as SessionResult).interval}
+                          </td>
+                        ))}
+                      </tr>
+                      <tr>
+                        <td>Decision</td>
+                        {comparisonEntries.map((entry) => (
+                          <td key={entry.id}>
+                            {comparisonMetrics(entry.result as SessionResult).decision}
+                          </td>
+                        ))}
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
           )}
           {session ? (
             <article className="session-entry">
@@ -5929,6 +6232,34 @@ function App() {
                     {language === 'sv'
                       ? 'P-värdet gäller fullt specificerade μ och σ. Parametrar skattade från samma urval kräver Lilliefors-korrigering och stöds inte här.'
                       : 'The p-value assumes fully specified μ and σ. Parameters estimated from this sample require a Lilliefors correction, which is not used here.'}
+                  </p>
+                </section>
+              )}
+              {session.ryanJoiner && (
+                <section className="t-test-result" aria-label="Ryan-Joiner normality result">
+                  <h4>Ryan-Joiner normality test</h4>
+                  <div className="summary-grid">
+                    <div className="stat-cell">
+                      <span>Count</span>
+                      <strong>{session.ryanJoiner.count}</strong>
+                    </div>
+                    <div className="stat-cell">
+                      <span>Correlation statistic</span>
+                      <strong>{formatValue(session.ryanJoiner.statistic)}</strong>
+                    </div>
+                    <div className="stat-cell">
+                      <span>Critical value</span>
+                      <strong>{formatValue(session.ryanJoiner.criticalValue)}</strong>
+                    </div>
+                    <div className="stat-cell">
+                      <span>Alpha</span>
+                      <strong>{formatValue(session.ryanJoiner.alpha)}</strong>
+                    </div>
+                  </div>
+                  <p className="session-caption">
+                    {session.ryanJoiner.rejectNormality
+                      ? 'Reject normality at the selected alpha level.'
+                      : 'Do not reject normality at the selected alpha level.'}
                   </p>
                 </section>
               )}
@@ -8224,14 +8555,29 @@ function App() {
             )
           }}
         />
+        <RyanJoinerDialog
+          open={ryanJoinerDialogOpen}
+          initialColumn={targetColumn}
+          columns={numericColumns}
+          onOpenChange={setRyanJoinerDialogOpen}
+          onSubmit={(columnId, alpha) => {
+            void runRyanJoinerAnalysis(columnId, alpha)
+          }}
+        />
         <ProcessCapabilityDialog
           open={processCapabilityDialogOpen}
           initialColumn={targetColumn}
           columns={numericColumns}
           language={language}
           onOpenChange={setProcessCapabilityDialogOpen}
-          onSubmit={(columnId, lowerSpecLimit, upperSpecLimit, target) => {
-            void runProcessCapability(columnId, lowerSpecLimit, upperSpecLimit, target)
+          onSubmit={(columnId, lowerSpecLimit, upperSpecLimit, target, subgroupSize) => {
+            void runProcessCapability(
+              columnId,
+              lowerSpecLimit,
+              upperSpecLimit,
+              target,
+              subgroupSize,
+            )
           }}
         />
         <ImrControlChartDialog

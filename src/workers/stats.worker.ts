@@ -19,7 +19,7 @@ import { standardize } from '../stats/transform'
 import { twoSampleT } from '../stats/twoSampleT'
 import { twoProportions } from '../stats/twoProportions'
 import { twoSamplePoissonRate } from '../stats/twoSamplePoissonRate'
-import { normalProcessCapability } from '../stats/processCapability'
+import { normalProcessCapability, subgroupProcessCapability } from '../stats/processCapability'
 import { imrControlChart } from '../stats/imrControlChart'
 import { buildGraph } from '../charts/graphData'
 import { crossedGageRr, destructiveGageRr } from '../quality/gageRr'
@@ -36,6 +36,7 @@ import {
   runsTest,
   signTest,
   wilcoxonSignedRank,
+  exactMannWhitney,
 } from '../stats/nonparametric'
 import { bootstrapInterval, permutationDifference } from '../stats/resampling'
 import { analyzeTwoLevelFactorial } from '../doe/twoLevelFactorial'
@@ -59,6 +60,7 @@ import {
   zMrControlChart,
 } from '../quality/advancedControlCharts'
 import { analyzeAttributeAgreement } from '../quality/attributeAgreement'
+import { ryanJoiner } from '../stats/ryanJoiner'
 import { oneSampleEquivalence, twoSampleEquivalence, pairedEquivalence } from '../stats/equivalence'
 
 const api = {
@@ -81,6 +83,7 @@ const api = {
   twoProportions,
   twoSamplePoissonRate,
   normalProcessCapability,
+  subgroupProcessCapability,
   imrControlChart,
   buildGraph,
   crossedGageRr,
@@ -119,6 +122,8 @@ const api = {
   oneSampleEquivalence,
   twoSampleEquivalence,
   pairedEquivalence,
+  ryanJoiner,
+  exactMannWhitney,
 }
 
 export type StatsWorker = typeof api

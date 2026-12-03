@@ -14,6 +14,7 @@ interface ProcessCapabilityDialogProps {
     lowerSpecLimit: number,
     upperSpecLimit: number,
     target: number | null,
+    subgroupSize: number | null,
   ) => void
 }
 
@@ -28,6 +29,8 @@ export function ProcessCapabilityDialog({
   const [columnId, setColumnId] = useState(initialColumn)
   const [lowerSpecLimit, setLowerSpecLimit] = useState('')
   const [upperSpecLimit, setUpperSpecLimit] = useState('')
+  const [mode, setMode] = useState<'individual' | 'subgroup'>('individual')
+  const [subgroupSize, setSubgroupSize] = useState('5')
   const [target, setTarget] = useState('')
   const [validationMessage, setValidationMessage] = useState('')
   const isSwedish = language === 'sv'
@@ -51,7 +54,12 @@ export function ProcessCapabilityDialog({
     }
     if (targetValue !== null && !Number.isFinite(targetValue)) return
     setValidationMessage('')
-    onSubmit(selectedColumnId, lower, upper, targetValue)
+    const subgroup = mode === 'subgroup' ? Number(subgroupSize) : null
+    if (subgroup !== null && (!Number.isInteger(subgroup) || subgroup < 2)) {
+      setValidationMessage('Subgroup size must be an integer greater than or equal to 2.')
+      return
+    }
+    onSubmit(selectedColumnId, lower, upper, targetValue, subgroup)
     onOpenChange(false)
   }
 
@@ -84,6 +92,29 @@ export function ProcessCapabilityDialog({
             </Dialog.Close>
           </div>
           <form onSubmit={submit}>
+            <label className="dialog-field">
+              <span>Capability model</span>
+              <select
+                value={mode}
+                onChange={(event) => setMode(event.target.value as 'individual' | 'subgroup')}
+              >
+                <option value="individual">Individual / moving range</option>
+                <option value="subgroup">Balanced subgroups</option>
+              </select>
+            </label>
+            {mode === 'subgroup' && (
+              <label className="dialog-field">
+                <span>Subgroup size</span>
+                <input
+                  type="number"
+                  min="2"
+                  step="1"
+                  required
+                  value={subgroupSize}
+                  onChange={(event) => setSubgroupSize(event.target.value)}
+                />
+              </label>
+            )}
             <label className="dialog-field">
               <span>{isSwedish ? 'Numerisk kolumn' : 'Numeric column'}</span>
               <select

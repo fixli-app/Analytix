@@ -2211,12 +2211,97 @@ input:focus-visible {
     height: 340px;
   }
 }
+.analysis-comparison {
+  margin-top: 12px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  background: var(--canvas);
+}
+.analysis-comparison h3 {
+  margin: 0 0 8px;
+  color: var(--ink);
+  font-size: 11px;
+}
+.analysis-comparison-table-wrap {
+  max-width: 100%;
+  overflow: auto;
+}
+.analysis-comparison-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 9px;
+}
+.analysis-comparison-table th,
+.analysis-comparison-table td {
+  min-width: 110px;
+  padding: 7px;
+  border: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+.analysis-comparison-table th {
+  background: var(--paper);
+  color: var(--ink);
+}
+.session-history-row input[type='checkbox'] {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+  accent-color: var(--accent);
+}
 
 .flow-editor-overlay {
   position: fixed;
   z-index: 60;
   inset: 0;
   background: var(--canvas);
+}
+.dialog-content.dashboard-dialog .dashboard-comparison-picker {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(160px, 0.35fr) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  background: var(--canvas);
+  font-size: 10px;
+}
+.dialog-content.dashboard-dialog .dashboard-comparison-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 10px;
+  max-height: 74px;
+  overflow: auto;
+}
+.dialog-content.dashboard-dialog .dashboard-comparison-options label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.dialog-content.dashboard-dialog .dashboard-block-wide {
+  grid-column: 1 / -1;
+}
+.dialog-content.dashboard-dialog .dashboard-layout-select {
+  height: 30px;
+  max-width: 92px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 9px;
+}
+.dialog-content.dashboard-dialog .dashboard-comparison-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 8px;
+}
+@media (max-width: 700px) {
+  .dialog-content.dashboard-dialog .dashboard-comparison-picker {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dialog-content.dashboard-dialog .dashboard-comparison-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .flow-editor-dialog {
   position: fixed;
