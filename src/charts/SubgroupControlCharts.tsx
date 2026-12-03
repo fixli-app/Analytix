@@ -14,6 +14,7 @@ interface SubgroupControlChartsProps {
 export function SubgroupControlCharts({ result, language, theme }: SubgroupControlChartsProps) {
   const xbarRef = useRef<HTMLDivElement>(null)
   const variabilityRef = useRef<HTMLDivElement>(null)
+  const renderVersionRef = useRef(0)
   const [loadError, setLoadError] = useState(false)
   const isSwedish = language === 'sv'
 
@@ -23,6 +24,7 @@ export function SubgroupControlCharts({ result, language, theme }: SubgroupContr
     if (!xbarElement || !variabilityElement) return
 
     let active = true
+    const renderVersion = ++renderVersionRef.current
     let plotly: typeof import('plotly.js') | null = null
     const textColor = theme === 'dark' ? '#e4eee8' : '#23322d'
     const gridColor = theme === 'dark' ? '#35483f' : '#dce3dd'
@@ -57,11 +59,7 @@ export function SubgroupControlCharts({ result, language, theme }: SubgroupContr
     void import('plotly.js-dist-min')
       .then(({ default: loadedPlotly }) => {
         plotly = loadedPlotly
-        if (!active) {
-          loadedPlotly.purge(xbarElement)
-          loadedPlotly.purge(variabilityElement)
-          return
-        }
+        if (!active || renderVersion !== renderVersionRef.current) return
         return Promise.all([
           loadedPlotly.react(xbarElement, xbarData, xbarLayout, {
             responsive: true,

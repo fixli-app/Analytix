@@ -11,6 +11,7 @@ interface ImrControlChartsProps {
 export function ImrControlCharts({ result, language, theme }: ImrControlChartsProps) {
   const individualRef = useRef<HTMLDivElement>(null)
   const movingRangeRef = useRef<HTMLDivElement>(null)
+  const renderVersionRef = useRef(0)
   const [loadError, setLoadError] = useState(false)
   const isSwedish = language === 'sv'
 
@@ -20,6 +21,7 @@ export function ImrControlCharts({ result, language, theme }: ImrControlChartsPr
     if (!individualElement || !movingRangeElement) return
 
     let active = true
+    const renderVersion = ++renderVersionRef.current
     let plotly: typeof import('plotly.js') | null = null
     const textColor = theme === 'dark' ? '#e4eee8' : '#23322d'
     const gridColor = theme === 'dark' ? '#35483f' : '#dce3dd'
@@ -75,11 +77,7 @@ export function ImrControlCharts({ result, language, theme }: ImrControlChartsPr
     void import('plotly.js-dist-min')
       .then(({ default: loadedPlotly }) => {
         plotly = loadedPlotly
-        if (!active) {
-          loadedPlotly.purge(individualElement)
-          loadedPlotly.purge(movingRangeElement)
-          return
-        }
+        if (!active || renderVersion !== renderVersionRef.current) return
         return Promise.all([
           loadedPlotly.react(individualElement, individualData, individualLayout, {
             responsive: true,

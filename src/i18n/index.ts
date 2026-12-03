@@ -206,7 +206,7 @@ void i18n.use(initReactI18next).init({
       },
     },
   },
-  lng: 'sv',
+  lng: 'en',
   fallbackLng: 'en',
   interpolation: { escapeValue: false },
 })

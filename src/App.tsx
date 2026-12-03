@@ -21,7 +21,6 @@ import {
   Columns3,
   Download,
   Grid2X2,
-  Languages,
   LayoutDashboard,
   Moon,
   MoreHorizontal,
@@ -1049,6 +1048,13 @@ function isWorkbookSnapshot(value: unknown): value is WorkbookSnapshot {
         row !== null &&
         !Array.isArray(row) &&
         Object.values(row).every((cell) => typeof cell === 'string'),
+    ) &&
+    new Set((candidate.columns as SheetColumn[]).map((column) => column.id)).size ===
+      (candidate.columns as SheetColumn[]).length &&
+    (candidate.rows as SheetRow[]).every((row) =>
+      Object.keys(row).every((columnId) =>
+        (candidate.columns as SheetColumn[]).some((column) => column.id === columnId),
+      ),
     )
   )
 }
@@ -1080,20 +1086,16 @@ function isWorkbookDocument(value: unknown): value is WorkbookDocument {
 }
 
 function App() {
-  const [language, setLanguage] = useState(() => {
-    const savedLanguage =
-      localStorage.getItem('meanstat-language') ??
-      localStorage.getItem('statlab-language') ??
-      localStorage.getItem('moreanalys-language')
-    return savedLanguage === 'en' || savedLanguage === 'sv' ? savedLanguage : i18n.language
-  })
-  const [projectName, setProjectName] = useState(
-    () =>
+  const language: string = 'en'
+  const [projectName, setProjectName] = useState(() => {
+    const savedName =
       localStorage.getItem('meanstat-project-name') ??
       localStorage.getItem('statlab-project-name') ??
-      localStorage.getItem('moreanalys-project-name') ??
-      (language === 'sv' ? 'Nytt projekt' : 'New project'),
-  )
+      localStorage.getItem('moreanalys-project-name')
+    return savedName && savedName !== 'Nytt projekt' && savedName !== 'Productionsanalys'
+      ? savedName
+      : 'New project'
+  })
   const t = (key: string) => i18n.t(key, { lng: language })
   const columns = useWorkbookStore((state) => state.columns)
   const rows = useWorkbookStore((state) => state.rows)
@@ -1194,6 +1196,7 @@ function App() {
   const [savedAt, setSavedAt] = useState<Date | null>(null)
   const [workbookReady, setWorkbookReady] = useState(false)
   const [isDeletingProject, setIsDeletingProject] = useState(false)
+  const suppressNextAutosaveRef = useRef(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const projectInputRef = useRef<HTMLInputElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -1401,9 +1404,9 @@ function App() {
   }, [theme])
 
   useEffect(() => {
-    localStorage.setItem('meanstat-language', language)
-    void i18n.changeLanguage(language)
-  }, [language])
+    localStorage.setItem('meanstat-language', 'en')
+    void i18n.changeLanguage('en')
+  }, [])
 
   useEffect(() => {
     localStorage.setItem('meanstat-project-name', projectName)
@@ -1427,6 +1430,10 @@ function App() {
 
   useEffect(() => {
     if (!workbookReady || isDeletingProject) return
+    if (suppressNextAutosaveRef.current) {
+      suppressNextAutosaveRef.current = false
+      return
+    }
     const timer = window.setTimeout(() => {
       const state = useWorkbookStore.getState()
       void saveAutosave(workbookDocument(state))
@@ -1435,6 +1442,20 @@ function App() {
     }, 700)
     return () => window.clearTimeout(timer)
   }, [activeSheetId, columns, isDeletingProject, rows, workbookReady, worksheets])
+
+  useEffect(() => {
+    if (!workbookReady) return
+    const flushAutosave = () => {
+      if (suppressNextAutosaveRef.current) return
+      void saveAutosave(workbookDocument(useWorkbookStore.getState())).catch(() => undefined)
+    }
+    window.addEventListener('pagehide', flushAutosave)
+    window.addEventListener('beforeunload', flushAutosave)
+    return () => {
+      window.removeEventListener('pagehide', flushAutosave)
+      window.removeEventListener('beforeunload', flushAutosave)
+    }
+  }, [workbookReady])
 
   useEffect(() => {
     const listener = (event: globalThis.KeyboardEvent) => {
@@ -3051,7 +3072,7 @@ function App() {
         replaceData(design.columns, design.rows)
         setToast(
           language === 'sv'
-            ? `DOE-arbetsblad skapat med ${design.totalRuns} körningar och ${request.factors.length} faktorer.`
+            ? `DOE worksheet created with ${design.totalRuns} runs and ${request.factors.length} factors.`
             : `DOE worksheet created with ${design.totalRuns} runs and ${request.factors.length} factors.`,
         )
         return
@@ -3076,6 +3097,7 @@ function App() {
 
   async function deleteCurrentProject() {
     if (!window.confirm(t('confirmDeleteProject'))) return
+    suppressNextAutosaveRef.current = true
     setIsDeletingProject(true)
     try {
       await deleteAutosave()
@@ -3083,7 +3105,7 @@ function App() {
       setSession(null)
       setFilterQuery('')
       setTargetColumn('')
-      setProjectName(language === 'sv' ? 'Nytt projekt' : 'New project')
+      setProjectName('New project')
       setSavedAt(null)
       setToast(t('projectDeleted'))
     } catch {
@@ -3110,8 +3132,8 @@ function App() {
       setSession(null)
       setFilterQuery('')
       setTargetColumn('')
-      setProjectName(language === 'sv' ? 'Nytt projekt' : 'New project')
-      setToast(language === 'sv' ? 'Nytt projekt skapat.' : 'New project created.')
+      setProjectName('New project')
+      setToast('New project created.')
     } else if (action === 'addRow') insertRow(activeCell.row)
     else if (action === 'addColumn') addColumn()
     else if (action === 'undo') undo()
@@ -3195,10 +3217,6 @@ function App() {
     else if (action === 'nonparametricTests') setNonparametricDialogOpen(true)
     else if (action === 'resamplingTests') setResamplingDialogOpen(true)
     else setToast(`${action}: inte tillgängligt.`)
-  }
-
-  function changeLanguage(nextLanguage: 'sv' | 'en') {
-    setLanguage(nextLanguage)
   }
 
   function exportCsv() {
@@ -3358,9 +3376,11 @@ function App() {
     const anchor = document.createElement('a')
     anchor.href = url
     anchor.download = name
+    document.body.append(anchor)
     anchor.click()
-    URL.revokeObjectURL(url)
-    setToast(`${name} exporterad.`)
+    anchor.remove()
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+    setToast(`Exported ${name}.`)
   }
 
   async function handleDataFile(file?: File) {
@@ -3398,9 +3418,11 @@ function App() {
       const value: unknown = JSON.parse(await file.text())
       if (isWorkbookDocument(value)) replaceWorkbook(value)
       else if (isWorkbookSnapshot(value)) replaceWorkbook(value)
-      else throw new Error('Projektfilen har fel format.')
+      else throw new Error('Invalid project file format.')
+      setSession(null)
+      setFilterQuery('')
       setProjectName(file.name.replace(/\.(meanstat|statlab|json)$/i, ''))
-      setToast(`${file.name} öppnat.`)
+      setToast(`Opened ${file.name}.`)
     } catch (error) {
       setToast(error instanceof Error ? error.message : 'Projektet kunde inte öppnas.')
     }
@@ -3465,35 +3487,35 @@ function App() {
       ),
     )
     const testResult = session.oneSampleT
-      ? `\nt(${session.oneSampleT.degreesOfFreedom}): ${formatValue(session.oneSampleT.statistic)}\ndf: ${session.oneSampleT.degreesOfFreedom}\np-värde: ${formatPValue(session.oneSampleT.pValue, language)}\nKI: [${formatValue(session.oneSampleT.confidenceInterval[0])}, ${formatValue(session.oneSampleT.confidenceInterval[1])}]`
+      ? `\nt(${session.oneSampleT.degreesOfFreedom}): ${formatValue(session.oneSampleT.statistic)}\ndf: ${session.oneSampleT.degreesOfFreedom}\np-value: ${formatPValue(session.oneSampleT.pValue, language)}\nKI: [${formatValue(session.oneSampleT.confidenceInterval[0])}, ${formatValue(session.oneSampleT.confidenceInterval[1])}]`
       : session.oneSampleZ
-        ? `\nz: ${formatValue(session.oneSampleZ.statistic)}\nσ: ${formatValue(session.oneSampleZ.knownStandardDeviation)}\np-värde: ${formatPValue(session.oneSampleZ.pValue, language)}\nKI: [${formatValue(session.oneSampleZ.confidenceInterval[0])}, ${formatValue(session.oneSampleZ.confidenceInterval[1])}]`
+        ? `\nz: ${formatValue(session.oneSampleZ.statistic)}\nσ: ${formatValue(session.oneSampleZ.knownStandardDeviation)}\np-value: ${formatPValue(session.oneSampleZ.pValue, language)}\nKI: [${formatValue(session.oneSampleZ.confidenceInterval[0])}, ${formatValue(session.oneSampleZ.confidenceInterval[1])}]`
         : session.twoSampleZ
-          ? `\nz: ${formatValue(session.twoSampleZ.statistic)}\nMedelskillnad: ${formatValue(session.twoSampleZ.difference)}\nσ₁ / σ₂: ${formatValue(session.twoSampleZ.knownStandardDeviation1)} / ${formatValue(session.twoSampleZ.knownStandardDeviation2)}\np-värde: ${formatPValue(session.twoSampleZ.pValue, language)}\nKI: [${formatValue(session.twoSampleZ.confidenceInterval[0])}, ${formatValue(session.twoSampleZ.confidenceInterval[1])}]`
+          ? `\nz: ${formatValue(session.twoSampleZ.statistic)}\nMean difference: ${formatValue(session.twoSampleZ.difference)}\nσ₁ / σ₂: ${formatValue(session.twoSampleZ.knownStandardDeviation1)} / ${formatValue(session.twoSampleZ.knownStandardDeviation2)}\np-value: ${formatPValue(session.twoSampleZ.pValue, language)}\nKI: [${formatValue(session.twoSampleZ.confidenceInterval[0])}, ${formatValue(session.twoSampleZ.confidenceInterval[1])}]`
           : session.twoSampleT
-            ? `\nt(${formatValue(session.twoSampleT.degreesOfFreedom)}): ${formatValue(session.twoSampleT.statistic)}\nMedelskillnad: ${formatValue(session.twoSampleT.difference)}\np-värde: ${formatPValue(session.twoSampleT.pValue, language)}\nKI: [${formatValue(session.twoSampleT.confidenceInterval[0])}, ${formatValue(session.twoSampleT.confidenceInterval[1])}]`
+            ? `\nt(${formatValue(session.twoSampleT.degreesOfFreedom)}): ${formatValue(session.twoSampleT.statistic)}\nMean difference: ${formatValue(session.twoSampleT.difference)}\np-value: ${formatPValue(session.twoSampleT.pValue, language)}\nKI: [${formatValue(session.twoSampleT.confidenceInterval[0])}, ${formatValue(session.twoSampleT.confidenceInterval[1])}]`
             : session.pairedT
-              ? `\nt(${session.pairedT.degreesOfFreedom}): ${formatValue(session.pairedT.statistic)}\nAntal par: ${session.pairedT.pairCount}\nMedelskillnad: ${formatValue(session.pairedT.meanDifference)}\np-värde: ${formatPValue(session.pairedT.pValue, language)}\nKI: [${formatValue(session.pairedT.confidenceInterval[0])}, ${formatValue(session.pairedT.confidenceInterval[1])}]`
+              ? `\nt(${session.pairedT.degreesOfFreedom}): ${formatValue(session.pairedT.statistic)}\nPair count: ${session.pairedT.pairCount}\nMean difference: ${formatValue(session.pairedT.meanDifference)}\np-value: ${formatPValue(session.pairedT.pValue, language)}\nKI: [${formatValue(session.pairedT.confidenceInterval[0])}, ${formatValue(session.pairedT.confidenceInterval[1])}]`
               : session.oneProportion
-                ? `\nz: ${formatValue(session.oneProportion.statistic)}\nAndel: ${formatValue(session.oneProportion.observedProportion)}\np-värde: ${formatPValue(session.oneProportion.pValue, language)}\nKI: [${formatValue(session.oneProportion.confidenceInterval[0])}, ${formatValue(session.oneProportion.confidenceInterval[1])}]`
+                ? `\nz: ${formatValue(session.oneProportion.statistic)}\nProportion: ${formatValue(session.oneProportion.observedProportion)}\np-value: ${formatPValue(session.oneProportion.pValue, language)}\nKI: [${formatValue(session.oneProportion.confidenceInterval[0])}, ${formatValue(session.oneProportion.confidenceInterval[1])}]`
                 : session.twoProportions
-                  ? `\nz: ${formatValue(session.twoProportions.statistic)}\nAndelsskillnad: ${formatValue(session.twoProportions.difference)}\np-värde: ${formatPValue(session.twoProportions.pValue, language)}\nKI: [${formatValue(session.twoProportions.confidenceInterval[0])}, ${formatValue(session.twoProportions.confidenceInterval[1])}]`
+                  ? `\nz: ${formatValue(session.twoProportions.statistic)}\nProportionsskillnad: ${formatValue(session.twoProportions.difference)}\np-value: ${formatPValue(session.twoProportions.pValue, language)}\nKI: [${formatValue(session.twoProportions.confidenceInterval[0])}, ${formatValue(session.twoProportions.confidenceInterval[1])}]`
                   : session.correlation
-                    ? `\nr: ${formatValue(session.correlation.correlation)}\nKovarians: ${formatValue(session.correlation.covariance)}\nt: ${formatValue(session.correlation.statistic)}\np-värde: ${formatPValue(session.correlation.pValue, language)}\nKI: [${formatValue(session.correlation.confidenceInterval[0])}, ${formatValue(session.correlation.confidenceInterval[1])}]`
+                    ? `\nr: ${formatValue(session.correlation.correlation)}\nCovariance: ${formatValue(session.correlation.covariance)}\nt: ${formatValue(session.correlation.statistic)}\np-value: ${formatPValue(session.correlation.pValue, language)}\nKI: [${formatValue(session.correlation.confidenceInterval[0])}, ${formatValue(session.correlation.confidenceInterval[1])}]`
                     : session.oneSamplePoissonRate
-                      ? `\nHändelser: ${session.oneSamplePoissonRate.eventCount}\nExponering: ${formatValue(session.oneSamplePoissonRate.totalExposure)}\nHastighet: ${formatValue(session.oneSamplePoissonRate.observedRate)}\nz: ${formatValue(session.oneSamplePoissonRate.statistic)}\np-värde: ${formatPValue(session.oneSamplePoissonRate.pValue, language)}\nGarwood-KI: [${formatValue(session.oneSamplePoissonRate.confidenceInterval[0])}, ${formatValue(session.oneSamplePoissonRate.confidenceInterval[1])}]`
+                      ? `\nEvents: ${session.oneSamplePoissonRate.eventCount}\nExponering: ${formatValue(session.oneSamplePoissonRate.totalExposure)}\nHastighet: ${formatValue(session.oneSamplePoissonRate.observedRate)}\nz: ${formatValue(session.oneSamplePoissonRate.statistic)}\np-value: ${formatPValue(session.oneSamplePoissonRate.pValue, language)}\nGarwood-KI: [${formatValue(session.oneSamplePoissonRate.confidenceInterval[0])}, ${formatValue(session.oneSamplePoissonRate.confidenceInterval[1])}]`
                       : session.twoSamplePoissonRate
-                        ? `\nHastighetsskillnad: ${formatValue(session.twoSamplePoissonRate.difference)}\nz: ${formatValue(session.twoSamplePoissonRate.statistic)}\np-värde: ${formatPValue(session.twoSamplePoissonRate.pValue, language)}\nKI: [${formatValue(session.twoSamplePoissonRate.confidenceInterval[0])}, ${formatValue(session.twoSamplePoissonRate.confidenceInterval[1])}]`
+                        ? `\nHastighetsskillnad: ${formatValue(session.twoSamplePoissonRate.difference)}\nz: ${formatValue(session.twoSamplePoissonRate.statistic)}\np-value: ${formatPValue(session.twoSamplePoissonRate.pValue, language)}\nKI: [${formatValue(session.twoSamplePoissonRate.confidenceInterval[0])}, ${formatValue(session.twoSamplePoissonRate.confidenceInterval[1])}]`
                         : session.varianceComparison
-                          ? `\nF: ${formatValue(session.varianceComparison.fStatistic)}\nF p-värde: ${formatPValue(session.varianceComparison.fPValue, language)}\nBartlett p-värde: ${formatPValue(session.varianceComparison.bartlettPValue, language)}\nLevene p-värde: ${formatPValue(session.varianceComparison.levenePValue, language)}`
+                          ? `\nF: ${formatValue(session.varianceComparison.fStatistic)}\nF p-value: ${formatPValue(session.varianceComparison.fPValue, language)}\nBartlett p-value: ${formatPValue(session.varianceComparison.bartlettPValue, language)}\nLevene p-value: ${formatPValue(session.varianceComparison.levenePValue, language)}`
                           : session.chiSquare
-                            ? `\nχ²: ${formatValue(session.chiSquare.statistic)}\ndf: ${session.chiSquare.degreesOfFreedom}\np-värde: ${formatPValue(session.chiSquare.pValue, language)}\nCramér V: ${formatValue(session.chiSquare.cramersV)}`
+                            ? `\nχ²: ${formatValue(session.chiSquare.statistic)}\ndf: ${session.chiSquare.degreesOfFreedom}\np-value: ${formatPValue(session.chiSquare.pValue, language)}\nCramér V: ${formatValue(session.chiSquare.cramersV)}`
                             : session.chiSquareGoodnessOfFit
-                              ? `\nχ²: ${formatValue(session.chiSquareGoodnessOfFit.statistic)}\ndf: ${session.chiSquareGoodnessOfFit.degreesOfFreedom}\np-värde: ${formatPValue(session.chiSquareGoodnessOfFit.pValue, language)}\nKategorier: ${session.chiSquareGoodnessOfFit.categories.join(', ')}`
+                              ? `\nχ²: ${formatValue(session.chiSquareGoodnessOfFit.statistic)}\ndf: ${session.chiSquareGoodnessOfFit.degreesOfFreedom}\np-value: ${formatPValue(session.chiSquareGoodnessOfFit.pValue, language)}\nKategorier: ${session.chiSquareGoodnessOfFit.categories.join(', ')}`
                               : session.poissonGoodnessOfFit
-                                ? `\nλ (${session.poissonGoodnessOfFit.rateSource}): ${formatValue(session.poissonGoodnessOfFit.rate)}\nχ²: ${formatValue(session.poissonGoodnessOfFit.statistic)}\ndf: ${session.poissonGoodnessOfFit.degreesOfFreedom}\np-värde: ${formatPValue(session.poissonGoodnessOfFit.pValue, language)}`
+                                ? `\nλ (${session.poissonGoodnessOfFit.rateSource}): ${formatValue(session.poissonGoodnessOfFit.rate)}\nχ²: ${formatValue(session.poissonGoodnessOfFit.statistic)}\ndf: ${session.poissonGoodnessOfFit.degreesOfFreedom}\np-value: ${formatPValue(session.poissonGoodnessOfFit.pValue, language)}`
                                 : session.fisherExact
-                                  ? `\nFishers tvåsidiga p-värde: ${formatPValue(session.fisherExact.pValue, language)}\nOddskvot: ${session.fisherExact.oddsRatio === null ? 'odefinierad' : formatValue(session.fisherExact.oddsRatio)}`
+                                  ? `\nFishers tvåsidiga p-value: ${formatPValue(session.fisherExact.pValue, language)}\nOddskvot: ${session.fisherExact.oddsRatio === null ? 'odefinierad' : formatValue(session.fisherExact.oddsRatio)}`
                                   : session.processCapability
                                     ? `\nCp/Cpk: ${formatValue(session.processCapability.cp)} / ${formatValue(session.processCapability.cpk)}\nPp/Ppk: ${formatValue(session.processCapability.pp)} / ${formatValue(session.processCapability.ppk)}\nZ-bench inom: ${formatValue(session.processCapability.zBenchWithin)}\nObserverade PPM: ${formatValue(session.processCapability.observedPpm)}\nFörväntade PPM (normal): ${formatValue(session.processCapability.expectedOverallPpm)}`
                                     : session.imrControlChart
@@ -3505,16 +3527,16 @@ function App() {
                                           : session.subgroupControlChart
                                             ? `\nSubgrupper: ${session.subgroupControlChart.subgroupCount}\nn/subgrupp: ${session.subgroupControlChart.subgroupSize}\nXbar-centrum: ${formatValue(session.subgroupControlChart.xbar.centerLine)}\n${session.subgroupControlChart.variabilityChart.toUpperCase()}-centrum: ${formatValue(session.subgroupControlChart.variability.centerLine)}\nRegelsignaler: ${session.subgroupControlChart.signals.length}`
                                             : session.normalAD
-                                              ? `\nA²: ${formatValue(session.normalAD.statistic)}\nJusterad A²: ${formatValue(session.normalAD.adjustedStatistic)}\np-värde: ${formatPValue(session.normalAD.pValue, language)}\nα: ${formatValue(session.normalAD.alpha)}`
+                                              ? `\nA²: ${formatValue(session.normalAD.statistic)}\nJusterad A²: ${formatValue(session.normalAD.adjustedStatistic)}\np-value: ${formatPValue(session.normalAD.pValue, language)}\nα: ${formatValue(session.normalAD.alpha)}`
                                               : session.normalKS
-                                                ? `\nD+: ${formatValue(session.normalKS.dPlus)}\nD−: ${formatValue(session.normalKS.dMinus)}\nD: ${formatValue(session.normalKS.statistic)}\np-värde: ${formatPValue(session.normalKS.pValue, language)}\nμ: ${formatValue(session.normalKS.hypothesizedMean)}\nσ: ${formatValue(session.normalKS.hypothesizedStandardDeviation)}`
+                                                ? `\nD+: ${formatValue(session.normalKS.dPlus)}\nD−: ${formatValue(session.normalKS.dMinus)}\nD: ${formatValue(session.normalKS.statistic)}\np-value: ${formatPValue(session.normalKS.pValue, language)}\nμ: ${formatValue(session.normalKS.hypothesizedMean)}\nσ: ${formatValue(session.normalKS.hypothesizedStandardDeviation)}`
                                                 : Object.keys(additionalResults).length > 0
                                                   ? `\n${JSON.stringify(additionalResults, null, 2)}`
                                                   : ''
     const summaryText = summary
-      ? `\nAntal: ${summary.count}\nMedelvärde: ${formatValue(summary.mean)}\nMedian: ${formatValue(summary.median)}\nStandardavvikelse: ${formatValue(summary.standardDeviation)}\nVarians: ${formatValue(summary.variance)}\nStandardfel: ${formatValue(summary.standardError)}\nQ1 (R-7): ${formatValue(summary.firstQuartile)}\nQ3 (R-7): ${formatValue(summary.thirdQuartile)}\nVariationsbredd: ${formatValue(summary.range)}\nMin: ${formatValue(summary.minimum)}\nMax: ${formatValue(summary.maximum)}`
+      ? `\nCount: ${summary.count}\nMean: ${formatValue(summary.mean)}\nMedian: ${formatValue(summary.median)}\nStandard deviation: ${formatValue(summary.standardDeviation)}\nVariance: ${formatValue(summary.variance)}\nStandard error: ${formatValue(summary.standardError)}\nQ1 (R-7): ${formatValue(summary.firstQuartile)}\nQ3 (R-7): ${formatValue(summary.thirdQuartile)}\nRange: ${formatValue(summary.range)}\nMin: ${formatValue(summary.minimum)}\nMax: ${formatValue(summary.maximum)}`
       : ''
-    const text = `${session.title}: ${session.columnName}${summaryText}${testResult}\nEj verifierad analys.`
+    const text = `${session.title}: ${session.columnName}${summaryText}${testResult}\nUnverified analysis.`
     try {
       await navigator.clipboard.writeText(text)
     } catch {
@@ -3576,7 +3598,7 @@ function App() {
   return (
     <div className="app-shell">
       <header className="topbar">
-        <a className="brand" href="#arbetsblad" aria-label="MeanStat startsida">
+        <a className="brand" href="#arbetsblad" aria-label="MeanStat home">
           <span className="brand-mark">M</span>
           <span className="brand-name">
             Mean<span>Stat</span>
@@ -3598,18 +3620,6 @@ function App() {
           {theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}
         </button>
         <button
-          className="icon-button"
-          type="button"
-          title={t('language')}
-          aria-label={t('language')}
-          onClick={() => {
-            const nextLanguage = language === 'sv' ? 'en' : 'sv'
-            changeLanguage(nextLanguage)
-          }}
-        >
-          <Languages size={16} />
-        </button>
-        <button
           className="command-search-button"
           type="button"
           title={language === 'sv' ? 'Sök kommando · Ctrl/Cmd+K' : 'Search commands · Ctrl/Cmd+K'}
@@ -3626,7 +3636,7 @@ function App() {
         </button>
       </header>
 
-      <nav className="menubar" aria-label="Huvudmeny">
+      <nav className="menubar" aria-label="Main menu">
         {menuKeys.map((key) => (
           <button
             key={key}
@@ -3663,7 +3673,7 @@ function App() {
         )}
       </nav>
 
-      <section className="toolbar" aria-label="Verktygsfält">
+      <section className="toolbar" aria-label="Toolbar">
         <button
           className="toolbar-button"
           type="button"
@@ -3739,9 +3749,9 @@ function App() {
       </section>
 
       <div className="workspace">
-        <aside className="navigator" aria-label="Projektnavigator">
+        <aside className="navigator" aria-label="Project navigator">
           <div className="nav-heading">
-            PROJEKT <MoreHorizontal size={15} />
+            PROJECT <MoreHorizontal size={15} />
           </div>
           <div className="nav-section">{language === 'sv' ? 'Arbetsbok' : 'Workbook'}</div>
           {worksheets.map((worksheet) => (
@@ -3767,7 +3777,7 @@ function App() {
             }
           >
             <Clock3 size={14} />
-            Analysresultat<span className="nav-count">{session ? '1' : '0'}</span>
+            Analysis results<span className="nav-count">{session ? '1' : '0'}</span>
           </button>
           {session && (
             <button
@@ -4000,10 +4010,7 @@ function App() {
             )}
           </div>
           <div className="sheet-scroll" ref={scrollRef} onCopy={handleCopy} onPaste={handlePaste}>
-            <table
-              className="data-table"
-              aria-label={language === 'sv' ? 'Redigerbart datablad' : 'Editable worksheet'}
-            >
+            <table className="data-table" aria-label="Editable worksheet">
               <thead>
                 <tr>
                   <th className="corner">#</th>
@@ -4242,7 +4249,7 @@ function App() {
                     <strong>{session.summary.count}</strong>
                   </div>
                   <div className="stat-cell">
-                    <span>Medelvärde</span>
+                    <span>Mean</span>
                     <strong>{formatValue(session.summary.mean)}</strong>
                   </div>
                   <div className="stat-cell">
@@ -4301,11 +4308,11 @@ function App() {
                       <strong>{session.oneSampleT.degreesOfFreedom}</strong>
                     </div>
                     <div className="stat-cell">
-                      <span>p-värde</span>
+                      <span>p-value</span>
                       <strong>{formatPValue(session.oneSampleT.pValue, language)}</strong>
                     </div>
                     <div className="stat-cell">
-                      <span>H₀ medelvärde</span>
+                      <span>H₀ mean</span>
                       <strong>{formatValue(session.oneSampleT.hypothesizedMean)}</strong>
                     </div>
                   </div>
@@ -4348,11 +4355,11 @@ function App() {
                       <strong>{session.oneSampleZ.count}</strong>
                     </div>
                     <div className="stat-cell">
-                      <span>p-värde</span>
+                      <span>p-value</span>
                       <strong>{formatPValue(session.oneSampleZ.pValue, language)}</strong>
                     </div>
                     <div className="stat-cell">
-                      <span>Känd σ</span>
+                      <span>Known σ</span>
                       <strong>{formatValue(session.oneSampleZ.knownStandardDeviation)}</strong>
                     </div>
                   </div>
@@ -4393,7 +4400,7 @@ function App() {
                       </strong>
                     </div>
                     <div className="stat-cell">
-                      <span>Medelskillnad</span>
+                      <span>Mean difference</span>
                       <strong>{formatValue(session.twoSampleZ.difference)}</strong>
                     </div>
                     <div className="stat-cell">
@@ -4401,11 +4408,11 @@ function App() {
                       <strong>{formatValue(session.twoSampleZ.statistic)}</strong>
                     </div>
                     <div className="stat-cell">
-                      <span>p-värde</span>
+                      <span>p-value</span>
                       <strong>{formatPValue(session.twoSampleZ.pValue, language)}</strong>
                     </div>
                     <div className="stat-cell">
-                      <span>Känd σ₁ / σ₂</span>
+                      <span>Known σ₁ / σ₂</span>
                       <strong>
                         {formatValue(session.twoSampleZ.knownStandardDeviation1)} /{' '}
                         {formatValue(session.twoSampleZ.knownStandardDeviation2)}
@@ -4447,7 +4454,7 @@ function App() {
                       </strong>
                     </div>
                     <div className="stat-cell">
-                      <span>Medelskillnad</span>
+                      <span>Mean difference</span>
                       <strong>{formatValue(session.twoSampleT.difference)}</strong>
                     </div>
                     <div className="stat-cell">
@@ -4459,7 +4466,7 @@ function App() {
                       <strong>{formatValue(session.twoSampleT.degreesOfFreedom)}</strong>
                     </div>
                     <div className="stat-cell">
-                      <span>p-värde</span>
+                      <span>p-value</span>
                       <strong>{formatPValue(session.twoSampleT.pValue, language)}</strong>
                     </div>
                     <div className="stat-cell">
@@ -4492,11 +4499,11 @@ function App() {
                   <h4>{language === 'sv' ? 'Parat tvåsidigt test' : 'Paired two-sided test'}</h4>
                   <div className="stat-grid t-test-grid">
                     <div className="stat-cell">
-                      <span>Antal par</span>
+                      <span>Pair count</span>
                       <strong>{session.pairedT.pairCount}</strong>
                     </div>
                     <div className="stat-cell">
-                      <span>Medelskillnad</span>
+                      <span>Mean difference</span>
                       <strong>{formatValue(session.pairedT.meanDifference)}</strong>
                     </div>
                     <div className="stat-cell">
@@ -4508,7 +4515,7 @@ function App() {
                       <strong>{session.pairedT.degreesOfFreedom}</strong>
                     </div>
                     <div className="stat-cell">
-                      <span>p-värde</span>
+                      <span>p-value</span>
                       <strong>{formatPValue(session.pairedT.pValue, language)}</strong>
                     </div>
                     <div className="stat-cell">
@@ -4551,7 +4558,7 @@ function App() {
                       <strong>{session.oneProportion.count}</strong>
                     </div>
                     <div className="stat-cell">
-                      <span>Framgångar</span>
+                      <span>Successes</span>
                       <strong>{session.oneProportion.successes}</strong>
                     </div>
                     <div className="stat-cell">
@@ -4563,7 +4570,7 @@ function App() {
                       <strong>{formatValue(session.oneProportion.statistic)}</strong>
                     </div>
                     <div className="stat-cell">
-                      <span>p-värde</span>
+                      <span>p-value</span>
                       <strong>{formatPValue(session.oneProportion.pValue, language)}</strong>
                     </div>
                     <div className="stat-cell">
@@ -4583,7 +4590,7 @@ function App() {
                   </p>
                   <p className="session-caption">
                     {language === 'sv'
-                      ? `Normalapproximation; förväntat under H₀: ${formatValue(session.oneProportion.expectedSuccesses)} framgångar och ${formatValue(session.oneProportion.expectedFailures)} misslyckanden. Små förväntade antal kan försämra approximationen.`
+                      ? `Normalapproximation; Expected under H₀: ${formatValue(session.oneProportion.expectedSuccesses)} framgångar och ${formatValue(session.oneProportion.expectedFailures)} failures. Små förväntade antal kan försämra approximationen.`
                       : `Normal approximation; expected under H₀: ${formatValue(session.oneProportion.expectedSuccesses)} successes and ${formatValue(session.oneProportion.expectedFailures)} failures. Small expected counts can reduce accuracy.`}
                   </p>
                 </section>
@@ -4608,15 +4615,15 @@ function App() {
                       </strong>
                     </div>
                     <div className="stat-cell">
-                      <span>Andel p₁</span>
+                      <span>Proportion p₁</span>
                       <strong>{formatValue(session.twoProportions.proportion1)}</strong>
                     </div>
                     <div className="stat-cell">
-                      <span>Andel p₂</span>
+                      <span>Proportion p₂</span>
                       <strong>{formatValue(session.twoProportions.proportion2)}</strong>
                     </div>
                     <div className="stat-cell">
-                      <span>Andelsskillnad</span>
+                      <span>Proportionsskillnad</span>
                       <strong>{formatValue(session.twoProportions.difference)}</strong>
                     </div>
                     <div className="stat-cell">
@@ -4624,7 +4631,7 @@ function App() {
                       <strong>{formatValue(session.twoProportions.statistic)}</strong>
                     </div>
                     <div className="stat-cell">
-                      <span>p-värde</span>
+                      <span>p-value</span>
                       <strong>{formatPValue(session.twoProportions.pValue, language)}</strong>
                     </div>
                   </div>
@@ -4640,7 +4647,7 @@ function App() {
                   </p>
                   <p className="session-caption">
                     {language === 'sv'
-                      ? `Oberoende grupper antas. Poolat under H₀: förväntat antal framgångar/misslyckanden ${formatValue(session.twoProportions.expectedSuccesses1)}/${formatValue(session.twoProportions.expectedFailures1)} och ${formatValue(session.twoProportions.expectedSuccesses2)}/${formatValue(session.twoProportions.expectedFailures2)}. Små förväntade antal kan försämra normalapproximationen.`
+                      ? `Oberoende grupper antas. Poolat under H₀: Expected antal framgångar/failures ${formatValue(session.twoProportions.expectedSuccesses1)}/${formatValue(session.twoProportions.expectedFailures1)} och ${formatValue(session.twoProportions.expectedSuccesses2)}/${formatValue(session.twoProportions.expectedFailures2)}. Små förväntade antal kan försämra normalapproximationen.`
                       : `Independent groups are assumed. Pooled under H₀: expected successes/failures ${formatValue(session.twoProportions.expectedSuccesses1)}/${formatValue(session.twoProportions.expectedFailures1)} and ${formatValue(session.twoProportions.expectedSuccesses2)}/${formatValue(session.twoProportions.expectedFailures2)}. Small expected counts can reduce normal-approximation accuracy.`}
                   </p>
                 </section>
@@ -4661,7 +4668,7 @@ function App() {
                       <strong>{formatValue(session.correlation.correlation)}</strong>
                     </div>
                     <div className="stat-cell">
-                      <span>Kovarians</span>
+                      <span>Covariance</span>
                       <strong>{formatValue(session.correlation.covariance)}</strong>
                     </div>
                     <div className="stat-cell">
@@ -4673,7 +4680,7 @@ function App() {
                       <strong>{session.correlation.degreesOfFreedom}</strong>
                     </div>
                     <div className="stat-cell">
-                      <span>p-värde</span>
+                      <span>p-value</span>
                       <strong>{formatPValue(session.correlation.pValue, language)}</strong>
                     </div>
                   </div>
@@ -4712,7 +4719,7 @@ function App() {
                       <strong>{session.oneSamplePoissonRate.observationCount}</strong>
                     </div>
                     <div className="stat-cell">
-                      <span>Händelser</span>
+                      <span>Events</span>
                       <strong>{session.oneSamplePoissonRate.eventCount}</strong>
                     </div>
                     <div className="stat-cell">
@@ -4728,7 +4735,7 @@ function App() {
                       <strong>{formatValue(session.oneSamplePoissonRate.statistic)}</strong>
                     </div>
                     <div className="stat-cell">
-                      <span>p-värde</span>
+                      <span>p-value</span>
                       <strong>{formatPValue(session.oneSamplePoissonRate.pValue, language)}</strong>
                     </div>
                   </div>
@@ -4761,7 +4768,7 @@ function App() {
                   </h4>
                   <div className="stat-grid t-test-grid">
                     <div className="stat-cell">
-                      <span>Händelser 1 / 2</span>
+                      <span>Events 1 / 2</span>
                       <strong>
                         {session.twoSamplePoissonRate.eventCount1} /{' '}
                         {session.twoSamplePoissonRate.eventCount2}
@@ -4790,7 +4797,7 @@ function App() {
                       <strong>{formatValue(session.twoSamplePoissonRate.statistic)}</strong>
                     </div>
                     <div className="stat-cell">
-                      <span>p-värde</span>
+                      <span>p-value</span>
                       <strong>{formatPValue(session.twoSamplePoissonRate.pValue, language)}</strong>
                     </div>
                   </div>
@@ -4806,7 +4813,7 @@ function App() {
                   </p>
                   <p className="session-caption">
                     {language === 'sv'
-                      ? `Oberoende grupper antas. Poolat under H₀: förväntat ${formatValue(session.twoSamplePoissonRate.expectedEvents1)} respektive ${formatValue(session.twoSamplePoissonRate.expectedEvents2)} händelser. Normalapproximationens precision beror på antal händelser.`
+                      ? `Oberoende grupper antas. Poolat under H₀: Expected ${formatValue(session.twoSamplePoissonRate.expectedEvents1)} respektive ${formatValue(session.twoSamplePoissonRate.expectedEvents2)} händelser. Normalapproximationens precision beror på antal händelser.`
                       : `Independent groups are assumed. Pooled under H₀: expected ${formatValue(session.twoSamplePoissonRate.expectedEvents1)} and ${formatValue(session.twoSamplePoissonRate.expectedEvents2)} events. Normal-approximation accuracy depends on event counts.`}
                   </p>
                 </section>
@@ -4830,7 +4837,7 @@ function App() {
                       <strong>{formatValue(session.varianceComparison.fStatistic)}</strong>
                     </div>
                     <div className="stat-cell">
-                      <span>F p-värde</span>
+                      <span>F p-value</span>
                       <strong>{formatPValue(session.varianceComparison.fPValue, language)}</strong>
                     </div>
                     <div className="stat-cell">
@@ -4856,7 +4863,7 @@ function App() {
                   </div>
                   <p className="session-caption">
                     {language === 'sv'
-                      ? `F- och Bartlett-test förutsätter normalfördelning; median-Levene är robustare. p-värden jämförs med α = ${formatValue(session.varianceComparison.alpha)}. Normalitet har inte testats.`
+                      ? `F- och Bartlett-test förutsätter normalfördelning; median-Levene är robustare. p-valuen jämförs med α = ${formatValue(session.varianceComparison.alpha)}. Normalitet har inte testats.`
                       : `F and Bartlett tests assume normality; median-centered Levene is more robust. p-values are compared with α = ${formatValue(session.varianceComparison.alpha)}. Normality was not tested.`}
                   </p>
                 </section>
@@ -4880,7 +4887,7 @@ function App() {
                       <strong>{formatValue(session.oneWayAnova.fStatistic)}</strong>
                     </div>
                     <div className="stat-cell">
-                      <span>p-värde</span>
+                      <span>p-value</span>
                       <strong>{formatPValue(session.oneWayAnova.pValue, language)}</strong>
                     </div>
                     <div className="stat-cell">
@@ -4973,7 +4980,7 @@ function App() {
                         <tr>
                           <th scope="col">{language === 'sv' ? 'Jämförelse' : 'Comparison'}</th>
                           <th scope="col">
-                            {language === 'sv' ? 'Medelskillnad' : 'Mean difference'}
+                            {language === 'sv' ? 'Mean difference' : 'Mean difference'}
                           </th>
                           <th scope="col">q</th>
                           <th scope="col">{language === 'sv' ? 'Justerat p' : 'Adjusted p'}</th>
@@ -5377,7 +5384,7 @@ function App() {
                         <strong>{formatValue(session.nonparametric.result.zStatistic)}</strong>
                       </div>
                       <div className="stat-cell">
-                        <span>p-värde</span>
+                        <span>p-value</span>
                         <strong>
                           {formatPValue(session.nonparametric.result.pValue, language)}
                         </strong>
@@ -5409,7 +5416,7 @@ function App() {
                           <strong>{session.nonparametric.result.degreesOfFreedom}</strong>
                         </div>
                         <div className="stat-cell">
-                          <span>p-värde</span>
+                          <span>p-value</span>
                           <strong>
                             {formatPValue(session.nonparametric.result.pValue, language)}
                           </strong>
@@ -5464,7 +5471,7 @@ function App() {
                         <strong>{session.nonparametric.result.ties}</strong>
                       </div>
                       <div className="stat-cell">
-                        <span>p-värde</span>
+                        <span>p-value</span>
                         <strong>
                           {formatPValue(session.nonparametric.result.pValue, language)}
                         </strong>
@@ -5490,7 +5497,7 @@ function App() {
                         <strong>{formatValue(session.nonparametric.result.zStatistic)}</strong>
                       </div>
                       <div className="stat-cell">
-                        <span>p-värde</span>
+                        <span>p-value</span>
                         <strong>
                           {formatPValue(session.nonparametric.result.pValue, language)}
                         </strong>
@@ -5512,7 +5519,7 @@ function App() {
                         <strong>{formatValue(session.nonparametric.result.zStatistic)}</strong>
                       </div>
                       <div className="stat-cell">
-                        <span>p-värde</span>
+                        <span>p-value</span>
                         <strong>
                           {formatPValue(session.nonparametric.result.pValue, language)}
                         </strong>
@@ -5549,7 +5556,7 @@ function App() {
                           <strong>{session.nonparametric.result.degreesOfFreedom}</strong>
                         </div>
                         <div className="stat-cell">
-                          <span>p-värde</span>
+                          <span>p-value</span>
                           <strong>
                             {formatPValue(session.nonparametric.result.pValue, language)}
                           </strong>
@@ -5595,7 +5602,7 @@ function App() {
                           <strong>{session.nonparametric.result.degreesOfFreedom}</strong>
                         </div>
                         <div className="stat-cell">
-                          <span>p-värde</span>
+                          <span>p-value</span>
                           <strong>
                             {formatPValue(session.nonparametric.result.pValue, language)}
                           </strong>
@@ -5732,7 +5739,7 @@ function App() {
                         <strong>{formatValue(session.resampling.result.observedDifference)}</strong>
                       </div>
                       <div className="stat-cell">
-                        <span>p-värde</span>
+                        <span>p-value</span>
                         <strong>{formatPValue(session.resampling.result.pValue, language)}</strong>
                       </div>
                       <div className="stat-cell">
@@ -5761,7 +5768,7 @@ function App() {
                         ? 'Percentilintervall från empirisk bootstrapfördelning med återläggning. Monte Carlo-osäkerhet beror på antal resamplings och seed.'
                         : 'Percentile interval from the empirical bootstrap distribution with replacement. Monte Carlo uncertainty depends on resample count and seed.'
                       : language === 'sv'
-                        ? 'Tvåsidigt Monte Carlo-permutationstest under utbytbarhet mellan grupper; p-värdet använder plus-ett-korrigering.'
+                        ? 'Tvåsidigt Monte Carlo-permutationstest under utbytbarhet mellan grupper; p-valuet använder plus-ett-korrigering.'
                         : 'Two-sided Monte Carlo permutation test under exchangeability between groups; p-value uses the plus-one correction.'}
                   </p>
                 </section>
@@ -5780,7 +5787,7 @@ function App() {
                   </h4>
                   <div className="stat-grid t-test-grid">
                     <div className="stat-cell">
-                      <span>Kompletta värden</span>
+                      <span>Complete values</span>
                       <strong>{session.normalKS.count}</strong>
                     </div>
                     <div className="stat-cell">
@@ -5796,7 +5803,7 @@ function App() {
                       <strong>{formatValue(session.normalKS.dMinus)}</strong>
                     </div>
                     <div className="stat-cell">
-                      <span>p-värde</span>
+                      <span>p-value</span>
                       <strong>{formatPValue(session.normalKS.pValue, language)}</strong>
                     </div>
                     <div className="stat-cell">
@@ -5845,7 +5852,7 @@ function App() {
                       <strong>{formatValue(session.normalAD.adjustedStatistic)}</strong>
                     </div>
                     <div className="stat-cell">
-                      <span>p-värde</span>
+                      <span>p-value</span>
                       <strong>{formatPValue(session.normalAD.pValue, language)}</strong>
                     </div>
                     <div className="stat-cell">
@@ -5930,7 +5937,7 @@ function App() {
                       <strong>{session.chiSquare.degreesOfFreedom}</strong>
                     </div>
                     <div className="stat-cell">
-                      <span>p-värde</span>
+                      <span>p-value</span>
                       <strong>{formatPValue(session.chiSquare.pValue, language)}</strong>
                     </div>
                     <div className="stat-cell">
@@ -5946,7 +5953,7 @@ function App() {
                   <p className="session-caption">
                     {session.chiSquare.cellsBelowFive > 0
                       ? language === 'sv'
-                        ? `${session.chiSquare.cellsBelowFive} celler har förväntat antal under 5; chi-två-approximationen kan vara osäker.`
+                        ? `${session.chiSquare.cellsBelowFive} celler har Expected antal under 5; chi-två-approximationen kan vara osäker.`
                         : `${session.chiSquare.cellsBelowFive} cells have expected counts below 5; the chi-square approximation may be unreliable.`
                       : language === 'sv'
                         ? 'Alla förväntade cellantal är minst 5. Oberoende mellan observationer har inte testats.'
@@ -6012,7 +6019,7 @@ function App() {
                       <strong>{session.chiSquareGoodnessOfFit.degreesOfFreedom}</strong>
                     </div>
                     <div className="stat-cell">
-                      <span>p-värde</span>
+                      <span>p-value</span>
                       <strong>
                         {formatPValue(session.chiSquareGoodnessOfFit.pValue, language)}
                       </strong>
@@ -6026,7 +6033,7 @@ function App() {
                   <p className="session-caption">
                     {session.chiSquareGoodnessOfFit.cellsBelowFive > 0
                       ? language === 'sv'
-                        ? `${session.chiSquareGoodnessOfFit.cellsBelowFive} kategorier har förväntat antal under 5; chi-två-approximationen kan vara osäker.`
+                        ? `${session.chiSquareGoodnessOfFit.cellsBelowFive} kategorier har Expected antal under 5; chi-två-approximationen kan vara osäker.`
                         : `${session.chiSquareGoodnessOfFit.cellsBelowFive} categories have expected counts below 5; the chi-square approximation may be unreliable.`
                       : language === 'sv'
                         ? 'Alla förväntade kategorital är minst 5.'
@@ -6088,7 +6095,7 @@ function App() {
                       <strong>{session.poissonGoodnessOfFit.degreesOfFreedom}</strong>
                     </div>
                     <div className="stat-cell">
-                      <span>p-värde</span>
+                      <span>p-value</span>
                       <strong>{formatPValue(session.poissonGoodnessOfFit.pValue, language)}</strong>
                     </div>
                     <div className="stat-cell">
@@ -6103,7 +6110,7 @@ function App() {
                   </p>
                   <p className="session-caption">
                     {language === 'sv'
-                      ? `${session.poissonGoodnessOfFit.rateSource === 'estimated' ? 'λ skattas från medelvärdet och en frihetsgrad dras av.' : 'λ anges under nollhypotesen och inga parametrar skattas.'} Klasser har slagits samman intill varandra till förväntat antal ≥ 5; χ²-approximationens giltighet och referensvärden är inte externt verifierade.`
+                      ? `${session.poissonGoodnessOfFit.rateSource === 'estimated' ? 'λ skattas från medelvärdet och en frihetsgrad dras av.' : 'λ anges under nollhypotesen och inga parametrar skattas.'} Klasser har slagits samman intill varandra till Expected antal ≥ 5; χ²-approximationens giltighet och referensvärden är inte externt verifierade.`
                       : `${session.poissonGoodnessOfFit.rateSource === 'estimated' ? 'λ is estimated by the mean and one degree of freedom is subtracted.' : 'λ is specified under the null hypothesis; no parameter is estimated.'} Adjacent classes are pooled to expected counts ≥ 5; the chi-square approximation and reference values are not independently verified.`}
                   </p>
                 </section>
@@ -6148,7 +6155,7 @@ function App() {
                       <strong>{session.fisherExact.count}</strong>
                     </div>
                     <div className="stat-cell">
-                      <span>Exakt p-värde</span>
+                      <span>Exact p-value</span>
                       <strong>{formatPValue(session.fisherExact.pValue, language)}</strong>
                     </div>
                     <div className="stat-cell">
@@ -6164,7 +6171,7 @@ function App() {
                   </div>
                   <p className="session-caption">
                     {language === 'sv'
-                      ? 'Tvåsidigt exakt hypergeometriskt p-värde med fasta marginaler; ingen chi-två-approximation används.'
+                      ? 'Tvåsidigt exakt hypergeometriskt p-value med fasta marginaler; ingen chi-två-approximation används.'
                       : 'Two-sided exact hypergeometric p-value with fixed margins; no chi-square approximation is used.'}
                   </p>
                 </section>
@@ -6187,7 +6194,7 @@ function App() {
                       <strong>{session.processCapability.count}</strong>
                     </div>
                     <div className="stat-cell">
-                      <span>{language === 'sv' ? 'Medelvärde' : 'Mean'}</span>
+                      <span>{language === 'sv' ? 'Mean' : 'Mean'}</span>
                       <strong>{formatValue(session.processCapability.mean)}</strong>
                     </div>
                     <div className="stat-cell">
@@ -6632,7 +6639,7 @@ function App() {
                       <strong>{session.survival.count}</strong>
                     </div>
                     <div className="stat-cell">
-                      <span>{language === 'sv' ? 'Händelser' : 'Events'}</span>
+                      <span>{language === 'sv' ? 'Events' : 'Events'}</span>
                       <strong>{session.survival.eventCount}</strong>
                     </div>
                     <div className="stat-cell">
@@ -6658,7 +6665,7 @@ function App() {
                         <tr>
                           <th scope="col">{language === 'sv' ? 'Grupp' : 'Group'}</th>
                           <th scope="col">n</th>
-                          <th scope="col">{language === 'sv' ? 'Händelser' : 'Events'}</th>
+                          <th scope="col">{language === 'sv' ? 'Events' : 'Events'}</th>
                           <th scope="col">{language === 'sv' ? 'Censurerade' : 'Censored'}</th>
                           <th scope="col">{language === 'sv' ? 'Median' : 'Median'}</th>
                           <th scope="col">{language === 'sv' ? 'Median-KI' : 'Median CI'}</th>
@@ -6704,7 +6711,7 @@ function App() {
                           <th scope="col">{language === 'sv' ? 'Grupp' : 'Group'}</th>
                           <th scope="col">{language === 'sv' ? 'Tid' : 'Time'}</th>
                           <th scope="col">{language === 'sv' ? 'I risk' : 'At risk'}</th>
-                          <th scope="col">{language === 'sv' ? 'Händelser' : 'Events'}</th>
+                          <th scope="col">{language === 'sv' ? 'Events' : 'Events'}</th>
                           <th scope="col">{language === 'sv' ? 'Censurerade' : 'Censored'}</th>
                           <th scope="col">S(t)</th>
                           <th scope="col">{language === 'sv' ? 'KI nedre' : 'CI lower'}</th>
@@ -7085,7 +7092,7 @@ function App() {
                       <strong>{formatValue(session.type1Gage.referenceValue)}</strong>
                     </div>
                     <div className="stat-cell">
-                      <span>{language === 'sv' ? 'Medelvärde' : 'Mean'}</span>
+                      <span>{language === 'sv' ? 'Mean' : 'Mean'}</span>
                       <strong>{formatValue(session.type1Gage.mean)}</strong>
                     </div>
                     <div className="stat-cell">
@@ -7158,7 +7165,7 @@ function App() {
                       <strong>{formatValue(session.gageLinearity.rSquared)}</strong>
                     </div>
                     <div className="stat-cell">
-                      <span>{language === 'sv' ? 'Lutning p-värde' : 'Slope p-value'}</span>
+                      <span>{language === 'sv' ? 'Lutning p-value' : 'Slope p-value'}</span>
                       <strong>{formatPValue(session.gageLinearity.slopePValue, language)}</strong>
                     </div>
                   </div>
@@ -7812,8 +7819,8 @@ function App() {
           ) : (
             <div className="session-entry">
               <p className="session-message">
-                Kör en analys för att lägga till resultat här. Varje resultat behåller sina
-                inställningar och går att kopiera.
+                Run an analysis to add results here. Each result keeps its settings and can be
+                copied.
               </p>
             </div>
           )}
@@ -7825,7 +7832,7 @@ function App() {
               disabled={!session}
             >
               <Clipboard size={13} />
-              Kopiera
+              Copy
             </button>
             <button
               className="session-action"
@@ -7841,7 +7848,7 @@ function App() {
               disabled={!session}
             >
               <Download size={13} />
-              Exportera
+              Export
             </button>
           </div>
         </aside>
@@ -7850,7 +7857,7 @@ function App() {
       <footer className="statusbar">
         <span className="status-item">
           <Check size={11} />
-          {savedAt ? 'Sparad lokalt' : 'Autospar aktivt'}
+          {savedAt ? 'Saved locally' : 'Autosave active'}
         </span>
         <span className="status-spacer" />
         <span className="status-message">
@@ -8403,25 +8410,6 @@ function App() {
             {appDialog === 'settings' ? (
               <div className="app-settings">
                 <fieldset className="app-setting-group">
-                  <legend>{language === 'sv' ? 'Språk' : 'Language'}</legend>
-                  <div className="app-setting-options" role="group">
-                    <button
-                      type="button"
-                      aria-pressed={language === 'sv'}
-                      onClick={() => changeLanguage('sv')}
-                    >
-                      Svenska
-                    </button>
-                    <button
-                      type="button"
-                      aria-pressed={language === 'en'}
-                      onClick={() => changeLanguage('en')}
-                    >
-                      English
-                    </button>
-                  </div>
-                </fieldset>
-                <fieldset className="app-setting-group">
                   <legend>{language === 'sv' ? 'Utseende' : 'Appearance'}</legend>
                   <div className="app-setting-options" role="group">
                     <button
@@ -8470,7 +8458,7 @@ function App() {
           <button
             className="icon-button"
             type="button"
-            aria-label="Stäng"
+            aria-label="Close"
             onClick={() => setToast('')}
           >
             <X size={14} />

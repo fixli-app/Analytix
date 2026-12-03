@@ -15,6 +15,7 @@ export function GraphPlot({ graph, language, theme, onRendered }: GraphPlotProps
   const plotRef = useRef<HTMLDivElement>(null)
   const graphRef = useRef(graph)
   const onRenderedRef = useRef(onRendered)
+  const renderVersionRef = useRef(0)
   const [loadError, setLoadError] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
   const isSwedish = language === 'sv'
@@ -29,6 +30,7 @@ export function GraphPlot({ graph, language, theme, onRendered }: GraphPlotProps
     const element = plotRef.current
     if (!element) return
     let active = true
+    const renderVersion = ++renderVersionRef.current
     setLoadError(false)
     setIsLoading(true)
     let plotly: typeof import('plotly.js') | null = null
@@ -77,10 +79,7 @@ export function GraphPlot({ graph, language, theme, onRendered }: GraphPlotProps
     void import('plotly.js-dist-min')
       .then(({ default: loadedPlotly }) => {
         plotly = loadedPlotly
-        if (!active) {
-          loadedPlotly.purge(element)
-          return
-        }
+        if (!active || renderVersion !== renderVersionRef.current) return
         return loadedPlotly
           .react(element, data, layout, { responsive: true, displaylogo: false })
           .then(() => {
