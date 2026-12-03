@@ -5,7 +5,9 @@ import { GraphPlot } from '../charts/GraphPlot'
 import type { GraphModel } from '../charts/graphData'
 import {
   findAttributeSamplingPlan,
+  findVariableSamplingPlan,
   type AttributeSamplingPlan,
+  type VariableSamplingPlan,
 } from '../quality/acceptanceSampling'
 
 interface AcceptanceSamplingDialogProps {
@@ -31,7 +33,10 @@ export function AcceptanceSamplingDialog({
     maxSampleSize: '2000',
     lotSize: '',
   })
-  const [plan, setPlan] = useState<AttributeSamplingPlan | null>(null)
+  const [mode, setMode] = useState<'attribute' | 'variable'>('attribute')
+  const [upperSpecLimit, setUpperSpecLimit] = useState('100')
+  const [knownStandardDeviation, setKnownStandardDeviation] = useState('2')
+  const [plan, setPlan] = useState<AttributeSamplingPlan | VariableSamplingPlan | null>(null)
   const [error, setError] = useState('')
   const isSwedish = language === 'sv'
   const percent = useMemo(
@@ -50,9 +55,12 @@ export function AcceptanceSamplingDialog({
       xTitle: isSwedish ? 'Andel defekta (%)' : 'Percent defective (%)',
       yTitle: isSwedish ? 'Sannolikhet att acceptera' : 'Probability of acceptance',
       sampleCount: plan.ocCurve.length,
-      sampleLabel: isSwedish
-        ? `Stickprovsstorlek n = ${plan.sampleSize}, acceptanstal c = ${plan.acceptanceNumber}`
-        : `Sample size n = ${plan.sampleSize}, acceptance number c = ${plan.acceptanceNumber}`,
+      sampleLabel:
+        'acceptanceNumber' in plan
+          ? isSwedish
+            ? `Stickprovsstorlek n = ${plan.sampleSize}, acceptanstal c = ${plan.acceptanceNumber}`
+            : `Sample size n = ${plan.sampleSize}, acceptance number c = ${plan.acceptanceNumber}`
+          : `Sample size n = ${plan.sampleSize}, acceptance constant k = ${plan.acceptanceConstant.toFixed(3)}`,
       data: [
         {
           type: 'scatter',
@@ -105,14 +113,24 @@ export function AcceptanceSamplingDialog({
     }
     try {
       setPlan(
-        findAttributeSamplingPlan({
-          aql,
-          rql,
-          producerRisk,
-          consumerRisk,
-          maxSampleSize,
-          ...(lotSize === undefined ? {} : { lotSize }),
-        }),
+        mode === 'attribute'
+          ? findAttributeSamplingPlan({
+              aql,
+              rql,
+              producerRisk,
+              consumerRisk,
+              maxSampleSize,
+              ...(lotSize === undefined ? {} : { lotSize }),
+            })
+          : findVariableSamplingPlan({
+              upperSpecLimit: Number(upperSpecLimit),
+              knownStandardDeviation: Number(knownStandardDeviation),
+              aql,
+              rql,
+              producerRisk,
+              consumerRisk,
+              maxSampleSize: Math.min(maxSampleSize, 200),
+            }),
       )
       setError('')
     } catch {
@@ -133,7 +151,11 @@ export function AcceptanceSamplingDialog({
           <div className="dialog-heading">
             <div>
               <Dialog.Title className="dialog-title">
-                {isSwedish ? 'Acceptansprovtagning för attribut' : 'Attribute acceptance sampling'}
+                {mode === 'attribute'
+                  ? isSwedish
+                    ? 'Acceptansprovtagning för attribut'
+                    : 'Attribute acceptance sampling'
+                  : 'Variable acceptance sampling'}
               </Dialog.Title>
               <Dialog.Description className="dialog-description">
                 {isSwedish
@@ -152,6 +174,41 @@ export function AcceptanceSamplingDialog({
             </Dialog.Close>
           </div>
           <form onSubmit={submit}>
+            <label className="dialog-field">
+              <span>Sampling type</span>
+              <select
+                value={mode}
+                onChange={(event) => setMode(event.target.value as 'attribute' | 'variable')}
+              >
+                <option value="attribute">Attribute</option>
+                <option value="variable">Variable (known sigma)</option>
+              </select>
+            </label>
+            {mode === 'variable' && (
+              <div className="dialog-grid">
+                <label className="dialog-field">
+                  <span>Upper specification limit</span>
+                  <input
+                    type="number"
+                    step="any"
+                    required
+                    value={upperSpecLimit}
+                    onChange={(event) => setUpperSpecLimit(event.target.value)}
+                  />
+                </label>
+                <label className="dialog-field">
+                  <span>Known standard deviation</span>
+                  <input
+                    type="number"
+                    min="0.000001"
+                    step="any"
+                    required
+                    value={knownStandardDeviation}
+                    onChange={(event) => setKnownStandardDeviation(event.target.value)}
+                  />
+                </label>
+              </div>
+            )}
             <div className="dialog-grid">
               <label className="dialog-field">
                 <span>AQL (%)</span>
@@ -248,8 +305,18 @@ export function AcceptanceSamplingDialog({
                     <tr>
                       <th>{isSwedish ? 'Stickprovsstorlek (n)' : 'Sample size (n)'}</th>
                       <td>{plan.sampleSize}</td>
-                      <th>{isSwedish ? 'Acceptanstal (c)' : 'Acceptance number (c)'}</th>
-                      <td>{plan.acceptanceNumber}</td>
+                      <th>
+                        {'acceptanceNumber' in plan
+                          ? isSwedish
+                            ? 'Acceptanstal (c)'
+                            : 'Acceptance number (c)'
+                          : 'Acceptance constant (k)'}
+                      </th>
+                      <td>
+                        {'acceptanceNumber' in plan
+                          ? plan.acceptanceNumber
+                          : plan.acceptanceConstant.toFixed(3)}
+                      </td>
                     </tr>
                     <tr>
                       <th>{isSwedish ? 'Acceptera vid AQL' : 'Accept at AQL'}</th>
@@ -257,13 +324,21 @@ export function AcceptanceSamplingDialog({
                       <th>{isSwedish ? 'Producentrisk' : 'Producer risk'}</th>
                       <td>{percent.format(plan.producerRisk)}</td>
                     </tr>
+                    {'acceptanceMeanLimit' in plan && (
+                      <tr>
+                        <th>Maximum accepted mean</th>
+                        <td>{plan.acceptanceMeanLimit.toFixed(4)}</td>
+                        <th>Upper specification limit</th>
+                        <td>{upperSpecLimit}</td>
+                      </tr>
+                    )}
                     <tr>
                       <th>{isSwedish ? 'Acceptera vid RQL' : 'Accept at RQL'}</th>
                       <td>{percent.format(plan.probabilityAtRql)}</td>
                       <th>{isSwedish ? 'Konsumentrisk' : 'Consumer risk'}</th>
                       <td>{percent.format(plan.consumerRisk)}</td>
                     </tr>
-                    {plan.lotSize !== undefined && (
+                    {'lotSize' in plan && plan.lotSize !== undefined && (
                       <tr>
                         <th>{isSwedish ? 'Partistorlek (N)' : 'Lot size (N)'}</th>
                         <td>{plan.lotSize}</td>
@@ -278,13 +353,11 @@ export function AcceptanceSamplingDialog({
               </div>
               <GraphPlot graph={graph} language={language} theme={theme} />
               <p className="session-caption">
-                {plan.lotSize === undefined
-                  ? isSwedish
-                    ? 'Binomialmodell: enheter antas vara oberoende med samma defektsannolikhet. Finita partier, variabeldata och flerstegsplaner ingår inte.'
-                    : 'Binomial model: units are assumed independent with the same defect probability. Finite lots, variable data, and multiple-stage plans are not included.'
-                  : isSwedish
-                    ? 'Exakt hypergeometrisk modell. Riskerna utvärderas vid floor(N × AQL) respektive ceil(N × RQL); OC-kurvan visar möjliga heltalsantal defekta.'
-                    : 'Exact hypergeometric model. Risks use floor(N × AQL) and ceil(N × RQL), respectively; the OC curve shows attainable integer defect counts.'}
+                {'lotSize' in plan
+                  ? plan.lotSize === undefined
+                    ? 'Binomial model: units are assumed independent with the same defect probability.'
+                    : 'Exact hypergeometric model. Risks use floor(N × AQL) and ceil(N × RQL), respectively; the OC curve shows attainable integer defect counts.'
+                  : 'Variable sampling plan using known sigma: accept samples at or below the calculated k constant for the upper specification limit. The OC curve assumes a normal process and independent observations.'}
               </p>
             </section>
           )}

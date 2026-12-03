@@ -1,3 +1,26 @@
+import jStat from 'jstat'
+
+export interface VariableSamplingCriteria {
+  upperSpecLimit: number
+  knownStandardDeviation: number
+  aql: number
+  rql: number
+  producerRisk: number
+  consumerRisk: number
+  maxSampleSize?: number
+}
+
+export interface VariableSamplingPlan {
+  sampleSize: number
+  acceptanceConstant: number
+  probabilityAtAql: number
+  probabilityAtRql: number
+  producerRisk: number
+  consumerRisk: number
+  acceptanceMeanLimit: number
+  ocCurve: OperatingCharacteristicPoint[]
+}
+
 export interface AttributeSamplingCriteria {
   aql: number
   rql: number
@@ -23,6 +46,79 @@ export interface AttributeSamplingPlan {
   lotSize?: number
   defectivesAtAql?: number
   defectivesAtRql?: number
+}
+
+export function findVariableSamplingPlan(criteria: VariableSamplingCriteria): VariableSamplingPlan {
+  const { upperSpecLimit, knownStandardDeviation, aql, rql, producerRisk, consumerRisk } = criteria
+  if (!Number.isFinite(upperSpecLimit))
+    throw new Error('The upper specification limit must be finite.')
+  if (!Number.isFinite(knownStandardDeviation) || knownStandardDeviation <= 0) {
+    throw new Error('Known standard deviation must be greater than 0.')
+  }
+  validateFraction(aql, 'AQL')
+  validateFraction(rql, 'RQL')
+  validateRisk(producerRisk, 'Producer risk')
+  validateRisk(consumerRisk, 'Consumer risk')
+  if (aql >= rql) throw new Error('AQL must be lower than RQL.')
+
+  const maxSampleSize = criteria.maxSampleSize ?? 200
+  if (!Number.isInteger(maxSampleSize) || maxSampleSize < 2 || maxSampleSize > 200) {
+    throw new Error('Maximum sample size must be an integer between 2 and 200.')
+  }
+
+  const zAql = jStat.normal.inv(1 - aql, 0, 1)
+  const zRql = jStat.normal.inv(1 - rql, 0, 1)
+  let best: VariableSamplingPlan | null = null
+
+  for (let sampleSize = 2; sampleSize <= maxSampleSize; sampleSize += 1) {
+    for (let acceptanceConstant = 0; acceptanceConstant <= 5; acceptanceConstant += 0.001) {
+      const probabilityAtAql = variableAcceptanceProbability(sampleSize, acceptanceConstant, zAql)
+      const probabilityAtRql = variableAcceptanceProbability(sampleSize, acceptanceConstant, zRql)
+      if (probabilityAtAql >= 1 - producerRisk && probabilityAtRql <= consumerRisk) {
+        const upperFraction = Math.min(1, Math.max(0.2, rql * 1.5))
+        const rates = Array.from({ length: 41 }, (_, index) => (upperFraction * index) / 40)
+        const ocCurve = [...new Set([0, aql, rql, ...rates])]
+          .sort((left, right) => left - right)
+          .map((defectiveFraction) => {
+            const z = jStat.normal.inv(1 - defectiveFraction, 0, 1)
+            return {
+              defectiveFraction,
+              probabilityOfAcceptance: variableAcceptanceProbability(
+                sampleSize,
+                acceptanceConstant,
+                z,
+              ),
+            }
+          })
+        best = {
+          sampleSize,
+          acceptanceConstant,
+          probabilityAtAql,
+          probabilityAtRql,
+          producerRisk: 1 - probabilityAtAql,
+          consumerRisk: probabilityAtRql,
+          acceptanceMeanLimit: upperSpecLimit - acceptanceConstant * knownStandardDeviation,
+          ocCurve,
+        }
+        break
+      }
+    }
+    if (best) break
+  }
+
+  if (!best)
+    throw new Error(
+      'No variable plan satisfies both risk requirements within the maximum sample size.',
+    )
+  return best
+}
+
+function variableAcceptanceProbability(
+  sampleSize: number,
+  acceptanceConstant: number,
+  processZ: number,
+): number {
+  return jStat.normal.cdf(Math.sqrt(sampleSize) * (processZ - acceptanceConstant), 0, 1)
 }
 
 const MAX_SAMPLE_SIZE = 2000

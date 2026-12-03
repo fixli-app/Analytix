@@ -57,6 +57,8 @@ import type { DescriptiveSummary } from './stats/descriptive'
 import type { OneSampleTResult } from './stats/oneSampleT'
 import type { TwoSampleTResult } from './stats/twoSampleT'
 import type { PairedTResult } from './stats/pairedT'
+import type { EquivalenceResult } from './stats/equivalence'
+import { EquivalenceDialog } from './dialogs/EquivalenceDialog'
 import type { OneProportionResult } from './stats/oneProportion'
 import type { TwoProportionsResult } from './stats/twoProportions'
 import type { CorrelationResult } from './stats/correlation'
@@ -193,6 +195,7 @@ const menuContent: Record<string, string[]> = {
     'twoSampleZ',
     'twoSampleT',
     'pairedT',
+    'equivalenceTest',
     'oneProportion',
     'twoProportions',
     'correlation',
@@ -262,6 +265,7 @@ const actionLabelKeys: Record<string, string> = {
   twoSampleZ: 'twoSampleZ',
   twoSampleT: 'twoSampleT',
   pairedT: 'pairedT',
+  equivalenceTest: 'equivalenceTest',
   oneProportion: 'oneProportion',
   twoProportions: 'twoProportions',
   correlation: 'correlation',
@@ -326,6 +330,7 @@ interface SessionResult {
   twoSampleZ?: TwoSampleZResult
   twoSampleT?: TwoSampleTResult
   pairedT?: PairedTResult
+  equivalence?: EquivalenceResult
   oneProportion?: OneProportionResult
   twoProportions?: TwoProportionsResult
   correlation?: CorrelationResult
@@ -1160,6 +1165,7 @@ function App() {
   const [twoSampleZDialogOpen, setTwoSampleZDialogOpen] = useState(false)
   const [twoSampleTDialogOpen, setTwoSampleTDialogOpen] = useState(false)
   const [pairedTDialogOpen, setPairedTDialogOpen] = useState(false)
+  const [equivalenceDialogOpen, setEquivalenceDialogOpen] = useState(false)
   const [oneProportionDialogOpen, setOneProportionDialogOpen] = useState(false)
   const [twoProportionsDialogOpen, setTwoProportionsDialogOpen] = useState(false)
   const [correlationDialogOpen, setCorrelationDialogOpen] = useState(false)
@@ -2617,6 +2623,67 @@ function App() {
     }
   }
 
+  async function runEquivalenceTest(
+    mode: 'one-sample' | 'two-sample' | 'paired',
+    columnId1: string,
+    columnId2: string,
+    referenceMean: number,
+    lowerBound: number,
+    upperBound: number,
+    alpha: number,
+  ) {
+    const column1 = columns.find((item) => item.id === columnId1)
+    const column2 =
+      mode === 'one-sample' ? undefined : columns.find((item) => item.id === columnId2)
+    if (
+      !column1 ||
+      column1.type !== 'numeric' ||
+      (mode !== 'one-sample' && (!column2 || column2.type !== 'numeric'))
+    ) {
+      setToast('Select numeric column(s) for the equivalence test.')
+      return
+    }
+    const values1 = rows.map((row) => {
+      const raw = row[column1.id]?.trim()
+      return raw ? Number(raw.replace(',', '.')) : null
+    })
+    const values2 =
+      mode === 'one-sample'
+        ? []
+        : rows.map((row) => {
+            const raw = row[column2!.id]?.trim()
+            return raw ? Number(raw.replace(',', '.')) : null
+          })
+    try {
+      const result =
+        mode === 'one-sample'
+          ? await statsWorker.oneSampleEquivalence(
+              values1,
+              referenceMean,
+              lowerBound,
+              upperBound,
+              alpha,
+            )
+          : mode === 'paired'
+            ? await statsWorker.pairedEquivalence(values1, values2, lowerBound, upperBound, alpha)
+            : await statsWorker.twoSampleEquivalence(
+                values1,
+                values2,
+                lowerBound,
+                upperBound,
+                alpha,
+              )
+      setSession({
+        title: 'Equivalence test (TOST)',
+        columnName: mode === 'one-sample' ? column1.name : `${column1.name} − ${column2!.name}`,
+        equivalence: result,
+        createdAt: new Date(),
+      })
+    } catch (error) {
+      setToast(error instanceof Error ? error.message : 'Equivalence test could not be completed.')
+    }
+  }
+
   async function runOneProportionAnalysis(
     columnId: string,
     hypothesizedProportion: number,
@@ -3200,6 +3267,7 @@ function App() {
     else if (action === 'attributeAgreement') setAttributeAgreementDialogOpen(true)
     else if (action === 'twoSampleT') setTwoSampleTDialogOpen(true)
     else if (action === 'pairedT') setPairedTDialogOpen(true)
+    else if (action === 'equivalenceTest') setEquivalenceDialogOpen(true)
     else if (action === 'oneProportion') setOneProportionDialogOpen(true)
     else if (action === 'twoProportions') setTwoProportionsDialogOpen(true)
     else if (action === 'correlation') setCorrelationDialogOpen(true)
@@ -3486,53 +3554,55 @@ function App() {
           !['title', 'columnName', 'summary', 'createdAt'].includes(key) && value !== undefined,
       ),
     )
-    const testResult = session.oneSampleT
-      ? `\nt(${session.oneSampleT.degreesOfFreedom}): ${formatValue(session.oneSampleT.statistic)}\ndf: ${session.oneSampleT.degreesOfFreedom}\np-value: ${formatPValue(session.oneSampleT.pValue, language)}\nKI: [${formatValue(session.oneSampleT.confidenceInterval[0])}, ${formatValue(session.oneSampleT.confidenceInterval[1])}]`
-      : session.oneSampleZ
-        ? `\nz: ${formatValue(session.oneSampleZ.statistic)}\nσ: ${formatValue(session.oneSampleZ.knownStandardDeviation)}\np-value: ${formatPValue(session.oneSampleZ.pValue, language)}\nKI: [${formatValue(session.oneSampleZ.confidenceInterval[0])}, ${formatValue(session.oneSampleZ.confidenceInterval[1])}]`
-        : session.twoSampleZ
-          ? `\nz: ${formatValue(session.twoSampleZ.statistic)}\nMean difference: ${formatValue(session.twoSampleZ.difference)}\nσ₁ / σ₂: ${formatValue(session.twoSampleZ.knownStandardDeviation1)} / ${formatValue(session.twoSampleZ.knownStandardDeviation2)}\np-value: ${formatPValue(session.twoSampleZ.pValue, language)}\nKI: [${formatValue(session.twoSampleZ.confidenceInterval[0])}, ${formatValue(session.twoSampleZ.confidenceInterval[1])}]`
-          : session.twoSampleT
-            ? `\nt(${formatValue(session.twoSampleT.degreesOfFreedom)}): ${formatValue(session.twoSampleT.statistic)}\nMean difference: ${formatValue(session.twoSampleT.difference)}\np-value: ${formatPValue(session.twoSampleT.pValue, language)}\nKI: [${formatValue(session.twoSampleT.confidenceInterval[0])}, ${formatValue(session.twoSampleT.confidenceInterval[1])}]`
-            : session.pairedT
-              ? `\nt(${session.pairedT.degreesOfFreedom}): ${formatValue(session.pairedT.statistic)}\nPair count: ${session.pairedT.pairCount}\nMean difference: ${formatValue(session.pairedT.meanDifference)}\np-value: ${formatPValue(session.pairedT.pValue, language)}\nKI: [${formatValue(session.pairedT.confidenceInterval[0])}, ${formatValue(session.pairedT.confidenceInterval[1])}]`
-              : session.oneProportion
-                ? `\nz: ${formatValue(session.oneProportion.statistic)}\nProportion: ${formatValue(session.oneProportion.observedProportion)}\np-value: ${formatPValue(session.oneProportion.pValue, language)}\nKI: [${formatValue(session.oneProportion.confidenceInterval[0])}, ${formatValue(session.oneProportion.confidenceInterval[1])}]`
-                : session.twoProportions
-                  ? `\nz: ${formatValue(session.twoProportions.statistic)}\nProportionsskillnad: ${formatValue(session.twoProportions.difference)}\np-value: ${formatPValue(session.twoProportions.pValue, language)}\nKI: [${formatValue(session.twoProportions.confidenceInterval[0])}, ${formatValue(session.twoProportions.confidenceInterval[1])}]`
-                  : session.correlation
-                    ? `\nr: ${formatValue(session.correlation.correlation)}\nCovariance: ${formatValue(session.correlation.covariance)}\nt: ${formatValue(session.correlation.statistic)}\np-value: ${formatPValue(session.correlation.pValue, language)}\nKI: [${formatValue(session.correlation.confidenceInterval[0])}, ${formatValue(session.correlation.confidenceInterval[1])}]`
-                    : session.oneSamplePoissonRate
-                      ? `\nEvents: ${session.oneSamplePoissonRate.eventCount}\nExponering: ${formatValue(session.oneSamplePoissonRate.totalExposure)}\nHastighet: ${formatValue(session.oneSamplePoissonRate.observedRate)}\nz: ${formatValue(session.oneSamplePoissonRate.statistic)}\np-value: ${formatPValue(session.oneSamplePoissonRate.pValue, language)}\nGarwood-KI: [${formatValue(session.oneSamplePoissonRate.confidenceInterval[0])}, ${formatValue(session.oneSamplePoissonRate.confidenceInterval[1])}]`
-                      : session.twoSamplePoissonRate
-                        ? `\nHastighetsskillnad: ${formatValue(session.twoSamplePoissonRate.difference)}\nz: ${formatValue(session.twoSamplePoissonRate.statistic)}\np-value: ${formatPValue(session.twoSamplePoissonRate.pValue, language)}\nKI: [${formatValue(session.twoSamplePoissonRate.confidenceInterval[0])}, ${formatValue(session.twoSamplePoissonRate.confidenceInterval[1])}]`
-                        : session.varianceComparison
-                          ? `\nF: ${formatValue(session.varianceComparison.fStatistic)}\nF p-value: ${formatPValue(session.varianceComparison.fPValue, language)}\nBartlett p-value: ${formatPValue(session.varianceComparison.bartlettPValue, language)}\nLevene p-value: ${formatPValue(session.varianceComparison.levenePValue, language)}`
-                          : session.chiSquare
-                            ? `\nχ²: ${formatValue(session.chiSquare.statistic)}\ndf: ${session.chiSquare.degreesOfFreedom}\np-value: ${formatPValue(session.chiSquare.pValue, language)}\nCramér V: ${formatValue(session.chiSquare.cramersV)}`
-                            : session.chiSquareGoodnessOfFit
-                              ? `\nχ²: ${formatValue(session.chiSquareGoodnessOfFit.statistic)}\ndf: ${session.chiSquareGoodnessOfFit.degreesOfFreedom}\np-value: ${formatPValue(session.chiSquareGoodnessOfFit.pValue, language)}\nKategorier: ${session.chiSquareGoodnessOfFit.categories.join(', ')}`
-                              : session.poissonGoodnessOfFit
-                                ? `\nλ (${session.poissonGoodnessOfFit.rateSource}): ${formatValue(session.poissonGoodnessOfFit.rate)}\nχ²: ${formatValue(session.poissonGoodnessOfFit.statistic)}\ndf: ${session.poissonGoodnessOfFit.degreesOfFreedom}\np-value: ${formatPValue(session.poissonGoodnessOfFit.pValue, language)}`
-                                : session.fisherExact
-                                  ? `\nFishers tvåsidiga p-value: ${formatPValue(session.fisherExact.pValue, language)}\nOddskvot: ${session.fisherExact.oddsRatio === null ? 'odefinierad' : formatValue(session.fisherExact.oddsRatio)}`
-                                  : session.processCapability
-                                    ? `\nCp/Cpk: ${formatValue(session.processCapability.cp)} / ${formatValue(session.processCapability.cpk)}\nPp/Ppk: ${formatValue(session.processCapability.pp)} / ${formatValue(session.processCapability.ppk)}\nZ-bench inom: ${formatValue(session.processCapability.zBenchWithin)}\nObserverade PPM: ${formatValue(session.processCapability.observedPpm)}\nFörväntade PPM (normal): ${formatValue(session.processCapability.expectedOverallPpm)}`
-                                    : session.imrControlChart
-                                      ? `\nI-centrum: ${formatValue(session.imrControlChart.individuals.centerLine)}\nI-LCL/UCL: ${formatValue(session.imrControlChart.individuals.lowerControlLimit)} / ${formatValue(session.imrControlChart.individuals.upperControlLimit)}\nMR̄: ${formatValue(session.imrControlChart.averageMovingRange)}\nMR-UCL: ${formatValue(session.imrControlChart.movingRange.upperControlLimit)}\nRegelsignaler: ${session.imrControlChart.signals.length}`
-                                      : session.graph
-                                        ? `\nDiagram: ${session.graph.title}\nn: ${session.graph.sampleCount}`
-                                        : session.gageRr
-                                          ? `\nGage R&R: ${formatValue(session.gageRr.percentStudyVariation.gageRr)} % study variation\n% contribution: ${formatValue(session.gageRr.percentContribution.gageRr)}\nndc: ${session.gageRr.numberOfDistinctCategories}`
-                                          : session.subgroupControlChart
-                                            ? `\nSubgrupper: ${session.subgroupControlChart.subgroupCount}\nn/subgrupp: ${session.subgroupControlChart.subgroupSize}\nXbar-centrum: ${formatValue(session.subgroupControlChart.xbar.centerLine)}\n${session.subgroupControlChart.variabilityChart.toUpperCase()}-centrum: ${formatValue(session.subgroupControlChart.variability.centerLine)}\nRegelsignaler: ${session.subgroupControlChart.signals.length}`
-                                            : session.normalAD
-                                              ? `\nA²: ${formatValue(session.normalAD.statistic)}\nJusterad A²: ${formatValue(session.normalAD.adjustedStatistic)}\np-value: ${formatPValue(session.normalAD.pValue, language)}\nα: ${formatValue(session.normalAD.alpha)}`
-                                              : session.normalKS
-                                                ? `\nD+: ${formatValue(session.normalKS.dPlus)}\nD−: ${formatValue(session.normalKS.dMinus)}\nD: ${formatValue(session.normalKS.statistic)}\np-value: ${formatPValue(session.normalKS.pValue, language)}\nμ: ${formatValue(session.normalKS.hypothesizedMean)}\nσ: ${formatValue(session.normalKS.hypothesizedStandardDeviation)}`
-                                                : Object.keys(additionalResults).length > 0
-                                                  ? `\n${JSON.stringify(additionalResults, null, 2)}`
-                                                  : ''
+    const testResult = session.equivalence
+      ? `\nMode: ${session.equivalence.mode}\nDifference: ${formatValue(session.equivalence.difference)}\nEquivalence bounds: [${formatValue(session.equivalence.lowerEquivalenceBound)}, ${formatValue(session.equivalence.upperEquivalenceBound)}]\nLargest TOST p-value: ${formatPValue(session.equivalence.pValue, language)}\nEquivalent: ${session.equivalence.equivalent ? 'Yes' : 'No'}`
+      : session.oneSampleT
+        ? `\nt(${session.oneSampleT.degreesOfFreedom}): ${formatValue(session.oneSampleT.statistic)}\ndf: ${session.oneSampleT.degreesOfFreedom}\np-value: ${formatPValue(session.oneSampleT.pValue, language)}\nKI: [${formatValue(session.oneSampleT.confidenceInterval[0])}, ${formatValue(session.oneSampleT.confidenceInterval[1])}]`
+        : session.oneSampleZ
+          ? `\nz: ${formatValue(session.oneSampleZ.statistic)}\nσ: ${formatValue(session.oneSampleZ.knownStandardDeviation)}\np-value: ${formatPValue(session.oneSampleZ.pValue, language)}\nKI: [${formatValue(session.oneSampleZ.confidenceInterval[0])}, ${formatValue(session.oneSampleZ.confidenceInterval[1])}]`
+          : session.twoSampleZ
+            ? `\nz: ${formatValue(session.twoSampleZ.statistic)}\nMean difference: ${formatValue(session.twoSampleZ.difference)}\nσ₁ / σ₂: ${formatValue(session.twoSampleZ.knownStandardDeviation1)} / ${formatValue(session.twoSampleZ.knownStandardDeviation2)}\np-value: ${formatPValue(session.twoSampleZ.pValue, language)}\nKI: [${formatValue(session.twoSampleZ.confidenceInterval[0])}, ${formatValue(session.twoSampleZ.confidenceInterval[1])}]`
+            : session.twoSampleT
+              ? `\nt(${formatValue(session.twoSampleT.degreesOfFreedom)}): ${formatValue(session.twoSampleT.statistic)}\nMean difference: ${formatValue(session.twoSampleT.difference)}\np-value: ${formatPValue(session.twoSampleT.pValue, language)}\nKI: [${formatValue(session.twoSampleT.confidenceInterval[0])}, ${formatValue(session.twoSampleT.confidenceInterval[1])}]`
+              : session.pairedT
+                ? `\nt(${session.pairedT.degreesOfFreedom}): ${formatValue(session.pairedT.statistic)}\nPair count: ${session.pairedT.pairCount}\nMean difference: ${formatValue(session.pairedT.meanDifference)}\np-value: ${formatPValue(session.pairedT.pValue, language)}\nKI: [${formatValue(session.pairedT.confidenceInterval[0])}, ${formatValue(session.pairedT.confidenceInterval[1])}]`
+                : session.oneProportion
+                  ? `\nz: ${formatValue(session.oneProportion.statistic)}\nProportion: ${formatValue(session.oneProportion.observedProportion)}\np-value: ${formatPValue(session.oneProportion.pValue, language)}\nKI: [${formatValue(session.oneProportion.confidenceInterval[0])}, ${formatValue(session.oneProportion.confidenceInterval[1])}]`
+                  : session.twoProportions
+                    ? `\nz: ${formatValue(session.twoProportions.statistic)}\nProportionsskillnad: ${formatValue(session.twoProportions.difference)}\np-value: ${formatPValue(session.twoProportions.pValue, language)}\nKI: [${formatValue(session.twoProportions.confidenceInterval[0])}, ${formatValue(session.twoProportions.confidenceInterval[1])}]`
+                    : session.correlation
+                      ? `\nr: ${formatValue(session.correlation.correlation)}\nCovariance: ${formatValue(session.correlation.covariance)}\nt: ${formatValue(session.correlation.statistic)}\np-value: ${formatPValue(session.correlation.pValue, language)}\nKI: [${formatValue(session.correlation.confidenceInterval[0])}, ${formatValue(session.correlation.confidenceInterval[1])}]`
+                      : session.oneSamplePoissonRate
+                        ? `\nEvents: ${session.oneSamplePoissonRate.eventCount}\nExponering: ${formatValue(session.oneSamplePoissonRate.totalExposure)}\nHastighet: ${formatValue(session.oneSamplePoissonRate.observedRate)}\nz: ${formatValue(session.oneSamplePoissonRate.statistic)}\np-value: ${formatPValue(session.oneSamplePoissonRate.pValue, language)}\nGarwood-KI: [${formatValue(session.oneSamplePoissonRate.confidenceInterval[0])}, ${formatValue(session.oneSamplePoissonRate.confidenceInterval[1])}]`
+                        : session.twoSamplePoissonRate
+                          ? `\nHastighetsskillnad: ${formatValue(session.twoSamplePoissonRate.difference)}\nz: ${formatValue(session.twoSamplePoissonRate.statistic)}\np-value: ${formatPValue(session.twoSamplePoissonRate.pValue, language)}\nKI: [${formatValue(session.twoSamplePoissonRate.confidenceInterval[0])}, ${formatValue(session.twoSamplePoissonRate.confidenceInterval[1])}]`
+                          : session.varianceComparison
+                            ? `\nF: ${formatValue(session.varianceComparison.fStatistic)}\nF p-value: ${formatPValue(session.varianceComparison.fPValue, language)}\nBartlett p-value: ${formatPValue(session.varianceComparison.bartlettPValue, language)}\nLevene p-value: ${formatPValue(session.varianceComparison.levenePValue, language)}`
+                            : session.chiSquare
+                              ? `\nχ²: ${formatValue(session.chiSquare.statistic)}\ndf: ${session.chiSquare.degreesOfFreedom}\np-value: ${formatPValue(session.chiSquare.pValue, language)}\nCramér V: ${formatValue(session.chiSquare.cramersV)}`
+                              : session.chiSquareGoodnessOfFit
+                                ? `\nχ²: ${formatValue(session.chiSquareGoodnessOfFit.statistic)}\ndf: ${session.chiSquareGoodnessOfFit.degreesOfFreedom}\np-value: ${formatPValue(session.chiSquareGoodnessOfFit.pValue, language)}\nKategorier: ${session.chiSquareGoodnessOfFit.categories.join(', ')}`
+                                : session.poissonGoodnessOfFit
+                                  ? `\nλ (${session.poissonGoodnessOfFit.rateSource}): ${formatValue(session.poissonGoodnessOfFit.rate)}\nχ²: ${formatValue(session.poissonGoodnessOfFit.statistic)}\ndf: ${session.poissonGoodnessOfFit.degreesOfFreedom}\np-value: ${formatPValue(session.poissonGoodnessOfFit.pValue, language)}`
+                                  : session.fisherExact
+                                    ? `\nFishers tvåsidiga p-value: ${formatPValue(session.fisherExact.pValue, language)}\nOddskvot: ${session.fisherExact.oddsRatio === null ? 'odefinierad' : formatValue(session.fisherExact.oddsRatio)}`
+                                    : session.processCapability
+                                      ? `\nCp/Cpk: ${formatValue(session.processCapability.cp)} / ${formatValue(session.processCapability.cpk)}\nPp/Ppk: ${formatValue(session.processCapability.pp)} / ${formatValue(session.processCapability.ppk)}\nZ-bench inom: ${formatValue(session.processCapability.zBenchWithin)}\nObserverade PPM: ${formatValue(session.processCapability.observedPpm)}\nFörväntade PPM (normal): ${formatValue(session.processCapability.expectedOverallPpm)}`
+                                      : session.imrControlChart
+                                        ? `\nI-centrum: ${formatValue(session.imrControlChart.individuals.centerLine)}\nI-LCL/UCL: ${formatValue(session.imrControlChart.individuals.lowerControlLimit)} / ${formatValue(session.imrControlChart.individuals.upperControlLimit)}\nMR̄: ${formatValue(session.imrControlChart.averageMovingRange)}\nMR-UCL: ${formatValue(session.imrControlChart.movingRange.upperControlLimit)}\nRegelsignaler: ${session.imrControlChart.signals.length}`
+                                        : session.graph
+                                          ? `\nDiagram: ${session.graph.title}\nn: ${session.graph.sampleCount}`
+                                          : session.gageRr
+                                            ? `\nGage R&R: ${formatValue(session.gageRr.percentStudyVariation.gageRr)} % study variation\n% contribution: ${formatValue(session.gageRr.percentContribution.gageRr)}\nndc: ${session.gageRr.numberOfDistinctCategories}`
+                                            : session.subgroupControlChart
+                                              ? `\nSubgrupper: ${session.subgroupControlChart.subgroupCount}\nn/subgrupp: ${session.subgroupControlChart.subgroupSize}\nXbar-centrum: ${formatValue(session.subgroupControlChart.xbar.centerLine)}\n${session.subgroupControlChart.variabilityChart.toUpperCase()}-centrum: ${formatValue(session.subgroupControlChart.variability.centerLine)}\nRegelsignaler: ${session.subgroupControlChart.signals.length}`
+                                              : session.normalAD
+                                                ? `\nA²: ${formatValue(session.normalAD.statistic)}\nJusterad A²: ${formatValue(session.normalAD.adjustedStatistic)}\np-value: ${formatPValue(session.normalAD.pValue, language)}\nα: ${formatValue(session.normalAD.alpha)}`
+                                                : session.normalKS
+                                                  ? `\nD+: ${formatValue(session.normalKS.dPlus)}\nD−: ${formatValue(session.normalKS.dMinus)}\nD: ${formatValue(session.normalKS.statistic)}\np-value: ${formatPValue(session.normalKS.pValue, language)}\nμ: ${formatValue(session.normalKS.hypothesizedMean)}\nσ: ${formatValue(session.normalKS.hypothesizedStandardDeviation)}`
+                                                  : Object.keys(additionalResults).length > 0
+                                                    ? `\n${JSON.stringify(additionalResults, null, 2)}`
+                                                    : ''
     const summaryText = summary
       ? `\nCount: ${summary.count}\nMean: ${formatValue(summary.mean)}\nMedian: ${formatValue(summary.median)}\nStandard deviation: ${formatValue(summary.standardDeviation)}\nVariance: ${formatValue(summary.variance)}\nStandard error: ${formatValue(summary.standardError)}\nQ1 (R-7): ${formatValue(summary.firstQuartile)}\nQ3 (R-7): ${formatValue(summary.thirdQuartile)}\nRange: ${formatValue(summary.range)}\nMin: ${formatValue(summary.minimum)}\nMax: ${formatValue(summary.maximum)}`
       : ''
@@ -4289,6 +4359,42 @@ function App() {
                     <strong>{formatValue(session.summary.maximum)}</strong>
                   </div>
                 </div>
+              )}
+              {session.equivalence && (
+                <section className="t-test-result" aria-label="Equivalence test result">
+                  <h4>TOST equivalence test</h4>
+                  <div className="summary-grid">
+                    <div className="stat-cell">
+                      <span>Mode</span>
+                      <strong>{session.equivalence.mode}</strong>
+                    </div>
+                    <div className="stat-cell">
+                      <span>Difference</span>
+                      <strong>{formatValue(session.equivalence.difference)}</strong>
+                    </div>
+                    <div className="stat-cell">
+                      <span>Lower bound</span>
+                      <strong>{formatValue(session.equivalence.lowerEquivalenceBound)}</strong>
+                    </div>
+                    <div className="stat-cell">
+                      <span>Upper bound</span>
+                      <strong>{formatValue(session.equivalence.upperEquivalenceBound)}</strong>
+                    </div>
+                    <div className="stat-cell">
+                      <span>Largest TOST p-value</span>
+                      <strong>{formatPValue(session.equivalence.pValue, language)}</strong>
+                    </div>
+                    <div className="stat-cell">
+                      <span>Alpha</span>
+                      <strong>{formatValue(session.equivalence.alpha)}</strong>
+                    </div>
+                  </div>
+                  <p className="session-caption">
+                    {session.equivalence.equivalent
+                      ? 'The difference is within the equivalence bounds at the selected significance level.'
+                      : 'The difference is not demonstrated to be within the equivalence bounds.'}
+                  </p>
+                </section>
               )}
               {session.oneSampleT && (
                 <section
@@ -8098,6 +8204,24 @@ function App() {
           onOpenChange={setFisherExactDialogOpen}
           onSubmit={(columnId1, columnId2) => {
             void runFisherExact(columnId1, columnId2)
+          }}
+        />
+        <EquivalenceDialog
+          open={equivalenceDialogOpen}
+          initialColumn1={targetColumn}
+          initialColumn2={columns.find((column) => column.id !== targetColumn)?.id ?? ''}
+          columns={numericColumns}
+          onOpenChange={setEquivalenceDialogOpen}
+          onSubmit={(mode, columnId1, columnId2, referenceMean, lowerBound, upperBound, alpha) => {
+            void runEquivalenceTest(
+              mode,
+              columnId1,
+              columnId2,
+              referenceMean,
+              lowerBound,
+              upperBound,
+              alpha,
+            )
           }}
         />
         <ProcessCapabilityDialog

@@ -59,6 +59,7 @@ import {
   zMrControlChart,
 } from '../quality/advancedControlCharts'
 import { analyzeAttributeAgreement } from '../quality/attributeAgreement'
+import { oneSampleEquivalence, twoSampleEquivalence, pairedEquivalence } from '../stats/equivalence'
 
 const api = {
   describe,
@@ -115,6 +116,9 @@ const api = {
   ewmaControlChart,
   zMrControlChart,
   analyzeAttributeAgreement,
+  oneSampleEquivalence,
+  twoSampleEquivalence,
+  pairedEquivalence,
 }
 
 export type StatsWorker = typeof api
