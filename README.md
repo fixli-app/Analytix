@@ -1,6 +1,6 @@
 # MeanStat
 
-MeanStat is a Swedish-first, local statistical workbench. It is an independent project and does not reproduce another product's branding or interface assets.
+MeanStat is an English-first, local statistical workbench. It is an independent project and does not reproduce another product's branding or interface assets.
 
 ## Run locally
 
@@ -63,10 +63,16 @@ npm run build
 - Statistics menu: Poisson goodness-of-fit for nonnegative integer counts, with estimated or specified λ, adjacent low-expected-count classes pooled, and degrees of freedom adjusted for estimation.
 - Workbook: create, switch, rename, and delete independent worksheet tabs; select rectangular cell ranges with Shift-click, Shift-arrow, or mouse drag and copy as Excel-compatible TSV. Worksheet data is included in versioned `.statlab` projects and IndexedDB autosave; legacy single-sheet projects remain supported.
 - Data operations: create row subsets with multiple AND/OR rules and numeric/date intervals; split rows into category worksheets; rank with configurable tie handling; encode categories; stack/unstack; merge worksheets by column name/type; convert column types with all-row validation; create seeded samples without replacement; and generate uniform, normal, binomial, Poisson, exponential, gamma, chi-square, F, Weibull, lognormal, or Student-t data.
-- CSV and XLSX import; CSV export; JSON `.meanstat` project open/save with `.statlab` legacy project compatibility; browser IndexedDB autosave.
-- Swedish default language with an English toggle; light/dark theme.
+- CSV and maintained `@e965/xlsx` spreadsheet import; CSV export; JSON `.meanstat` project open/save with `.statlab` legacy project compatibility; browser IndexedDB autosave.
+- English-only interface with a persistent light/dark theme.
 - Worker-backed descriptive summary: count, mean, median, sample standard deviation, variance, standard error, R-7 quartiles, range, minimum, and maximum. Missing/non-finite observations are excluded; an empty numeric sample returns a readable error.
-- Session result panel with an explicit unverified label, copy, and plain-text export.
+- Persistent session history and active-result restore, comparison of compatible analyses, persistent dashboard blocks, report builder, macro recorder, and analysis decision guide.
+- Report exports include HTML, browser print/PDF, Word-compatible DOC and real DOCX/PDF packages; macros replay workbook actions locally.
+- Statistics include TOST equivalence, known-sigma variable acceptance sampling, Ryan-Joiner, exact Mann-Whitney, response surface, AR1, ordinal and Cox regression, nested/ANCOVA/MANOVA, and subgroup capability.
+
+## Verification status
+
+SciPy 1.18.1 comparison fixtures are included for selected one-sample t, two-sample t, Pearson correlation, Mann-Whitney, chi-square, one-way ANOVA, proportion and Poisson methods. Minitab, R and NIST full-method verification remains pending for the entire app. No method is presented as Minitab-verified unless an independent reference fixture is documented in `src/stats/verification.ts`.
 
 ## Verification status
 

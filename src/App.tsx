@@ -10,6 +10,7 @@ import {
 import { useVirtualizer } from '@tanstack/react-virtual'
 import * as Dialog from '@radix-ui/react-dialog'
 import Papa from 'papaparse'
+import * as XLSX from '@e965/xlsx'
 import {
   Activity,
   ArrowDownAZ,
@@ -1459,6 +1460,7 @@ function App() {
     return savedTheme === 'dark' ? 'dark' : 'light'
   })
   const [savedAt, setSavedAt] = useState<Date | null>(null)
+  const [saveError, setSaveError] = useState<string | null>(null)
   const [workbookReady, setWorkbookReady] = useState(false)
   const [isDeletingProject, setIsDeletingProject] = useState(false)
   const suppressNextAutosaveRef = useRef(false)
@@ -1789,7 +1791,10 @@ function App() {
         setWorkbookReady(true)
       })
       .catch(() => {
-        if (active) setWorkbookReady(true)
+        if (active) {
+          setSaveError('Local workbook could not be restored. Browser storage may be unavailable.')
+          setWorkbookReady(true)
+        }
       })
     return () => {
       active = false
@@ -1805,8 +1810,15 @@ function App() {
     const timer = window.setTimeout(() => {
       const state = useWorkbookStore.getState()
       void saveAutosave(workbookDocument(state))
-        .then(() => setSavedAt(new Date()))
-        .catch(() => undefined)
+        .then(() => {
+          setSavedAt(new Date())
+          setSaveError(null)
+        })
+        .catch(() =>
+          setSaveError(
+            'Autosave could not be written. Check browser storage permissions or quota.',
+          ),
+        )
     }, 700)
     return () => window.clearTimeout(timer)
   }, [activeSheetId, columns, isDeletingProject, rows, workbookReady, worksheets])
@@ -4259,12 +4271,13 @@ function App() {
     try {
       let data: unknown[][]
       if (/\.xlsx?$/i.test(file.name)) {
-        const XLSX = await import('xlsx')
+        if (file.size > 25 * 1024 * 1024) {
+          throw new Error('Excel files must be smaller than 25 MB.')
+        }
         const workbook = XLSX.read(await file.arrayBuffer(), { type: 'array' })
-        data = XLSX.utils.sheet_to_json<unknown[]>(workbook.Sheets[workbook.SheetNames[0]], {
-          header: 1,
-          raw: false,
-        })
+        const worksheet = workbook.Sheets[workbook.SheetNames[0]]
+        if (!worksheet) throw new Error('The Excel workbook does not contain a worksheet.')
+        data = XLSX.utils.sheet_to_json<unknown[]>(worksheet, { header: 1, raw: false })
       } else {
         const text = await file.text()
         const parsed = Papa.parse<unknown[]>(text, { skipEmptyLines: true })
@@ -4278,9 +4291,9 @@ function App() {
       setTargetColumn(
         parsed.columns.find((column) => column.type === 'numeric')?.id ?? parsed.columns[0].id,
       )
-      setToast(`${file.name}: ${parsed.rows.length} rader importerade.`)
+      setToast(`${file.name}: ${parsed.rows.length} rows imported.`)
     } catch (error) {
-      setToast(error instanceof Error ? error.message : 'Filen kunde inte läsas.')
+      setToast(error instanceof Error ? error.message : 'The file could not be read.')
     }
   }
 
@@ -9176,7 +9189,7 @@ function App() {
       <footer className="statusbar">
         <span className="status-item">
           <Check size={11} />
-          {savedAt ? 'Saved locally' : 'Autosave active'}
+          {saveError ?? (savedAt ? 'Saved locally' : 'Autosave active')}
         </span>
         <span className="status-spacer" />
         <span className="status-message">
