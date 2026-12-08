@@ -1,6 +1,8 @@
 # MeanStat
 
-MeanStat is an English-first, local statistical workbench. It is an independent project and does not reproduce another product's branding or interface assets.
+MeanStat is a local, English-first statistical workbench. It is an independent project and does not reproduce another product's branding or interface assets.
+
+MeanStat includes a virtualized worksheet, persistent workbook and analysis history, statistical workers, quality tools, reports, macros, a decision guide, dashboard, and a production PWA shell. A feature remains implementation-limited or unverified unless its code and fixtures demonstrate otherwise.
 
 ## Run locally
 
@@ -19,11 +21,22 @@ npm run lint
 npm run format:check
 npm test
 npm run build
+npm audit --omit=dev
+npm run benchmark:workbook
+npm run release:preflight
+npm run e2e
+```
+
+Production preview:
+
+```sh
+npm run build
+npm run preview
 ```
 
 ## Current functionality
 
-- Virtualized editable worksheet with an example production dataset, numeric/text columns, row and column insertion, ascending sort, keyboard undo/redo, and tab/newline paste.
+- Virtualized editable worksheet with an example production dataset, numeric/text columns, row and column insertion, ascending sort, keyboard undo/redo, rectangular TSV copy/cut/paste, and drag-fill from the selection handle.
 - Data menu: ascending/descending typed sort, insert/delete active row, delete active column (last-column guard), and replace missing values. These operations are undoable.
 - Swedish-aware, case-insensitive quick search filters visible rows without changing the underlying worksheet; the virtualized grid retains original row indexes.
 - Calculate menu: worker-backed sample z-score standardization, stored in a new undoable numeric column; missing observations remain missing.
@@ -72,7 +85,7 @@ npm run build
 
 ## Verification status
 
-SciPy 1.18.1 comparison fixtures are included for selected one-sample t, two-sample t, Pearson correlation, Mann-Whitney, chi-square, one-way ANOVA, proportion and Poisson methods. Minitab, R and NIST full-method verification remains pending for the entire app. No method is presented as Minitab-verified unless an independent reference fixture is documented in `src/stats/verification.ts`.
+SciPy 1.18.1 comparison fixtures cover one-sample t, Welch t, Pearson/Spearman/Kendall correlation, Mann-Whitney, chi-square, one-way ANOVA, linear regression, normal KS, binomial, Poisson mean/CDF and proportion methods. Minitab, R and NIST full-method verification remains pending for the entire app. No method is presented as Minitab-verified unless an independent reference fixture is documented in `src/stats/verification.ts`.
 
 ## Verification status
 
@@ -136,6 +149,8 @@ Latest suite update: 111 tests, including crossed Gage R&R, balanced Xbar-R/Xbar
 
 The app uses React 18, strict TypeScript, Vite, Tailwind CSS, TanStack Virtual, Papa Parse, SheetJS, jStat distribution functions, Plotly, Radix, Vitest/Testing Library, Playwright, ESLint, Prettier, and Husky dependencies. A dependency being installed does not imply its feature is implemented.
 
-## Limitations
+## Limitations and verification
 
-This is an initial working slice, not a complete statistical package. The KS implementation only supports a fully specified normal distribution; estimated-parameter Lilliefors correction remains unfinished. Multiple worksheets, stacking/splitting/merging/subsetting/filtering/type conversion/ranking/random sampling, remaining analysis dialogs, regression/quality/DOE methods, many chart variants, report builder, macros, accessibility audit, offline PWA, and full help content remain unfinished. The 500,000-row performance goal has not been benchmarked; Plotly's graph chunk is large. Statistical fixtures are hand-calculated and not yet independently reference-verified; results are visibly marked unverified in the session.
+MeanStat is a broad incremental implementation, not a claim of complete Minitab replacement parity. Minitab, R, NIST, and full-method external verification remain pending for most analyses. SciPy 1.18.1 fixture coverage exists for selected one-sample t, Welch t, Pearson, Mann-Whitney, chi-square, one-way ANOVA, proportion, and Poisson methods.
+
+The KS implementation requires user-specified normal parameters; estimated-parameter Lilliefors correction is unfinished. The 500,000-row performance goal has not been benchmarked, and Plotly's graph chunk remains large. Session and workbook exports are browser-based and depend on the host browser supporting downloads. See [docs/verification.md](docs/verification.md) for status policy.

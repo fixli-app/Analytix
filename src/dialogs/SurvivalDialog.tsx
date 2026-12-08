@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { X } from 'lucide-react'
 import type { SheetColumn } from '../store/workbook'
+import { QuickGuide } from '../components/QuickGuide'
 
 interface SurvivalDialogProps {
   open: boolean
@@ -17,6 +18,7 @@ interface SurvivalDialogProps {
     statusColumnId: string,
     groupColumnId: string | undefined,
     alpha: number,
+    mode: 'standard' | 'multiLogRank' | 'acceleratedLife',
   ) => void
 }
 
@@ -35,6 +37,7 @@ export function SurvivalDialog({
   const [statusColumnId, setStatusColumnId] = useState(initialStatusColumn)
   const [groupColumnId, setGroupColumnId] = useState(initialGroupColumn)
   const [alpha, setAlpha] = useState('0.05')
+  const [mode, setMode] = useState<'standard' | 'multiLogRank' | 'acceleratedLife'>('standard')
   const isSwedish = language === 'sv'
 
   useEffect(() => {
@@ -43,6 +46,7 @@ export function SurvivalDialog({
     setStatusColumnId(initialStatusColumn)
     setGroupColumnId(initialGroupColumn)
     setAlpha('0.05')
+    setMode('standard')
   }, [initialGroupColumn, initialStatusColumn, initialTimeColumn, open])
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -58,7 +62,7 @@ export function SurvivalDialog({
     ) {
       return
     }
-    onSubmit(timeColumnId, statusColumnId, groupColumnId || undefined, significance)
+    onSubmit(timeColumnId, statusColumnId, groupColumnId || undefined, significance, mode)
     onOpenChange(false)
   }
 
@@ -88,7 +92,33 @@ export function SurvivalDialog({
               </button>
             </Dialog.Close>
           </div>
+          <QuickGuide
+            title="How to use survival analysis"
+            summary="Choose time, event status, and optional groups correctly."
+            steps={[
+              'Choose the time-to-event column.',
+              'Choose a status column where event means 1 and censor means 0.',
+              'Choose a method and optional grouping column, then run the analysis.',
+            ]}
+            tips={[
+              'Check censoring direction and event coding carefully.',
+              'Long gaps or sparse events reduce result stability.',
+            ]}
+          />
           <form onSubmit={submit}>
+            <label className="dialog-field">
+              <span>Method</span>
+              <select
+                value={mode}
+                onChange={(event) =>
+                  setMode(event.target.value as 'standard' | 'multiLogRank' | 'acceleratedLife')
+                }
+              >
+                <option value="standard">Kaplan-Meier / parametric survival</option>
+                <option value="multiLogRank">Multi-group log-rank</option>
+                <option value="acceleratedLife">Accelerated lognormal life</option>
+              </select>
+            </label>
             <label className="dialog-field">
               <span>{isSwedish ? 'Tidskolumn' : 'Time column'}</span>
               <select

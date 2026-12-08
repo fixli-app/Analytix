@@ -18,6 +18,7 @@ import {
   type ValueStreamStep,
 } from '../quality/valueStream'
 import { DmaicToolsPanel } from './DmaicToolsPanel'
+import { QuickGuide } from '../components/QuickGuide'
 
 type QualityTool =
   | 'dmaic'
@@ -146,6 +147,64 @@ const fishboneCategories: FishboneCategory[] = [
   'Environment',
 ]
 const sipocSections: SipocSection[] = ['suppliers', 'inputs', 'process', 'outputs', 'customers']
+const qualityGuideForTool: Partial<
+  Record<QualityTool, { title: string; summary: string; steps: string[]; tips: string[] }>
+> = {
+  ishikawa: {
+    title: 'How to build an Ishikawa diagram',
+    summary: 'Organize possible causes around a clearly stated effect.',
+    steps: [
+      'Write the problem at the fish head.',
+      'Add cause categories on the spine bones.',
+      'Add specific causes under each category.',
+      'Mark and verify the likely root causes.',
+    ],
+    tips: [
+      'Use evidence, not opinions, for the final causes.',
+      'Keep one clear effect instead of several problems.',
+    ],
+  },
+  fiveWhy: {
+    title: 'How to run 5 Why',
+    summary: 'Follow one cause chain until it reaches an actionable root cause.',
+    steps: [
+      'State the specific problem.',
+      'Ask why and write the factual answer.',
+      'Repeat for each layer of cause.',
+      'Choose an action that addresses the final cause.',
+    ],
+    tips: [
+      'Stop at a controllable cause, not a vague personality issue.',
+      'Several branches may be needed for complex problems.',
+    ],
+  },
+  fmea: {
+    title: 'How to build an FMEA',
+    summary: 'Prioritize failure modes using severity, occurrence, and detection.',
+    steps: [
+      'Define a process step and failure mode.',
+      'Describe the effect and possible cause.',
+      'Score severity, occurrence, and detection.',
+      'Act on high-RPN risks and assign an owner.',
+    ],
+    tips: [
+      'Use consistent team scoring rules.',
+      'RPN is a priority signal, not a universal threshold.',
+    ],
+  },
+  controlPlan: {
+    title: 'How to build a control plan',
+    summary: 'Document what to measure, how often, with what method, and what to do.',
+    steps: [
+      'List process steps and CTQ characteristics.',
+      'Set specification and control limits.',
+      'Choose sample size, frequency, method, and owner.',
+      'Define the reaction plan before the process drifts.',
+    ],
+    tips: ['Make ownership explicit.', 'A control plan must be usable at the process point.'],
+  },
+}
+
 const toolList: { id: QualityTool; label: [string, string] }[] = [
   { id: 'dmaic', label: ['DMAIC-fas', 'DMAIC phase'] },
   { id: 'sipoc', label: ['SIPOC', 'SIPOC'] },
@@ -612,6 +671,27 @@ export function QualityStudioDialog({
               </button>
             </Dialog.Close>
           </div>
+          <QuickGuide
+            title="How to choose a quality tool"
+            summary="Start from the problem, then move through evidence, cause, improvement, and control."
+            steps={[
+              'Choose the process or problem you want to improve.',
+              'Collect evidence with a check sheet or VOC method.',
+              'Analyze causes, select actions, and record control owners.',
+            ]}
+            tips={[
+              'Use Fishbone for broad root-cause exploration.',
+              'Use 5 Why only after a specific problem is defined.',
+            ]}
+          />
+          {qualityGuideForTool[tool] && (
+            <QuickGuide
+              title={qualityGuideForTool[tool]!.title}
+              summary={qualityGuideForTool[tool]!.summary}
+              steps={qualityGuideForTool[tool]!.steps}
+              tips={qualityGuideForTool[tool]!.tips}
+            />
+          )}
           <div
             className="quality-tool-tabs"
             role="tablist"

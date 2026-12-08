@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { X } from 'lucide-react'
 import type { SheetColumn } from '../store/workbook'
+import { QuickGuide } from '../components/QuickGuide'
 
 interface OneSampleTDialogProps {
   open: boolean
@@ -60,6 +61,19 @@ export function OneSampleTDialog({
               </button>
             </Dialog.Close>
           </div>
+          <QuickGuide
+            title="How to run this test"
+            summary="Choose data and compare it with a known target."
+            steps={[
+              'Choose one numeric column containing the observations.',
+              'Enter the target mean you want to compare with.',
+              'Set alpha, then run the test and review the result.',
+            ]}
+            tips={[
+              'Missing values are excluded automatically.',
+              'For a small sample, inspect the normality assumption too.',
+            ]}
+          />
           <form onSubmit={submit}>
             <label className="dialog-field">
               <span>{isSwedish ? 'Kolumn' : 'Column'}</span>

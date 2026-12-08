@@ -112,6 +112,37 @@ describe('powerAndSampleSize', () => {
     expect(two.achievedPower).toBeCloseTo(expectedPower, 12)
   })
 
+  it('supports one-sample and two-sample t-effect power plus one-way ANOVA f power', () => {
+    const one = powerAndSampleSize({
+      test: 'oneSampleT',
+      mode: 'power',
+      alpha: 0.05,
+      sampleSize: 20,
+      targetPower: 0.8,
+      effectSize: 0.8,
+    })
+    const two = powerAndSampleSize({
+      test: 'twoSampleT',
+      mode: 'power',
+      alpha: 0.05,
+      sampleSize: 20,
+      targetPower: 0.8,
+      effectSize: 0.8,
+    })
+    const anova = powerAndSampleSize({
+      test: 'oneWayAnova',
+      mode: 'power',
+      alpha: 0.05,
+      sampleSize: 20,
+      targetPower: 0.8,
+      effectSize: 0.25,
+      groupCount: 3,
+    })
+    expect(one.achievedPower).toBeGreaterThan(0.5)
+    expect(two.achievedPower).toBeGreaterThan(0.5)
+    expect(anova.achievedPower).toBeGreaterThan(0)
+  })
+
   it('rejects invalid alpha, equal alternatives, and impossible sample-size requests', () => {
     expect(() =>
       powerAndSampleSize({

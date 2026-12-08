@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { standardize } from '../transform'
+import { boxCoxTransform, standardize } from '../transform'
 
 describe('standardize', () => {
   it('uses the sample mean and sample standard deviation', () => {
@@ -27,6 +27,15 @@ describe('standardize', () => {
 
   it('rejects undersized columns', () => {
     expect(() => standardize([5])).toThrow('Minst två numeriska värden krävs för standardisering.')
+  })
+
+  it('finds a positive Box-Cox profile and inverse-friendly transformed values', () => {
+    const result = boxCoxTransform([1, 2, 3, 4, 5, 6])
+    expect(result.lambda).toBeGreaterThanOrEqual(-2)
+    expect(result.lambda).toBeLessThanOrEqual(2)
+    expect(result.values).toHaveLength(6)
+    expect(result.values.every((value) => value === null || Number.isFinite(value))).toBe(true)
+    expect(() => boxCoxTransform([0, 1, 2])).toThrow('strictly positive')
   })
 
   it('rejects columns without numeric observations', () => {

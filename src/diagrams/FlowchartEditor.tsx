@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useEffect,
   useRef,
   useState,
@@ -46,6 +47,11 @@ import {
   X,
 } from 'lucide-react'
 import '@xyflow/react/dist/style.css'
+import {
+  creativeTemplates,
+  createCreativeTemplate,
+  type CreativeTemplateKind,
+} from './creativeTemplates'
 
 export type FlowShape =
   'start' | 'process' | 'decision' | 'document' | 'inputOutput' | 'database' | 'subprocess'
@@ -91,6 +97,7 @@ interface FlowSnapshot {
 
 interface FlowchartEditorProps {
   open: boolean
+  initialTemplate?: CreativeTemplateKind | null
   language: string
   onOpenChange: (open: boolean) => void
 }
@@ -269,7 +276,13 @@ function FlowShapeNode({ data, selected }: NodeProps<FlowNode>) {
   )
 }
 
-function FlowchartWorkspace({ language }: { language: string }) {
+function FlowchartWorkspace({
+  language,
+  initialTemplate,
+}: {
+  language: string
+  initialTemplate?: CreativeTemplateKind | null
+}) {
   const [initial] = useState(readSavedFlowcharts)
   const [boards, setBoards] = useState(initial.boards)
   const [activeBoardId, setActiveBoardId] = useState(initial.activeBoardId)
@@ -281,12 +294,12 @@ function FlowchartWorkspace({ language }: { language: string }) {
   const redoStack = useRef<FlowSnapshot[]>([])
   const titleBeforeEdit = useRef<string | null>(null)
   const [historyRevision, setHistoryRevision] = useState(0)
+  const [templatePickerOpen, setTemplatePickerOpen] = useState(false)
   const [connectionMode, setConnectionMode] = useState(false)
   const [connectFromId, setConnectFromId] = useState<string | null>(null)
   const canvasRef = useRef<HTMLDivElement>(null)
   const { screenToFlowPosition } = useReactFlow<FlowNode, FlowEdge>()
-  void language
-  const isSwedish = false
+  const isSwedish = language === 'sv'
   const selectedNode = nodes.find((node) => node.selected)
   const selectedEdge = edges.find((edge) => edge.selected)
   const canUndo = undoStack.current.length > 0
@@ -367,6 +380,41 @@ function FlowchartWorkspace({ language }: { language: string }) {
     }, 250)
     return () => window.clearTimeout(timer)
   }, [activeBoardId, boards])
+
+  const initialTemplateApplied = useRef(false)
+
+  const createTemplateBoard = useCallback(
+    (kind: CreativeTemplateKind) => {
+      const template = creativeTemplates.find((item) => item.kind === kind)
+      if (!template) return
+      const baseName = isSwedish ? template.title[0] : template.title[1]
+      let number = boards.length + 1
+      while (boards.some((board) => board.title === `${baseName} ${number}`)) number++
+      const generated = createCreativeTemplate(kind, isSwedish)
+      const board: SavedFlowchart = {
+        id: `board-${Date.now()}`,
+        title: `${baseName} ${number}`,
+        nodes: generated.nodes as FlowNode[],
+        edges: generated.edges as FlowEdge[],
+      }
+      setBoards((current) => [...current, board])
+      setActiveBoardId(board.id)
+      setTitle(board.title)
+      setNodes(generated.nodes as FlowNode[])
+      setEdges(generated.edges as FlowEdge[])
+      undoStack.current = []
+      redoStack.current = []
+      setHistoryRevision((revision) => revision + 1)
+      setTemplatePickerOpen(false)
+    },
+    [boards, isSwedish, setEdges, setNodes, setTitle],
+  )
+
+  useEffect(() => {
+    if (!initialTemplate || initialTemplateApplied.current) return
+    initialTemplateApplied.current = true
+    createTemplateBoard(initialTemplate)
+  }, [createTemplateBoard, initialTemplate])
 
   function createBoard() {
     const baseName = isSwedish ? 'Flödesschema' : 'Flowchart'
@@ -702,7 +750,7 @@ function FlowchartWorkspace({ language }: { language: string }) {
             className="icon-button"
             title={isSwedish ? 'Nytt diagram' : 'New diagram'}
             aria-label={isSwedish ? 'Nytt diagram' : 'New diagram'}
-            onClick={createBoard}
+            onClick={() => setTemplatePickerOpen(true)}
           >
             <Plus size={15} />
           </button>
@@ -863,6 +911,83 @@ function FlowchartWorkspace({ language }: { language: string }) {
           </Dialog.Close>
         </div>
       </header>
+      {templatePickerOpen && (
+        <div
+          className="creative-template-picker"
+          role="dialog"
+          aria-label={isSwedish ? 'Ny diagrammall' : 'New diagram template'}
+        >
+          <div className="creative-template-guide">
+            <strong>Quick start</strong>
+            <span>1. Choose a template</span>
+            <span>2. Edit the text</span>
+            <span>3. Move and connect</span>
+            <span>4. Export or save</span>
+          </div>
+          <div className="creative-template-heading">
+            <div>
+              <span>{isSwedish ? 'NYT ARBETE' : 'NEW WORK'}</span>
+              <h2>{isSwedish ? 'Välj en mall' : 'Choose a template'}</h2>
+            </div>
+            <button
+              type="button"
+              className="icon-button"
+              aria-label={isSwedish ? 'Stäng mallval' : 'Close template picker'}
+              onClick={() => setTemplatePickerOpen(false)}
+            >
+              <X size={16} />
+            </button>
+          </div>
+          <div className="creative-template-grid">
+            {creativeTemplates.map((template) => {
+              const preview = createCreativeTemplate(template.kind, isSwedish)
+              return (
+                <button
+                  className="creative-template-card"
+                  type="button"
+                  aria-label={template.title[isSwedish ? 0 : 1]}
+                  key={template.kind}
+                  onClick={() => createTemplateBoard(template.kind)}
+                >
+                  <span className="creative-template-preview" aria-hidden="true">
+                    {preview.nodes.slice(0, 5).map((nodeItem) => (
+                      <span
+                        key={nodeItem.id}
+                        style={{
+                          left: `${12 + (Number(nodeItem.position.x) / 900) * 76}%`,
+                          top: `${12 + (Number(nodeItem.position.y) / 560) * 68}%`,
+                        }}
+                      />
+                    ))}
+                  </span>
+                  <strong>{template.title[isSwedish ? 0 : 1]}</strong>
+                  <small>{template.description[isSwedish ? 0 : 1]}</small>
+                  <span className="creative-template-hint">
+                    {template.kind === 'fishbone'
+                      ? 'Add the problem, then place 6M causes around the spine.'
+                      : template.kind === 'mindMap' || template.kind === 'ideaMap'
+                        ? 'Start at the center, then grow branches from one thought to the next.'
+                        : 'Add a title, arrange the sections, and connect them as needed.'}
+                  </span>
+                </button>
+              )
+            })}
+            <button
+              className="creative-template-card creative-template-card-empty"
+              type="button"
+              aria-label={isSwedish ? 'Tom canvas' : 'Blank canvas'}
+              onClick={() => {
+                setTemplatePickerOpen(false)
+                createBoard()
+              }}
+            >
+              <span className="creative-template-preview creative-template-preview-empty">+</span>
+              <strong>{isSwedish ? 'Tom canvas' : 'Blank canvas'}</strong>
+              <small>{isSwedish ? 'Börja helt fritt' : 'Start completely free'}</small>
+            </button>
+          </div>
+        </div>
+      )}
       <div className="flow-editor-body">
         <div className={`flow-canvas${connectionMode ? ' connection-mode' : ''}`} ref={canvasRef}>
           <ReactFlow
@@ -1068,7 +1193,12 @@ function FlowchartWorkspace({ language }: { language: string }) {
   )
 }
 
-export function FlowchartEditor({ open, language, onOpenChange }: FlowchartEditorProps) {
+export function FlowchartEditor({
+  open,
+  initialTemplate,
+  language,
+  onOpenChange,
+}: FlowchartEditorProps) {
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
@@ -1081,7 +1211,7 @@ export function FlowchartEditor({ open, language, onOpenChange }: FlowchartEdito
             {language === 'sv' ? 'Redigera former och pilar.' : 'Edit shapes and arrows.'}
           </Dialog.Description>
           <ReactFlowProvider>
-            <FlowchartWorkspace language={language} />
+            <FlowchartWorkspace language={language} initialTemplate={initialTemplate} />
           </ReactFlowProvider>
         </Dialog.Content>
       </Dialog.Portal>

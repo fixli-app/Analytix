@@ -32,7 +32,9 @@ export interface LinearRegressionObservation {
   residual: number
   leverage: number
   standardizedResidual: number
+  studentizedResidual: number
   cooksDistance: number
+  dfits: number
   fittedConfidenceInterval: [number, number]
   predictionInterval: [number, number]
 }
@@ -326,6 +328,12 @@ export function linearRegression(
     const standardizedResidual = fit.residual / Math.sqrt(errorMeanSquare * oneMinusLeverage)
     const cooksDistance =
       (standardizedResidual ** 2 * leverage) / (parameterCount * oneMinusLeverage)
+    const leaveOneOutErrorVariance =
+      (errorSumSquares - fit.residual ** 2 * oneMinusLeverage) / Math.max(1, degreesOfFreedom - 1)
+    const studentizedResidual =
+      fit.residual /
+      Math.sqrt(Math.max(Number.EPSILON, leaveOneOutErrorVariance * oneMinusLeverage))
+    const dfits = studentizedResidual * Math.sqrt(leverage / oneMinusLeverage)
     const meanHalfWidth = tCritical * Math.sqrt(errorMeanSquare * leverage)
     const predictionHalfWidth = tCritical * Math.sqrt(errorMeanSquare * (1 + leverage))
     const fitted = fit.fitted
@@ -336,7 +344,9 @@ export function linearRegression(
       residual: fit.residual,
       leverage,
       standardizedResidual,
+      studentizedResidual,
       cooksDistance,
+      dfits,
       fittedConfidenceInterval: [fitted - meanHalfWidth, fitted + meanHalfWidth],
       predictionInterval: [fitted - predictionHalfWidth, fitted + predictionHalfWidth],
     }

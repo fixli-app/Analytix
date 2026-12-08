@@ -34,6 +34,10 @@ interface WorkbookState extends WorkbookSnapshot {
   setActiveCell: (row: number, column: number) => void
   setCell: (row: number, columnId: string, value: string) => void
   pasteCells: (row: number, column: number, values: string[][]) => void
+  fillCells: (
+    source: { firstRow: number; lastRow: number; firstColumn: number; lastColumn: number },
+    target: { lastRow: number; lastColumn: number },
+  ) => void
   addRow: () => void
   insertRow: (rowIndex: number) => void
   addColumn: () => void
@@ -105,6 +109,38 @@ export const useWorkbookStore = create<WorkbookState>()(
             if (column) state.rows[rowIndex][column.id] = value
           })
         })
+      }),
+    fillCells: (source, target) =>
+      set((state) => {
+        const lastRow = Math.max(source.lastRow, target.lastRow)
+        const lastColumn = Math.max(source.lastColumn, target.lastColumn)
+        const sourceHeight = source.lastRow - source.firstRow + 1
+        const sourceWidth = source.lastColumn - source.firstColumn + 1
+        if (sourceHeight < 1 || sourceWidth < 1 || state.columns.length === 0) return
+        const needsFill = lastRow > source.lastRow || lastColumn > source.lastColumn
+        if (!needsFill) return
+
+        state.past.push(snapshot(state))
+        state.future = []
+        while (state.rows.length <= lastRow) {
+          state.rows.push(Object.fromEntries(state.columns.map((column) => [column.id, ''])))
+        }
+        for (let rowIndex = source.firstRow; rowIndex <= lastRow; rowIndex += 1) {
+          for (
+            let columnIndex = source.firstColumn;
+            columnIndex <= lastColumn && columnIndex < state.columns.length;
+            columnIndex += 1
+          ) {
+            if (rowIndex <= source.lastRow && columnIndex <= source.lastColumn) continue
+            const sourceRow = source.firstRow + ((rowIndex - source.firstRow) % sourceHeight)
+            const sourceColumn =
+              source.firstColumn + ((columnIndex - source.firstColumn) % sourceWidth)
+            const columnId = state.columns[columnIndex].id
+            const sourceColumnId = state.columns[sourceColumn].id
+            state.rows[rowIndex][columnId] = state.rows[sourceRow]?.[sourceColumnId] ?? ''
+          }
+        }
+        state.activeCell = { row: lastRow, column: Math.min(lastColumn, state.columns.length - 1) }
       }),
     addRow: () =>
       set((state) => {

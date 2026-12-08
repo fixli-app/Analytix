@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { X } from 'lucide-react'
 import type { SheetColumn } from '../store/workbook'
+import { QuickGuide } from '../components/QuickGuide'
 
 interface PairedTDialogProps {
   open: boolean
@@ -71,6 +72,19 @@ export function PairedTDialog({
               </button>
             </Dialog.Close>
           </div>
+          <QuickGuide
+            title="How to use paired t-test"
+            summary="Compare two observations that belong to the same subject or row pair."
+            steps={[
+              'Choose the first paired column.',
+              'Choose the second paired column.',
+              'Set alpha and run the test on row-by-row differences.',
+            ]}
+            tips={[
+              'Rows must represent the same subject or matched condition.',
+              'Pairs with missing values are omitted.',
+            ]}
+          />
           <form onSubmit={submit}>
             {[columnId1, columnId2].map((columnId, index) => (
               <label className="dialog-field" key={index}>

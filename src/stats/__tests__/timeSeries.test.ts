@@ -18,6 +18,47 @@ describe('analyzeTimeSeries', () => {
     ])
   })
 
+  it('fits a constrained ARIMA(1,1,0) method and returns forecasts', () => {
+    const result = analyzeTimeSeries([1, 3, 6, 10, 15, 21], {
+      method: 'arima110',
+      forecastHorizon: 2,
+    })
+
+    expect(result.method).toBe('arima110')
+    expect(result.forecasts).toHaveLength(2)
+    expect(result.forecasts[0].lower).toBeLessThanOrEqual(result.forecasts[0].value)
+    expect(result.forecasts[0].upper).toBeGreaterThanOrEqual(result.forecasts[0].value)
+  })
+
+  it('integrates generalized ARIMA and seasonal decomposition methods', () => {
+    const arima = analyzeTimeSeries([1, 3, 6, 10, 15, 21, 28], {
+      method: 'arima',
+      p: 2,
+      d: 1,
+      q: 1,
+      forecastHorizon: 3,
+    })
+    expect(arima.method).toBe('arima')
+    expect(arima.forecasts).toHaveLength(3)
+
+    const decomposition = analyzeTimeSeries([10, 12, 14, 16, 12, 14, 16, 18], {
+      method: 'seasonalDecomposition',
+      seasonLength: 4,
+    })
+    expect(decomposition.method).toBe('seasonalDecomposition')
+    expect(decomposition.points).toHaveLength(8)
+  })
+
+  it('integrates cross-correlation for an uninterrupted second series', () => {
+    const result = analyzeTimeSeries([1, 2, 3, 4, 5], {
+      method: 'crossCorrelation',
+      secondColumn: [2, 3, 4, 5, 6],
+      maxLag: 2,
+    })
+    expect(result.method).toBe('crossCorrelation')
+    expect(result.lagCorrelations).toHaveLength(5)
+  })
+
   it('computes a trailing moving average without changing source row indices', () => {
     const result = analyzeTimeSeries([1, 2, null, 4, 5, 6], {
       method: 'movingAverage',
@@ -47,7 +88,17 @@ describe('analyzeTimeSeries', () => {
     expect(holt.forecasts.map((point) => point.value)).toEqual([16, 18])
   })
 
-  it('computes ACF and PACF lags and validates forecast and lag settings', () => {
+  it('includes approximate 95 percent forecast intervals and validates forecast and lag settings', () => {
+    const trend = analyzeTimeSeries([10, 13, 13, 18, 17], {
+      method: 'linearTrend',
+      forecastHorizon: 2,
+    })
+    expect(trend.forecasts).toHaveLength(2)
+    trend.forecasts.forEach((forecast) => {
+      expect(forecast.lower).toBeLessThan(forecast.value)
+      expect(forecast.upper).toBeGreaterThan(forecast.value)
+    })
+
     const result = analyzeTimeSeries([1, -1, 1, -1, 1, -1], {
       method: 'acf',
       maxLag: 3,
@@ -65,5 +116,12 @@ describe('analyzeTimeSeries', () => {
     expect(() => analyzeTimeSeries([1, null, 2, 3], { method: 'acf', maxLag: 1 })).toThrow(
       'ACF and PACF require an uninterrupted series',
     )
+    expect(() =>
+      analyzeTimeSeries([1, null, 2, 3, 4, 5, 6, 7, 8], {
+        method: 'winters',
+        seasonLength: 4,
+        forecastHorizon: 2,
+      }),
+    ).toThrow('Winters smoothing requires an uninterrupted series')
   })
 })

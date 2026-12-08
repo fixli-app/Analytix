@@ -10,7 +10,12 @@ interface ChiSquareDialogProps {
   columns: SheetColumn[]
   language: string
   onOpenChange: (open: boolean) => void
-  onSubmit: (columnId1: string, columnId2: string, alpha: number) => void
+  onSubmit: (
+    columnId1: string,
+    columnId2: string,
+    alpha: number,
+    mode: 'independence' | 'contingency',
+  ) => void
 }
 
 export function ChiSquareDialog({
@@ -25,6 +30,7 @@ export function ChiSquareDialog({
   const [columnId1, setColumnId1] = useState(initialColumn1)
   const [columnId2, setColumnId2] = useState(initialColumn2)
   const [alpha, setAlpha] = useState('0.05')
+  const [mode, setMode] = useState<'independence' | 'contingency'>('independence')
   const isSwedish = language === 'sv'
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -33,7 +39,7 @@ export function ChiSquareDialog({
     if (!columnId1 || !columnId2 || columnId1 === columnId2 || !Number.isFinite(significance)) {
       return
     }
-    onSubmit(columnId1, columnId2, significance)
+    onSubmit(columnId1, columnId2, significance, mode)
     onOpenChange(false)
   }
 
@@ -66,6 +72,16 @@ export function ChiSquareDialog({
             </Dialog.Close>
           </div>
           <form onSubmit={submit}>
+            <label className="dialog-field">
+              <span>{isSwedish ? 'Läge' : 'Mode'}</span>
+              <select
+                value={mode}
+                onChange={(event) => setMode(event.target.value as 'independence' | 'contingency')}
+              >
+                <option value="independence">Chi-square independence</option>
+                <option value="contingency">Contingency table / residuals</option>
+              </select>
+            </label>
             {[columnId1, columnId2].map((columnId, index) => (
               <label className="dialog-field" key={index}>
                 <span>

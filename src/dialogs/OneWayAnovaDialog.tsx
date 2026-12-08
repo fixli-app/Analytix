@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { X } from 'lucide-react'
 import type { SheetColumn } from '../store/workbook'
+import { QuickGuide } from '../components/QuickGuide'
 
 interface OneWayAnovaDialogProps {
   open: boolean
@@ -79,6 +80,19 @@ export function OneWayAnovaDialog({
               </button>
             </Dialog.Close>
           </div>
+          <QuickGuide
+            title="How to use one-way ANOVA"
+            summary="Compare one numeric measurement across independent groups."
+            steps={[
+              'Choose the numeric measurement column.',
+              'Choose the grouping column with 2 or more levels.',
+              'Set alpha, run the test, and review post-hoc comparisons.',
+            ]}
+            tips={[
+              'The groups should be independent observations.',
+              'Check equal variance and normality assumptions before reporting conclusions.',
+            ]}
+          />
           <form onSubmit={submit}>
             <label className="dialog-field">
               <span>{isSwedish ? 'Mätkolumn' : 'Measurement column'}</span>

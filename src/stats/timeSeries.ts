@@ -1,4 +1,9 @@
 import { Matrix, QrDecomposition } from 'ml-matrix'
+import {
+  generalizedArimaForecast,
+  seasonalDecomposition,
+  crossCorrelation,
+} from './advancedTimeSeries'
 
 export type TimeSeriesMethod =
   | 'linearTrend'
@@ -8,7 +13,11 @@ export type TimeSeriesMethod =
   | 'holt'
   | 'winters'
   | 'ar1'
+  | 'arima110'
   | 'acf'
+  | 'arima'
+  | 'seasonalDecomposition'
+  | 'crossCorrelation'
 
 export interface TimeSeriesOptions {
   method: TimeSeriesMethod
@@ -19,6 +28,11 @@ export interface TimeSeriesOptions {
   maxLag?: number
   seasonLength?: number
   gamma?: number
+  p?: number
+  d?: number
+  q?: number
+  secondColumn?: readonly (number | null | undefined)[]
+  secondColumnId?: string
 }
 
 export interface TimeSeriesPoint {
@@ -42,7 +56,12 @@ export interface TimeSeriesResult {
   smoothingParameters: { alpha: number; beta: number | null } | null
   window: number | null
   points: TimeSeriesPoint[]
-  forecasts: { observation: number; value: number }[]
+  forecasts: {
+    observation: number
+    value: number
+    lower: number
+    upper: number
+  }[]
   lagCorrelations: { lag: number; acf: number; pacf: number | null }[]
 }
 
@@ -139,7 +158,12 @@ function makeResult(
     smoothingParameters: options.smoothingParameters ?? null,
     window: options.window ?? null,
     points,
-    forecasts,
+    forecasts: forecasts.map((forecast) => {
+      const rmse = options.rootMeanSquareError
+      if (rmse == null) return { ...forecast, lower: forecast.value, upper: forecast.value }
+      const margin = 1.96 * rmse
+      return { ...forecast, lower: forecast.value - margin, upper: forecast.value + margin }
+    }),
     lagCorrelations: options.lagCorrelations ?? [],
   }
 }
@@ -450,8 +474,44 @@ export function analyzeTimeSeries(
       )
     case 'ar1':
       return ar1Smoothing(points, input.length, horizon)
+    case 'arima110': {
+      if (points.length < 5)
+        throw new Error('ARIMA(1,1,0) requires at least five complete observations.')
+      const differences = points.slice(1).map((point, index) => ({
+        observation: point.observation,
+        value: point.value - points[index].value,
+      }))
+      const differenced = ar1Smoothing(differences, input.length - 1, horizon)
+      let last = points[points.length - 1].value
+      const previousDifference = differences[differences.length - 1]?.value ?? 0
+      const forecasts = Array.from({ length: horizon }, (_, index) => {
+        const delta = differenced.forecasts[index]?.value ?? previousDifference
+        last += delta
+        return { observation: input.length + index + 1, value: last }
+      })
+      return makeResult(
+        'arima110',
+        input.length,
+        points.map((point) => point.value),
+        points.map((point, index) => ({
+          observation: point.observation,
+          value: point.value,
+          fitted: index === 0 ? null : point.value - differences[index - 1]?.value,
+          residual: index === 0 ? null : differences[index - 1]?.value - 0,
+        })),
+        forecasts,
+        {
+          rootMeanSquareError: differenced.rootMeanSquareError,
+        },
+      )
+    }
     case 'winters':
       if (horizon < 1) throw new Error('Enter a forecast horizon from 1 to 100.')
+      if (points.length !== input.length) {
+        throw new Error(
+          'Winters smoothing requires an uninterrupted series without missing observations.',
+        )
+      }
       return wintersSmoothing(
         points,
         input.length,
@@ -461,6 +521,79 @@ export function analyzeTimeSeries(
         options.beta ?? 0.2,
         options.gamma ?? 0.2,
       )
+    case 'arima': {
+      const p = options.p ?? 1
+      const d = options.d ?? 1
+      const q = options.q ?? 0
+      const forecasts = generalizedArimaForecast(
+        points.map((point) => point.value),
+        p,
+        d,
+        q,
+        horizon,
+      )
+      return makeResult(
+        'arima',
+        input.length,
+        points.map((point) => point.value),
+        points.map((point) => ({
+          observation: point.observation,
+          value: point.value,
+          fitted: null,
+          residual: null,
+        })),
+        forecasts.map((forecast) => ({ observation: forecast.observation, value: forecast.value })),
+      )
+    }
+    case 'seasonalDecomposition': {
+      if (points.length !== input.length)
+        throw new Error('Seasonal decomposition requires an uninterrupted series.')
+      const decomposition = seasonalDecomposition(
+        points.map((point) => point.value),
+        options.seasonLength ?? 4,
+      )
+      return makeResult(
+        'seasonalDecomposition',
+        input.length,
+        points.map((point) => point.value),
+        decomposition.points.map((point) => ({
+          observation: point.observation,
+          value: point.observed,
+          fitted: point.trend,
+          residual: point.residual,
+        })),
+      )
+    }
+    case 'crossCorrelation': {
+      if (!options.secondColumn)
+        throw new Error('Cross-correlation requires a second numeric column.')
+      if (points.length !== input.length)
+        throw new Error('Cross-correlation requires an uninterrupted series.')
+      const correlations = crossCorrelation(
+        points.map((point) => point.value),
+        options.secondColumn,
+        options.maxLag ?? Math.min(20, points.length - 1),
+      )
+      return makeResult(
+        'crossCorrelation',
+        input.length,
+        points.map((point) => point.value),
+        points.map((point) => ({
+          observation: point.observation,
+          value: point.value,
+          fitted: null,
+          residual: null,
+        })),
+        [],
+        {
+          lagCorrelations: correlations.map((point) => ({
+            lag: point.lag,
+            acf: point.correlation,
+            pacf: null,
+          })),
+        },
+      )
+    }
     case 'acf': {
       if (points.length !== input.length) {
         throw new Error(

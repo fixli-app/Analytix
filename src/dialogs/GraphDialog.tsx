@@ -1,14 +1,16 @@
-import { useState, type FormEvent } from 'react'
+import { useState } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { X } from 'lucide-react'
 import type { SheetColumn } from '../store/workbook'
 import type { GraphBuilderKind } from '../charts/graphData'
+import { QuickGuide } from '../components/QuickGuide'
 
 export interface GraphSelection {
   kind: GraphBuilderKind
   valueColumnId?: string
   xColumnId?: string
   yColumnId?: string
+  zColumnId?: string
   categoryColumnId?: string
 }
 
@@ -19,7 +21,7 @@ interface GraphDialogProps {
   categoryColumns: SheetColumn[]
   language: string
   onOpenChange: (open: boolean) => void
-  onSubmit: (selection: GraphSelection) => void
+  onSubmit: (selection: GraphSelection, addToDashboard: boolean) => void
 }
 
 const graphKinds: GraphBuilderKind[] = [
@@ -32,6 +34,27 @@ const graphKinds: GraphBuilderKind[] = [
   'ecdf',
   'normalQQ',
   'timeSeries',
+  'line',
+  'violin',
+  'bubble',
+  'scatter3d',
+  'heatmap',
+  'stackedColumn',
+  'clusteredColumn',
+  'stackedBar',
+  'clusteredBar',
+  'percentStackedColumn',
+  'percentStackedBar',
+  'area',
+  'stackedArea',
+  'percentStackedArea',
+  'funnel',
+  'waterfall',
+  'pie',
+  'doughnut',
+  'gauge',
+  'card',
+  'table',
 ]
 
 export function GraphDialog({
@@ -47,6 +70,9 @@ export function GraphDialog({
   const [valueColumnId, setValueColumnId] = useState(initialColumn)
   const [xColumnId, setXColumnId] = useState(initialColumn)
   const [yColumnId, setYColumnId] = useState(numericColumns[1]?.id ?? initialColumn)
+  const [zColumnId, setZColumnId] = useState(
+    numericColumns[2]?.id ?? numericColumns[1]?.id ?? initialColumn,
+  )
   const [categoryColumnId, setCategoryColumnId] = useState('')
   const isSwedish = language === 'sv'
   const selectedValueColumn = selectAvailable(valueColumnId, numericColumns)
@@ -56,31 +82,76 @@ export function GraphDialog({
   const selectedGroupColumn = categoryColumns.some((column) => column.id === categoryColumnId)
     ? categoryColumnId
     : ''
-  const usesNumericValue = !['scatter', 'bar', 'pareto'].includes(kind)
-  const usesCategory = ['boxplot', 'individual'].includes(kind)
+  const usesNumericValue = ![
+    'scatter',
+    'bubble',
+    'bar',
+    'pareto',
+    'pie',
+    'doughnut',
+    'funnel',
+    'stackedColumn',
+    'clusteredColumn',
+    'stackedBar',
+    'clusteredBar',
+    'percentStackedColumn',
+    'percentStackedBar',
+    'table',
+  ].includes(kind)
+  const usesCategory = [
+    'boxplot',
+    'individual',
+    'violin',
+    'pie',
+    'doughnut',
+    'funnel',
+    'stackedColumn',
+    'clusteredColumn',
+    'stackedBar',
+    'clusteredBar',
+    'percentStackedColumn',
+    'percentStackedBar',
+  ].includes(kind)
   const canSubmit =
-    kind === 'scatter'
-      ? numericColumns.length >= 2 && selectedXColumn !== selectedYColumn
-      : kind === 'bar' || kind === 'pareto'
-        ? Boolean(selectedCategoryColumn)
-        : Boolean(selectedValueColumn)
+    kind === 'scatter3d'
+      ? numericColumns.length >= 3
+      : kind === 'scatter' || kind === 'bubble'
+        ? numericColumns.length >= 2 && selectedXColumn !== selectedYColumn
+        : kind === 'bar' ||
+            kind === 'pareto' ||
+            kind === 'pie' ||
+            kind === 'doughnut' ||
+            kind === 'funnel' ||
+            kind === 'stackedColumn' ||
+            kind === 'clusteredColumn' ||
+            kind === 'stackedBar' ||
+            kind === 'clusteredBar' ||
+            kind === 'percentStackedColumn' ||
+            kind === 'percentStackedBar'
+          ? Boolean(selectedCategoryColumn)
+          : Boolean(selectedValueColumn)
 
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
+  function submitSelection(addToDashboard: boolean) {
     if (!canSubmit) return
-    onSubmit({
-      kind,
-      ...(usesNumericValue ? { valueColumnId: selectedValueColumn } : {}),
-      ...(kind === 'scatter' ? { xColumnId: selectedXColumn, yColumnId: selectedYColumn } : {}),
-      ...(kind === 'bar' || kind === 'pareto' || usesCategory
-        ? {
-            categoryColumnId: usesCategory
-              ? selectedGroupColumn || undefined
-              : selectedCategoryColumn,
-          }
-        : {}),
-    })
-    onOpenChange(false)
+    onSubmit(
+      {
+        kind,
+        ...(usesNumericValue ? { valueColumnId: selectedValueColumn } : {}),
+        ...(kind === 'scatter' || kind === 'bubble' || kind === 'scatter3d'
+          ? { xColumnId: selectedXColumn, yColumnId: selectedYColumn }
+          : {}),
+        ...(kind === 'scatter3d' ? { zColumnId: zColumnId } : {}),
+        ...(kind === 'bar' || kind === 'pareto' || usesCategory
+          ? {
+              categoryColumnId: usesCategory
+                ? selectedGroupColumn || undefined
+                : selectedCategoryColumn,
+            }
+          : {}),
+      },
+      addToDashboard,
+    )
+    if (!addToDashboard) onOpenChange(false)
   }
 
   function columnOptions(columns: SheetColumn[]) {
@@ -117,7 +188,25 @@ export function GraphDialog({
               </button>
             </Dialog.Close>
           </div>
-          <form onSubmit={submit}>
+          <QuickGuide
+            title="How to create a useful graph"
+            summary="Choose a graph, select its variables, and add it to the workbook or dashboard."
+            steps={[
+              'Choose a graph type that matches your question.',
+              'Select the numeric or category variables to plot.',
+              'Create the graph, or choose Add and continue for several graphs.',
+            ]}
+            tips={[
+              'Scatterplots need complete X and Y pairs.',
+              'Bar and pie charts usually need a category column.',
+            ]}
+          />
+          <form
+            onSubmit={(event) => {
+              event.preventDefault()
+              submitSelection(false)
+            }}
+          >
             <label className="dialog-field">
               <span>{isSwedish ? 'Diagramtyp' : 'Graph type'}</span>
               <select
@@ -131,7 +220,7 @@ export function GraphDialog({
                 ))}
               </select>
             </label>
-            {kind === 'scatter' ? (
+            {kind === 'scatter' || kind === 'bubble' || kind === 'scatter3d' ? (
               <>
                 <label className="dialog-field">
                   <span>{isSwedish ? 'X-variabel' : 'X variable'}</span>
@@ -151,6 +240,17 @@ export function GraphDialog({
                     {columnOptions(numericColumns)}
                   </select>
                 </label>
+                {kind === 'scatter3d' && (
+                  <label className="dialog-field">
+                    <span>{isSwedish ? 'Z-variabel' : 'Z variable'}</span>
+                    <select
+                      value={zColumnId}
+                      onChange={(event) => setZColumnId(event.target.value)}
+                    >
+                      {columnOptions(numericColumns)}
+                    </select>
+                  </label>
+                )}
               </>
             ) : usesNumericValue ? (
               <label className="dialog-field">
@@ -196,6 +296,14 @@ export function GraphDialog({
                   {isSwedish ? 'Avbryt' : 'Cancel'}
                 </button>
               </Dialog.Close>
+              <button
+                className="dialog-button secondary"
+                type="button"
+                disabled={!canSubmit}
+                onClick={() => submitSelection(true)}
+              >
+                {isSwedish ? 'Lägg till och fortsätt' : 'Add and continue'}
+              </button>
               <button className="dialog-button primary" type="submit" disabled={!canSubmit}>
                 {isSwedish ? 'Skapa diagram' : 'Create graph'}
               </button>
@@ -222,6 +330,27 @@ function graphKindLabel(kind: GraphBuilderKind, isSwedish: boolean): string {
     ecdf: ['Empirisk fördelningsfunktion', 'Empirical CDF'],
     normalQQ: ['Normal Q-Q-diagram', 'Normal Q-Q plot'],
     timeSeries: ['Tidsseriediagram', 'Time series plot'],
+    line: ['Linjediagram', 'Line chart'],
+    violin: ['Violinplot', 'Violin plot'],
+    bubble: ['Bubbeldiagram', 'Bubble chart'],
+    scatter3d: ['3D-punktdiagram', '3D scatterplot'],
+    heatmap: ['Heatmap', 'Heatmap'],
+    stackedColumn: ['Staplat kolumndiagram', 'Stacked column chart'],
+    clusteredColumn: ['Grupperat kolumndiagram', 'Clustered column chart'],
+    stackedBar: ['Staplat liggande stapeldiagram', 'Stacked bar chart'],
+    clusteredBar: ['Grupperat liggande stapeldiagram', 'Clustered bar chart'],
+    percentStackedColumn: ['100% staplat kolumndiagram', '100% stacked column chart'],
+    percentStackedBar: ['100% staplat liggande stapeldiagram', '100% stacked bar chart'],
+    area: ['Ytdiagram', 'Area chart'],
+    stackedArea: ['Staplat ytdiagram', 'Stacked area chart'],
+    percentStackedArea: ['100% staplat ytdiagram', '100% stacked area chart'],
+    funnel: ['Trattdiagram', 'Funnel chart'],
+    waterfall: ['Vattenfallsdiagram', 'Waterfall chart'],
+    pie: ['Cirkeldiagram', 'Pie chart'],
+    doughnut: ['Ringdiagram', 'Doughnut chart'],
+    gauge: ['Mätare', 'Gauge'],
+    card: ['Kort', 'Card'],
+    table: ['Tabell', 'Table'],
   }
   return labels[kind][isSwedish ? 0 : 1]
 }

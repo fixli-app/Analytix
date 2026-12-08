@@ -26,6 +26,9 @@ export interface CoxRegressionResult {
   alpha: number
   converged: boolean
   iterations: number
+  tiedEventCount: number
+  residualStandardDeviation: number
+  martingaleResidualRange: [number, number]
 }
 
 export function coxProportionalHazards(
@@ -248,6 +251,48 @@ export function coxProportionalHazards(
     }
   }
 
+  const tiedEventCount = eventTimes.reduce((sum, eventTime) => {
+    const count = complete.filter(
+      (observation) => observation.event && observation.time === eventTime,
+    ).length
+    return sum + (count > 1 ? count : 0)
+  }, 0)
+  const residuals = complete.map((observation) => {
+    const cumulativeRisk = eventTimes
+      .filter((eventTime) => observation.time >= eventTime)
+      .reduce((sum, eventTime) => {
+        const riskSet = complete.filter((candidate) => candidate.time >= eventTime)
+        const weights = riskSet.map((candidate) => {
+          const linear = beta.reduce(
+            (total, coefficient, index) => total + coefficient * candidate.predictors[index],
+            0,
+          )
+          return Math.exp(Math.max(-30, Math.min(30, linear)))
+        })
+        const denominator = weights.reduce((total, weight) => total + weight, 0)
+        const eventCountAtTime = complete.filter(
+          (candidate) => candidate.event && candidate.time === eventTime,
+        ).length
+        const linear = beta.reduce(
+          (total, coefficient, index) => total + coefficient * observation.predictors[index],
+          0,
+        )
+        const ownWeight = Math.exp(Math.max(-30, Math.min(30, linear)))
+        return sum + (denominator === 0 ? 0 : (eventCountAtTime * ownWeight) / denominator)
+      }, 0)
+    return (observation.event ? 1 : 0) - cumulativeRisk
+  })
+  const residualMean = residuals.reduce((sum, value) => sum + value, 0) / residuals.length
+  const residualStandardDeviation =
+    residuals.length < 2
+      ? 0
+      : Math.sqrt(
+          residuals.reduce((sum, value) => sum + (value - residualMean) ** 2, 0) /
+            (residuals.length - 1),
+        )
+  const martingaleResidualRange: [number, number] =
+    residuals.length === 0 ? [0, 0] : [Math.min(...residuals), Math.max(...residuals)]
+
   return {
     count: complete.length,
     droppedCount: times.length - complete.length,
@@ -258,5 +303,8 @@ export function coxProportionalHazards(
     alpha,
     converged,
     iterations,
+    tiedEventCount,
+    residualStandardDeviation,
+    martingaleResidualRange,
   }
 }

@@ -17,6 +17,17 @@ describe('Cox proportional hazards', () => {
     expect(result.concordance).toBeLessThanOrEqual(1)
   })
 
+  it('reports tied-event and martingale residual diagnostics', () => {
+    const result = coxProportionalHazards(
+      [1, 1, 2, 3, 4],
+      [1, 1, 1, 0, 1],
+      [{ name: 'X', values: [0, 1, 0, 1, 0] }],
+    )
+    expect(result.tiedEventCount).toBeGreaterThanOrEqual(2)
+    expect(result.residualStandardDeviation).toBeGreaterThanOrEqual(0)
+    expect(result.martingaleResidualRange[0]).toBeLessThanOrEqual(result.martingaleResidualRange[1])
+  })
+
   it('rejects missing event or invalid survival/status data', () => {
     expect(() => coxProportionalHazards([1, 2], [0, 0], [{ name: 'X', values: [0, 1] }])).toThrow(
       'Cox regression requires at least one event.',

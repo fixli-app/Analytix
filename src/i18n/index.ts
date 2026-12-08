@@ -3,7 +3,7 @@ import { initReactI18next } from 'react-i18next'
 
 void i18n.use(initReactI18next).init({
   resources: {
-    sv: {
+    legacySv: {
       translation: {
         file: 'Arkiv',
         edit: 'Redigera',
@@ -25,6 +25,7 @@ void i18n.use(initReactI18next).init({
         compareVariances: 'Jämför två varianser',
         oneWayAnova: 'Envägs-ANOVA med Tukey-Kramer',
         twoWayAnova: 'Tvåvägs-ANOVA med interaktion',
+        generalLinearModel: 'General linjär modell',
         manova: 'MANOVA',
         nestedAnova: 'Nästlad ANOVA',
         linearRegression: 'Multipel linjär regression',
@@ -53,6 +54,8 @@ void i18n.use(initReactI18next).init({
         statistics: 'Statistik',
         graphs: 'Grafik',
         quality: 'Kvalitet',
+        creativeTools: 'Kreativa lösningar',
+        innovationWorkbench: 'Innovationsverkstad',
         qualityStudio: 'Kvalitetsverktyg',
         acceptanceSampling: 'Acceptansprovtagning',
         gageRr: 'Gage R&R (crossed)',
@@ -60,9 +63,17 @@ void i18n.use(initReactI18next).init({
         attributeAgreement: 'Attributöverensstämmelse',
         subgroupControlChart: 'Xbar-R / Xbar-S',
         advancedControlCharts: 'P / NP / C / U / CUSUM / EWMA',
+        fishboneTool: 'Fiskbensdiagram',
+        manMachinesTool: 'Människa och maskiner',
+        ctoTool: 'CTO-träd',
+        mindMapTool: 'Tankekarta',
+        ideaMapTool: 'Idékarta',
+        '4sTool': '4S',
+        '8pTool': '8P',
         editor: 'Redigerare',
         flowchartEditor: 'Flödesscheman',
         newProject: 'Nytt projekt',
+        sampleDatasets: 'Exempeldata…',
         deleteProject: 'Ta bort projekt',
         confirmDeleteProject:
           'Ta bort hela projektet från den här enheten? Alla blad och kalkylbladsdata raderas permanent. Andra lokala inställningar och verktygsdata behålls.',
@@ -136,6 +147,7 @@ void i18n.use(initReactI18next).init({
         compareVariances: 'Compare two variances',
         oneWayAnova: 'One-way ANOVA with Tukey-Kramer',
         twoWayAnova: 'Two-way ANOVA with interaction',
+        generalLinearModel: 'General linear model',
         manova: 'MANOVA',
         nestedAnova: 'Nested ANOVA',
         linearRegression: 'Multiple linear regression',
@@ -166,6 +178,8 @@ void i18n.use(initReactI18next).init({
         statistics: 'Statistics',
         graphs: 'Graphs',
         quality: 'Quality',
+        creativeTools: 'Creative solutions',
+        innovationWorkbench: 'Innovation Studio',
         qualityStudio: 'Quality toolkit',
         acceptanceSampling: 'Acceptance sampling',
         gageRr: 'Gage R&R (crossed)',
@@ -173,9 +187,17 @@ void i18n.use(initReactI18next).init({
         attributeAgreement: 'Attribute Agreement Analysis',
         subgroupControlChart: 'Xbar-R / Xbar-S',
         advancedControlCharts: 'P / NP / C / U / CUSUM / EWMA',
+        fishboneTool: 'Fishbone diagram',
+        manMachinesTool: 'Man and machines',
+        ctoTool: 'CTO tree',
+        mindMapTool: 'Mind map',
+        ideaMapTool: 'Idea map',
+        '4sTool': '4S',
+        '8pTool': '8P',
         editor: 'Editor',
         flowchartEditor: 'Flowcharts',
         newProject: 'New project',
+        sampleDatasets: 'Sample datasets…',
         deleteProject: 'Delete project',
         confirmDeleteProject:
           'Delete the entire project from this device? All worksheets and workbook data will be permanently removed. Other local settings and tool data will be kept.',
@@ -230,6 +252,8 @@ void i18n.use(initReactI18next).init({
   },
   lng: 'en',
   fallbackLng: 'en',
+  supportedLngs: ['en'],
+  load: 'languageOnly',
   interpolation: { escapeValue: false },
 })
 

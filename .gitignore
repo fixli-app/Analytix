@@ -12,6 +12,12 @@ dist
 dist-ssr
 *.local
 
+# Large reference assets and browser artifacts
+02 Innovation Material - to use for inspiration/
+*.zip
+test-results/
+playwright-report/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

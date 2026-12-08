@@ -43,6 +43,47 @@ describe('workbook history and editing', () => {
     expect(useWorkbookStore.getState().rows.map((row) => row.C1)).toEqual(['1'])
   })
 
+  it('fills a selected cell pattern into an expanded rectangle as one undoable change', () => {
+    useWorkbookStore.setState({
+      columns: [
+        { id: 'C1', name: 'A', type: 'numeric' },
+        { id: 'C2', name: 'B', type: 'numeric' },
+        { id: 'C3', name: 'C', type: 'numeric' },
+        { id: 'C4', name: 'D', type: 'numeric' },
+      ],
+      rows: [
+        { C1: '1', C2: '2', C3: '', C4: '' },
+        { C1: '3', C2: '4', C3: '', C4: '' },
+      ],
+      past: [],
+      future: [],
+    })
+
+    useWorkbookStore
+      .getState()
+      .fillCells(
+        { firstRow: 0, lastRow: 1, firstColumn: 0, lastColumn: 1 },
+        { lastRow: 3, lastColumn: 3 },
+      )
+
+    const { rows } = useWorkbookStore.getState()
+    expect(rows.map((row) => [row.C1, row.C2])).toEqual([
+      ['1', '2'],
+      ['3', '4'],
+      ['1', '2'],
+      ['3', '4'],
+    ])
+    expect(rows.map((row) => [row.C3, row.C4])).toEqual([
+      ['1', '2'],
+      ['3', '4'],
+      ['1', '2'],
+      ['3', '4'],
+    ])
+
+    useWorkbookStore.getState().undo()
+    expect(useWorkbookStore.getState().rows).toHaveLength(2)
+  })
+
   it('keeps worksheet data separate while switching between sheets', () => {
     useWorkbookStore.setState({
       columns: [{ id: 'C1', name: 'Value', type: 'numeric' }],
@@ -182,6 +223,16 @@ describe('workbook history and editing', () => {
 
     useWorkbookStore.getState().undo()
     expect(useWorkbookStore.getState().rows.map((row) => row.C1)).toEqual(['1', '', undefined])
+  })
+
+  it('handles a 500k-row replacement snapshot without indexing all state', () => {
+    const columns = [{ id: 'C1', name: 'Index', type: 'numeric' as const }]
+    const rows = Array.from({ length: 500_000 }, (_, index) => ({ C1: String(index) }))
+    useWorkbookStore.getState().replaceData(columns, rows)
+    const state = useWorkbookStore.getState()
+    expect(state.rows.length).toBe(500_000)
+    expect(state.rows[0].C1).toBe('0')
+    expect(state.rows[499_999].C1).toBe('499999')
   })
 
   it('sorts numeric values in descending order', () => {

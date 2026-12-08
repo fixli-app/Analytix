@@ -96,6 +96,20 @@ describe('buildGraph', () => {
     ).toThrow('Varje positiv Paretofrekvens måste ha en kategori.')
   })
 
+  it('builds native proportion, waterfall, KPI, and table visual models', () => {
+    const pie = buildGraph({ kind: 'pie', categories: ['A', 'B', 'A'], language: 'en' })
+    const doughnut = buildGraph({ kind: 'doughnut', categories: ['A', 'B', 'A'], language: 'en' })
+    const waterfall = buildGraph({ kind: 'waterfall', values: [10, -3, 5], language: 'en' })
+    const card = buildGraph({ kind: 'card', values: [10, 20, 30], language: 'en' })
+    const table = buildGraph({ kind: 'table', categories: ['A', 'B', 'A'], language: 'en' })
+
+    expect(pie.data[0]).toMatchObject({ type: 'pie', labels: ['A', 'B'], values: [2, 1] })
+    expect(doughnut.data[0]).toMatchObject({ hole: 0.55 })
+    expect(waterfall.data[0]).toMatchObject({ type: 'waterfall', values: [10, -3, 5] })
+    expect(card.data[0]).toMatchObject({ type: 'indicator', value: 20 })
+    expect(table.data[0]).toMatchObject({ type: 'table', headers: ['Kategori', 'Antal'] })
+  })
+
   it('builds ordered ECDF and time series points', () => {
     const ecdf = buildGraph({ kind: 'ecdf', values: [3, 1, 2], language: 'en' })
     const timeSeries = buildGraph({ kind: 'timeSeries', values: [4, null, 8], language: 'en' })
@@ -117,6 +131,57 @@ describe('buildGraph', () => {
     expect(reference.y).toHaveLength(8)
     expect(reference.y![0]).toBeLessThan(4.5)
     expect(reference.y![7]).toBeGreaterThan(4.5)
+  })
+
+  it('builds line, violin, and bubble chart variants', () => {
+    const line = buildGraph({ kind: 'line', values: [1, null, 3], language: 'en' })
+    expect(line.data[0]).toMatchObject({
+      type: 'scatter',
+      mode: 'lines+markers',
+      x: [1, 3],
+      y: [1, 3],
+    })
+
+    const violin = buildGraph({
+      kind: 'violin',
+      values: [1, 2, 3, 4],
+      categories: ['A', 'A', 'B', 'B'],
+      language: 'en',
+    })
+    expect(violin.data.map((trace) => trace.type)).toEqual(['violin', 'violin'])
+
+    const bubble = buildGraph({
+      kind: 'bubble',
+      values: [10, 20, 30],
+      xValues: [1, 2, 3],
+      language: 'en',
+    })
+    expect(bubble.data[0]).toMatchObject({ type: 'scatter', x: [1, 2, 3], y: [10, 20, 30] })
+    expect(bubble.data[0].size).toHaveLength(3)
+  })
+
+  it('builds 3D and heatmap variants', () => {
+    const scatter3d = buildGraph({
+      kind: 'scatter3d',
+      xValues: [1, 2, 3],
+      values: [4, 5, 6],
+      zValues: [7, 8, 9],
+      language: 'en',
+    })
+    expect(scatter3d.data[0]).toMatchObject({
+      type: 'scatter3d',
+      x: [1, 2, 3],
+      y: [4, 5, 6],
+      z: [7, 8, 9],
+    })
+
+    const heatmap = buildGraph({
+      kind: 'heatmap',
+      values: [1, 2, 3],
+      xValues: [10, 20, 30],
+      language: 'en',
+    })
+    expect(heatmap.data[0].type).toBe('heatmap')
   })
 
   it('rejects empty and non-finite input', () => {

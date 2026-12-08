@@ -15,7 +15,12 @@ interface LinearRegressionDialogProps {
     responseColumnId: string,
     predictorColumnIds: string[],
     alpha: number,
-    options: { quadraticPredictorIds: string[]; includeInteractions: boolean },
+    options: {
+      quadraticPredictorIds: string[]
+      includeInteractions: boolean
+      boxCox: boolean
+      bestSubset: boolean
+    },
   ) => void
 }
 
@@ -34,6 +39,8 @@ export function LinearRegressionDialog({
   const [predictorColumnIds, setPredictorColumnIds] = useState(initialPredictorIds)
   const [quadraticPredictorIds, setQuadraticPredictorIds] = useState<string[]>([])
   const [includeInteractions, setIncludeInteractions] = useState(false)
+  const [boxCox, setBoxCox] = useState(false)
+  const [bestSubset, setBestSubset] = useState(false)
   const [alpha, setAlpha] = useState('0.05')
   const isSwedish = language === 'sv'
   const availablePredictors = [...numericColumns, ...categoricalColumns]
@@ -44,6 +51,8 @@ export function LinearRegressionDialog({
     setPredictorColumnIds(initialPredictorKey ? initialPredictorKey.split('|') : [])
     setQuadraticPredictorIds([])
     setIncludeInteractions(false)
+    setBoxCox(false)
+    setBestSubset(false)
     setAlpha('0.05')
   }, [initialPredictorKey, initialResponseColumn, open])
 
@@ -74,6 +83,8 @@ export function LinearRegressionDialog({
     onSubmit(responseColumnId, predictorColumnIds, significance, {
       quadraticPredictorIds,
       includeInteractions,
+      boxCox,
+      bestSubset,
     })
     onOpenChange(false)
   }
@@ -155,6 +166,24 @@ export function LinearRegressionDialog({
               {isSwedish
                 ? 'Inkludera alla tvåvägsinteraktioner'
                 : 'Include all two-way interactions'}
+            </label>
+            <label className="doe-check">
+              <input
+                type="checkbox"
+                checked={boxCox}
+                onChange={(event) => setBoxCox(event.target.checked)}
+              />
+              {isSwedish
+                ? 'Använd Box-Cox-transformering av svaret'
+                : 'Use Box-Cox response transformation'}
+            </label>
+            <label className="doe-check">
+              <input
+                type="checkbox"
+                checked={bestSubset}
+                onChange={(event) => setBestSubset(event.target.checked)}
+              />
+              {isSwedish ? 'Rankera bästa delmängder' : 'Rank best subsets'}
             </label>
             {numericColumns.some((column) => predictorColumnIds.includes(column.id)) && (
               <fieldset className="regression-predictors">

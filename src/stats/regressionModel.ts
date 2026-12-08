@@ -40,6 +40,41 @@ function numericValues(variable: RegressionModelVariable): (number | null)[] {
   })
 }
 
+export interface RegressionModelCandidate {
+  predictorNames: string[]
+  rSquared: number
+  adjustedRSquared: number
+  result: LinearRegressionResult
+}
+
+export function bestSubsetRegression(
+  response: readonly (number | null | undefined)[],
+  variables: readonly RegressionModelVariable[],
+  maxPredictors = variables.length,
+): RegressionModelCandidate[] {
+  if (maxPredictors < 1 || maxPredictors > variables.length) {
+    throw new Error('Maximum predictors must be from 1 to the number of variables.')
+  }
+  const candidates: RegressionModelCandidate[] = []
+  const visit = (start: number, selected: RegressionModelVariable[]) => {
+    if (selected.length >= 1 && selected.length <= maxPredictors) {
+      const result = multipleLinearRegression(response, selected)
+      candidates.push({
+        predictorNames: selected.map((variable) => variable.name),
+        rSquared: result.rSquared,
+        adjustedRSquared: result.adjustedRSquared,
+        result,
+      })
+    }
+    if (selected.length === maxPredictors) return
+    for (let index = start; index < variables.length; index += 1) {
+      visit(index + 1, [...selected, variables[index]])
+    }
+  }
+  visit(0, [])
+  return candidates.sort((left, right) => right.adjustedRSquared - left.adjustedRSquared)
+}
+
 export function multipleLinearRegression(
   response: readonly (number | null | undefined)[],
   variables: readonly RegressionModelVariable[],

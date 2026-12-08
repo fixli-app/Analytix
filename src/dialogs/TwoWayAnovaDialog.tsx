@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { X } from 'lucide-react'
 import type { SheetColumn } from '../store/workbook'
+import { QuickGuide } from '../components/QuickGuide'
 
 interface TwoWayAnovaDialogProps {
   open: boolean
@@ -89,6 +90,19 @@ export function TwoWayAnovaDialog({
               </button>
             </Dialog.Close>
           </div>
+          <QuickGuide
+            title="How to use two-way ANOVA"
+            summary="Test two factors and their interaction in a balanced design."
+            steps={[
+              'Choose a numeric response column.',
+              'Choose two categorical factor columns.',
+              'Use balanced complete cells and review main and interaction effects.',
+            ]}
+            tips={[
+              'Missing or unbalanced cells limit valid interpretation.',
+              'Check residual assumptions before reporting.',
+            ]}
+          />
           <form onSubmit={submit}>
             <label className="dialog-field">
               <span>{isSwedish ? 'Svarskolumn' : 'Response column'}</span>

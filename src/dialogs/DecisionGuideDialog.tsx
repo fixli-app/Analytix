@@ -34,6 +34,10 @@ export function DecisionGuideDialog({ open, onOpenChange }: DecisionGuideDialogP
               </button>
             </Dialog.Close>
           </div>
+          <div className="decision-guide-hero">
+            <span>START HERE</span>
+            <strong>Choose what you want to learn from the data.</strong>
+          </div>
           <div className="dialog-grid">
             <label className="dialog-field">
               <span>Analysis goal</span>
@@ -68,6 +72,9 @@ export function DecisionGuideDialog({ open, onOpenChange }: DecisionGuideDialogP
           <div className="decision-results">
             {recommendations.map((recommendation) => (
               <section className="decision-result" key={recommendation.id}>
+                <span className="decision-result-index">
+                  {String(recommendations.indexOf(recommendation) + 1).padStart(2, '0')}
+                </span>
                 <h3>{recommendation.name}</h3>
                 <p>{recommendation.reason}</p>
                 <small>

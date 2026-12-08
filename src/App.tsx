@@ -75,6 +75,11 @@ import type { RyanJoinerResult } from './stats/ryanJoiner'
 import type { LogisticRegressionResult } from './stats/logisticRegression'
 import type { PoissonRegressionResult } from './stats/poissonRegression'
 import type { PcaResult, KMeansResult } from './stats/multivariate'
+import type {
+  FactorAnalysisResult,
+  HierarchicalCluster,
+  LinearDiscriminantResult,
+} from './stats/multivariateExtended'
 import type { CoxRegressionResult } from './stats/coxRegression'
 import type { OrdinalRegressionResult } from './stats/ordinalRegression'
 import type { AncovaResult } from './stats/ancova'
@@ -101,7 +106,11 @@ import type { ChiSquareIndependenceResult } from './stats/chiSquare'
 import type { ChiSquareGoodnessOfFitResult } from './stats/chiSquareGoodnessOfFit'
 import type { CategoryProbability } from './stats/chiSquareGoodnessOfFit'
 import type { FisherExactResult } from './stats/fisherExact'
-import type { ProcessCapabilityResult } from './stats/processCapability'
+import type {
+  ProcessCapabilityResult,
+  NonNormalProcessCapabilityResult,
+} from './stats/processCapability'
+import type { BinomialCapabilityResult, PoissonCapabilityResult } from './stats/attributeCapability'
 import type { ControlChartSignal, ImrControlChartResult, ImrRuleSet } from './stats/imrControlChart'
 import type { GraphModel, GraphTrace } from './charts/graphData'
 import { powerCurveGraph, survivalGraph, timeSeriesGraph } from './charts/analysisGraphs'
@@ -125,14 +134,23 @@ import type { TwoSamplePoissonRateResult } from './stats/twoSamplePoissonRate'
 import type { VarianceComparisonResult } from './stats/compareVariances'
 import type { OneWayAnovaResult } from './stats/oneWayAnova'
 import type { TwoWayAnovaResult } from './stats/twoWayAnova'
+import type { GeneralLinearModelResult } from './stats/generalLinearModel'
 import type { TwoLevelFactorialAnalysis } from './doe/twoLevelFactorial'
 import { createTwoLevelFactorial } from './doe/twoLevelFactorial'
 import type { ResponseSurfaceResult } from './doe/responseSurface'
 import { ResponseSurfaceDialog } from './dialogs/ResponseSurfaceDialog'
 import { createFractionalFactorial } from './doe/fractionalFactorial'
 import type { LinearRegressionResult } from './stats/linearRegression'
+import type { RegressionModelCandidate } from './stats/regressionModel'
+import type { RegressionDiagnosticsResult } from './stats/regressionDiagnostics'
+import type { ContingencyTableResult } from './stats/contingencyTables'
 import type { KaplanMeierResult } from './stats/survival'
 import type { ParametricSurvivalResult } from './stats/parametricSurvival'
+import type {
+  AcceleratedLifeResult,
+  CensoringSummary,
+  MultiGroupLogRankResult,
+} from './stats/survivalExtended'
 import type { TimeSeriesOptions, TimeSeriesResult } from './stats/timeSeries'
 import type { PowerRequest, PowerResult, PowerTest } from './stats/power'
 import { LinearRegressionDialog } from './dialogs/LinearRegressionDialog'
@@ -140,6 +158,8 @@ import { SurvivalDialog } from './dialogs/SurvivalDialog'
 import { TimeSeriesDialog } from './dialogs/TimeSeriesDialog'
 import { PowerDialog } from './dialogs/PowerDialog'
 import { FlowchartEditor } from './diagrams/FlowchartEditor'
+import type { CreativeTemplateKind } from './diagrams/creativeTemplates'
+import { InnovationWorkbenchDialog } from './dialogs/InnovationWorkbenchDialog'
 import type { NonparametricResult, NonparametricRequest } from './dialogs/NonparametricDialog'
 import type { ResamplingRequest, ResamplingResult } from './dialogs/ResamplingDialog'
 import { OneSampleTDialog } from './dialogs/OneSampleTDialog'
@@ -188,8 +208,12 @@ import { TwoSamplePoissonRateDialog } from './dialogs/TwoSamplePoissonRateDialog
 import { CompareVariancesDialog } from './dialogs/CompareVariancesDialog'
 import { OneWayAnovaDialog } from './dialogs/OneWayAnovaDialog'
 import { TwoWayAnovaDialog } from './dialogs/TwoWayAnovaDialog'
+import { GeneralLinearModelDialog } from './dialogs/GeneralLinearModelDialog'
 import { NonparametricDialog } from './dialogs/NonparametricDialog'
 import { ResamplingDialog } from './dialogs/ResamplingDialog'
+import { SampleDataDialog } from './dialogs/SampleDataDialog'
+import { sampleDatasets } from './utils/sampleDatasets'
+import { HomePage } from './components/HomePage'
 import {
   TwoLevelFactorialDialog,
   type TwoLevelFactorialRequest,
@@ -203,13 +227,22 @@ const menuKeys = [
   'statistics',
   'graphs',
   'quality',
+  'creativeTools',
   'editor',
   'tools',
   'window',
   'help',
 ] as const
 const menuContent: Record<string, string[]> = {
-  file: ['newProject', 'openProject', 'saveProject', 'importData', 'exportCsv', 'deleteProject'],
+  file: [
+    'newProject',
+    'sampleDatasets',
+    'openProject',
+    'saveProject',
+    'importData',
+    'exportCsv',
+    'deleteProject',
+  ],
   edit: ['undo', 'redo', 'copySession'],
   data: [
     'sortAscending',
@@ -237,6 +270,7 @@ const menuContent: Record<string, string[]> = {
     'compareVariances',
     'oneWayAnova',
     'twoWayAnova',
+    'generalLinearModel',
     'ancova',
     'manova',
     'nestedAnova',
@@ -270,6 +304,16 @@ const menuContent: Record<string, string[]> = {
     'attributeAgreement',
     'subgroupControlChart',
     'advancedControlCharts',
+  ],
+  creativeTools: [
+    'innovationWorkbench',
+    'fishboneTool',
+    'manMachinesTool',
+    'ctoTool',
+    'mindMapTool',
+    'ideaMapTool',
+    '4sTool',
+    '8pTool',
   ],
   editor: ['flowchartEditor'],
   tools: ['settings', 'macros', 'decisionGuide'],
@@ -318,6 +362,7 @@ const actionLabelKeys: Record<string, string> = {
   compareVariances: 'compareVariances',
   oneWayAnova: 'oneWayAnova',
   twoWayAnova: 'twoWayAnova',
+  generalLinearModel: 'generalLinearModel',
   manova: 'manova',
   nestedAnova: 'nestedAnova',
   twoLevelFactorial: 'twoLevelFactorial',
@@ -332,6 +377,14 @@ const actionLabelKeys: Record<string, string> = {
   timeSeriesAnalysis: 'timeSeriesAnalysis',
   powerSampleSize: 'powerSampleSize',
   flowchartEditor: 'flowchartEditor',
+  innovationWorkbench: 'innovationWorkbench',
+  fishboneTool: 'fishboneTool',
+  manMachinesTool: 'manMachinesTool',
+  ctoTool: 'ctoTool',
+  mindMapTool: 'mindMapTool',
+  ideaMapTool: 'ideaMapTool',
+  '4sTool': '4sTool',
+  '8pTool': '8pTool',
   nonparametricTests: 'nonparametricTests',
   resamplingTests: 'resamplingTests',
   normalKS: 'normalKS',
@@ -371,12 +424,21 @@ interface SessionResult {
   nestedAnova?: NestedAnovaResult
   pca?: PcaResult
   kMeans?: KMeansResult
+  factorAnalysis?: FactorAnalysisResult
+  hierarchicalClusters?: HierarchicalCluster[]
+  linearDiscriminant?: LinearDiscriminantResult
+  cronbachAlpha?: number
   coxRegression?: CoxRegressionResult
   poissonGoodnessOfFit?: PoissonGoodnessOfFitResult
   chiSquare?: ChiSquareIndependenceResult
   chiSquareGoodnessOfFit?: ChiSquareGoodnessOfFitResult
+  contingencyTable?: ContingencyTableResult
   fisherExact?: FisherExactResult
-  processCapability?: ProcessCapabilityResult
+  processCapability?:
+    | ProcessCapabilityResult
+    | NonNormalProcessCapabilityResult
+    | BinomialCapabilityResult
+    | PoissonCapabilityResult
   imrControlChart?: ImrControlChartResult
   graph?: GraphModel
   additionalGraphs?: GraphModel[]
@@ -402,13 +464,20 @@ interface SessionResult {
   varianceComparison?: VarianceComparisonResult
   oneWayAnova?: OneWayAnovaResult
   twoWayAnova?: TwoWayAnovaResult
+  generalLinearModel?: GeneralLinearModelResult
   nonparametric?: NonparametricResult
   resampling?: ResamplingResult
   twoLevelFactorial?: TwoLevelFactorialAnalysis
   responseSurface?: ResponseSurfaceResult
+  advancedDoe?: { name: string; runCount: number; factorCount: number }
   linearRegression?: LinearRegressionResult
+  regressionCandidates?: RegressionModelCandidate[]
+  regressionDiagnostics?: RegressionDiagnosticsResult
   survival?: KaplanMeierResult
   parametricSurvival?: ParametricSurvivalResult
+  censoringSummary?: CensoringSummary
+  multiGroupLogRank?: MultiGroupLogRankResult
+  acceleratedLife?: AcceleratedLifeResult
   timeSeries?: TimeSeriesResult
   power?: PowerResult
   powerGraph?: GraphModel
@@ -421,7 +490,101 @@ interface AppCommand {
   action: string
   group: string
   label: string
+  keywords: string
   disabled: boolean
+}
+
+const commandSearchTerms: Record<string, string> = {
+  oneSampleT: 't test t-test medelvärde one sample mean inferens',
+  oneSampleZ: 'z test z-test medelvärde one sample mean inferens',
+  twoSampleT: 'welch t-test två grupper compare means',
+  twoSampleZ: 'z-test två grupper compare means',
+  pairedT: 'paired parat t-test före efter repeated measures',
+  equivalenceTest: 'tost equivalence ekvivalens bioequivalence',
+  oneProportion: 'proportion andel binomial rate',
+  twoProportions: 'proportion andel binomial compare groups',
+  correlation: 'correlation korrelation pearson spearman relationship association',
+  oneSamplePoissonRate: 'poisson rate takt händelsefrekvens count',
+  twoSamplePoissonRate: 'poisson rate compare groups count',
+  compareVariances: 'variance varians f-test bartlett levene variation',
+  oneWayAnova: 'anova analysis of variance jämför fler grupper means',
+  twoWayAnova: 'anova two-way tvåvägs faktorer interaktion',
+  generalLinearModel: 'glm general linear model obalanserad anova factors covariate',
+  ancova: 'ancova covariate group adjusted means',
+  manova: 'manova multiple response multivariate',
+  nestedAnova: 'nested anova nästlad variance components',
+  twoLevelFactorial:
+    'doe design of experiments faktorförsök factorial fractional box-behnken central composite taguchi mixture',
+  responseSurface: 'doe response surface ccd box-behnken optimization desirability',
+  linearRegression: 'regression regression model residual box-cox best subset stepwise 4-in-1',
+  generalizedRegression: 'logistic poisson regression roc generalized glm',
+  ordinalRegression: 'ordinal logistic regression ordered categories',
+  multivariateAnalysis:
+    'multivariate pca kmeans factor analysis hierarchical clustering lda cronbach correspondence',
+  survivalAnalysis: 'survival reliability kaplan-meier logrank censoring accelerated life',
+  coxRegression: 'survival cox hazards proportional hazards reliability',
+  timeSeriesAnalysis:
+    'time series tidsserie arima forecast forecasting seasonal decomposition cross correlation',
+  powerSampleSize: 'power sample size urvalsstorlek effect size anova t-test',
+  nonparametricTests: 'nonparametric mann-whitney kruskal wilcoxon sign runs friedman',
+  resamplingTests: 'bootstrap permutation resampling confidence interval',
+  normalAD: 'normality normalitet anderson darling probability plot',
+  ryanJoiner: 'normality normalitet ryan joiner probability plot',
+  poissonGOF: 'poisson goodness of fit gof count',
+  normalKS: 'normality ks kolmogorov smirnov lilliefors',
+  chiSquare: 'contingency table korstabell chi-square independence association',
+  chiSquareUniform: 'chi-square goodness of fit proportions categories',
+  fisherExact: 'fisher exact 2x2 contingency table categorical',
+  processCapability:
+    'capability kapabilitet cp cpk ppk ppm sixpack binomial poisson defects process capability',
+  gageRr: 'msa measurement system analysis gage r&r repeatability reproducibility crossed',
+  gageStudy: 'msa measurement system analysis type 1 bias linearity gage run destructive',
+  attributeAgreement: 'msa measurement system analysis attribute agreement kappa appraiser',
+  subgroupControlChart: 'control chart styrdiagram xbar r s subgroup',
+  advancedControlCharts: 'control chart styrdiagram cusum ewma zone laney p np c u',
+  qualityStudio: 'six sigma dmaic quality fmea pareto control plan oee',
+  fishboneTool: 'fishbone fish bone cause effect 6m root cause fiskben orsak verkan rotorsak',
+  manMachinesTool:
+    'man machines 6m man method machine material environment measurement människa maskin metod material miljö mätning',
+  ctoTool: 'cto critical to objectives tree critical characteristics mål egenskaper mått',
+  mindMapTool: 'mind map mindmap tankekarta tankar gren ämne',
+  ideaMapTool: 'idea map idékarta idé problem insikt nästa steg',
+  '4sTool': '4s 4 s se strukturera standardisera säkerställ',
+  creativeTools:
+    'creative solutions kreativ lösning kreativa verktyg workshop innovation workshop tools',
+  '8pTool': '8p 8 p produkt pris plats kampanj process personal paket prestanda',
+  acceptanceSampling: 'acceptance sampling oc curve lot inspection',
+  chartBuilder: 'graph graphing chart plot violin bubble 3d contour heatmap line histogram',
+  dashboard: 'dashboard report charts graphs',
+  dataOperations: 'data transform subset merge stack unstack rank random sample',
+  descriptiveStatistics: 'descriptive summary mean median standard deviation describe',
+  standardizeColumn: 'standardize z score normalize transform',
+  columnCalculator: 'calculate formula spreadsheet cell expression',
+  macros: 'macro automate record replay batch',
+  decisionGuide: 'analysis decision guide choose test method recommendation',
+}
+
+const commandTopics = [
+  { query: 'MSA', labels: ['MSA', 'MSA'] },
+  { query: 'DOE', labels: ['DOE', 'DOE'] },
+  { query: 'regression', labels: ['Regression', 'Regression'] },
+  { query: 'survival', labels: ['Överlevnad', 'Survival'] },
+  { query: 'capability', labels: ['Kapabilitet', 'Capability'] },
+  { query: 'creative solutions', labels: ['Kreativa lösningar', 'Creative solutions'] },
+  { query: 'graphs', labels: ['Grafik', 'Graphs'] },
+  { query: 'control chart', labels: ['Styrdiagram', 'Control charts'] },
+  { query: 'quality', labels: ['Kvalitet', 'Quality'] },
+  { query: 'data', labels: ['Data', 'Data'] },
+  { query: 'normality', labels: ['Normalitet', 'Normality'] },
+  { query: 'power', labels: ['Power & urval', 'Power & sample size'] },
+] as const
+
+function normalizeCommandSearch(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLocaleLowerCase()
+    .trim()
 }
 
 function graphsForSession(result: SessionResult, language: string): GraphModel[] {
@@ -742,6 +905,33 @@ function comparisonMetrics(result: SessionResult): {
   }
   if (result.processCapability) {
     const value = result.processCapability
+    if ('model' in value) {
+      if (value.model === 'binomial') {
+        return {
+          estimate: formatValue(value.defectRate),
+          statistic: `Binomial PPM ${formatValue(value.ppm)}; Z-bench ${formatValue(value.zBench)}`,
+          pValue: 'Not applicable',
+          interval: `[0, ${formatValue(value.upperSpecLimit)}]`,
+          decision: value.defectRate <= 0.003 ? 'Generally capable' : 'Improve process',
+        }
+      }
+      return {
+        estimate: formatValue(value.dpu),
+        statistic: `Poisson PPM ${formatValue(value.ppm)}; Z-bench ${formatValue(value.zBench)}`,
+        pValue: 'Not applicable',
+        interval: `[0, ${formatValue(value.opportunities)}]`,
+        decision: value.dpu <= 0.003 ? 'Generally capable' : 'Improve process',
+      }
+    }
+    if ('distribution' in value) {
+      return {
+        estimate: formatValue(value.mean),
+        statistic: `${value.distribution} Ppk ${formatValue(value.ppk)}`,
+        pValue: 'Not applicable',
+        interval: `[${formatValue(value.lowerSpecLimit)}, ${formatValue(value.upperSpecLimit)}]`,
+        decision: value.ppk >= 1.33 ? 'Generally capable' : 'Improve process',
+      }
+    }
     return {
       estimate: formatValue(value.mean),
       statistic: `Cp/Cpk ${formatValue(value.cp)} / ${formatValue(value.cpk)}`,
@@ -1087,12 +1277,21 @@ function powerTestLabel(test: PowerTest, language: string): string {
     twoProportions: ['2-proportion Z', 'Two-proportion Z'],
     oneSamplePoisson: ['1-urvals Poisson-hastighet', 'One-sample Poisson rate'],
     twoSamplePoisson: ['2-urvals Poisson-hastighet', 'Two-sample Poisson rates'],
+    oneSampleT: ['1-urvals t-test', 'One-sample t test'],
+    twoSampleT: ['2-urvals t-test', 'Two-sample t test'],
+    oneWayAnova: ['1-vägs ANOVA', 'One-way ANOVA'],
   }
   return labels[test][language === 'sv' ? 0 : 1]
 }
 
 function powerUsesTwoGroups(test: PowerTest): boolean {
-  return test === 'twoSampleZ' || test === 'twoProportions' || test === 'twoSamplePoisson'
+  return (
+    test === 'twoSampleZ' ||
+    test === 'twoSampleT' ||
+    test === 'twoProportions' ||
+    test === 'twoSamplePoisson' ||
+    test === 'oneWayAnova'
+  )
 }
 
 function gageAnovaLabel(
@@ -1331,6 +1530,7 @@ function App() {
       ? savedName
       : 'New project'
   })
+  const [hasEnteredWorkspace, setHasEnteredWorkspace] = useState(false)
   const t = (key: string) => i18n.t(key, { lng: language })
   const columns = useWorkbookStore((state) => state.columns)
   const rows = useWorkbookStore((state) => state.rows)
@@ -1339,6 +1539,7 @@ function App() {
   const activeCell = useWorkbookStore((state) => state.activeCell)
   const setCell = useWorkbookStore((state) => state.setCell)
   const pasteCells = useWorkbookStore((state) => state.pasteCells)
+  const fillCells = useWorkbookStore((state) => state.fillCells)
   const insertRow = useWorkbookStore((state) => state.insertRow)
   const addColumn = useWorkbookStore((state) => state.addColumn)
   const appendNumericColumn = useWorkbookStore((state) => state.appendNumericColumn)
@@ -1363,6 +1564,9 @@ function App() {
   const [filterQuery, setFilterQuery] = useState('')
   const [selectionAnchor, setSelectionAnchor] = useState({ row: 0, column: 0 })
   const [isDraggingSelection, setIsDraggingSelection] = useState(false)
+  const [isDraggingFill, setIsDraggingFill] = useState(false)
+  const fillSourceRef = useRef(selectionBounds(selectionAnchor, activeCell))
+  const fillTargetRef = useRef({ row: activeCell.row, column: activeCell.column })
   const [renamingColumnId, setRenamingColumnId] = useState<string | null>(null)
   const [columnNameDraft, setColumnNameDraft] = useState('')
   const [renamingWorksheetId, setRenamingWorksheetId] = useState<string | null>(null)
@@ -1371,6 +1575,8 @@ function App() {
   const [sortDirection, setSortDirection] = useState<'ascending' | 'descending'>('ascending')
   const [session, setSessionState] = useState<SessionResult | null>(null)
   const [sessionHistory, setSessionHistory] = useState<SessionHistoryEntry[]>(loadAnalysisHistory)
+  const [sessionSearchQuery, setSessionSearchQuery] = useState('')
+  const [resultView, setResultView] = useState<'cards' | 'compare'>('cards')
   const [activeSessionId, setActiveSessionId] = useState<string | null>(() => {
     try {
       return localStorage.getItem(activeAnalysisStorageKey)
@@ -1426,6 +1632,7 @@ function App() {
   const [varianceDialogOpen, setVarianceDialogOpen] = useState(false)
   const [oneWayAnovaDialogOpen, setOneWayAnovaDialogOpen] = useState(false)
   const [twoWayAnovaDialogOpen, setTwoWayAnovaDialogOpen] = useState(false)
+  const [generalLinearModelDialogOpen, setGeneralLinearModelDialogOpen] = useState(false)
   const [twoLevelFactorialDialogOpen, setTwoLevelFactorialDialogOpen] = useState(false)
   const [responseSurfaceDialogOpen, setResponseSurfaceDialogOpen] = useState(false)
   const [linearRegressionDialogOpen, setLinearRegressionDialogOpen] = useState(false)
@@ -1440,6 +1647,10 @@ function App() {
   const [timeSeriesDialogOpen, setTimeSeriesDialogOpen] = useState(false)
   const [powerDialogOpen, setPowerDialogOpen] = useState(false)
   const [flowchartEditorOpen, setFlowchartEditorOpen] = useState(false)
+  const [innovationWorkbenchOpen, setInnovationWorkbenchOpen] = useState(false)
+  const [flowchartInitialTemplate, setFlowchartInitialTemplate] =
+    useState<CreativeTemplateKind | null>(null)
+  const [sampleDataDialogOpen, setSampleDataDialogOpen] = useState(false)
   const [nonparametricDialogOpen, setNonparametricDialogOpen] = useState(false)
   const [resamplingDialogOpen, setResamplingDialogOpen] = useState(false)
   const [dataOperationsDialogOpen, setDataOperationsDialogOpen] = useState(false)
@@ -1506,8 +1717,8 @@ function App() {
     macro.actions.forEach((action) => {
       if (action.type === 'set-cell') setCell(action.row, action.columnId, action.value)
       else if (action.type === 'rename-column') renameColumn(action.columnId, action.name)
-      else if (action.type === 'add-row') insertRow(activeCell.row)
-      else if (action.type === 'add-column') addColumn()
+      else if (action.type === 'add-row') insertRow(action.rowIndex ?? activeCell.row)
+      else if (action.type === 'add-column') appendColumn(action.name, 'numeric', [])
       else if (action.type === 'create-worksheet') createWorksheet(action.name)
     })
     setToast(`Macro ran: ${macro.name}`)
@@ -1640,20 +1851,34 @@ function App() {
           action,
           group: i18n.t(menuKey, { lng: language }),
           label: i18n.t(actionLabelKeys[action] ?? action, { lng: language }),
+          keywords: commandSearchTerms[action] ?? '',
           disabled: action === 'copySession' && !session,
         })),
       ),
     [language, session],
   )
   const filteredCommands = useMemo(() => {
-    const query = commandQuery.trim().toLocaleLowerCase(language === 'sv' ? 'sv' : 'en')
-    if (!query) return commands
-    return commands.filter((command) =>
-      `${command.label} ${command.group}`
-        .toLocaleLowerCase(language === 'sv' ? 'sv' : 'en')
-        .includes(query),
-    )
-  }, [commandQuery, commands, language])
+    const terms = normalizeCommandSearch(commandQuery).split(/\s+/).filter(Boolean)
+    if (terms.length === 0) return commands
+    return commands.filter((command) => {
+      const haystack = normalizeCommandSearch(
+        `${command.label} ${command.group} ${command.keywords}`,
+      )
+      return terms.every((term) => haystack.includes(term))
+    })
+  }, [commandQuery, commands])
+  const groupedFilteredCommands = useMemo(() => {
+    const groups = new Map<string, AppCommand[]>()
+    filteredCommands.forEach((command) => {
+      const group = groups.get(command.group) ?? []
+      group.push(command)
+      groups.set(command.group, group)
+    })
+    return [...groups.entries()].map(([group, groupCommands]) => ({
+      group,
+      commands: groupCommands,
+    }))
+  }, [filteredCommands])
   const dashboardGraphSources = useMemo<DashboardGraphSource[]>(() => {
     const sources: DashboardGraphSource[] = []
     sessionHistory.forEach(({ id, result }) => {
@@ -1767,6 +1992,23 @@ function App() {
       window.removeEventListener('blur', stopDragging)
     }
   }, [isDraggingSelection])
+
+  useEffect(() => {
+    if (!isDraggingFill) return
+    const finishFill = () => {
+      setIsDraggingFill(false)
+      fillCells(fillSourceRef.current, {
+        lastRow: fillTargetRef.current.row,
+        lastColumn: fillTargetRef.current.column,
+      })
+    }
+    window.addEventListener('mouseup', finishFill)
+    window.addEventListener('blur', finishFill)
+    return () => {
+      window.removeEventListener('mouseup', finishFill)
+      window.removeEventListener('blur', finishFill)
+    }
+  }, [fillCells, isDraggingFill])
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme
@@ -1945,7 +2187,7 @@ function App() {
   async function runAnalysis(columnId = targetColumn) {
     const column = columns.find((item) => item.id === columnId)
     if (!column || column.type !== 'numeric') {
-      setToast('Välj en numerisk kolumn för beskrivande statistik.')
+      setToast('Select a numeric column for descriptive statistics.')
       return
     }
     const values = rows.map((row) => {
@@ -2151,7 +2393,7 @@ function App() {
   async function standardizeSelectedColumn() {
     const column = columns.find((item) => item.id === targetColumn)
     if (!column || column.type !== 'numeric') {
-      setToast('Välj en numerisk kolumn för standardisering.')
+      setToast('Select a numeric column for standardization.')
       return
     }
     const values = rows.map((row) => {
@@ -2187,7 +2429,7 @@ function App() {
   async function runOneSampleTAnalysis(columnId: string, hypothesizedMean: number, alpha: number) {
     const column = columns.find((item) => item.id === columnId)
     if (!column || column.type !== 'numeric') {
-      setToast('Välj en numerisk kolumn för 1-urvals t-testet.')
+      setToast('Select a numeric column for the one-sample t-test.')
       return
     }
     const values = rows.map((row) => {
@@ -2219,7 +2461,7 @@ function App() {
   ) {
     const column = columns.find((item) => item.id === columnId)
     if (!column || column.type !== 'numeric') {
-      setToast('Välj en numerisk kolumn för 1-urvals Z-testet.')
+      setToast('Select a numeric column for the one-sample Z-test.')
       return
     }
     const values = rows.map((row) => {
@@ -2254,7 +2496,7 @@ function App() {
     const column1 = columns.find((item) => item.id === columnId1)
     const column2 = columns.find((item) => item.id === columnId2)
     if (!column1 || !column2 || column1.type !== 'numeric' || column2.type !== 'numeric') {
-      setToast('Välj två numeriska kolumner för 2-urvals Z-testet.')
+      setToast('Select two numeric columns for the two-sample Z-test.')
       return
     }
     const values1 = rows.map((row) => {
@@ -2312,7 +2554,7 @@ function App() {
   async function runNormalKSAnalysis(columnId: string, mean: number, standardDeviation: number) {
     const column = columns.find((item) => item.id === columnId)
     if (!column || column.type !== 'numeric') {
-      setToast('Välj en numerisk kolumn för Kolmogorov-Smirnov-testet.')
+      setToast('Select a numeric column for the Kolmogorov-Smirnov test.')
       return
     }
     const values = rows.map((row) => {
@@ -2339,7 +2581,7 @@ function App() {
   async function runNormalADAnalysis(columnId: string, alpha: number) {
     const column = columns.find((item) => item.id === columnId)
     if (!column || column.type !== 'numeric') {
-      setToast('Välj en numerisk kolumn för Anderson-Darling-testet.')
+      setToast('Select a numeric column for the Anderson-Darling test.')
       return
     }
     const values = rows.map((row) => {
@@ -2352,7 +2594,7 @@ function App() {
         statsWorker.describe(values),
       ])
       setSession({
-        title: 'Anderson-Darling för normalitet',
+        title: 'Anderson-Darling normality test',
         columnName: column.name,
         summary,
         normalAD: result,
@@ -2371,10 +2613,18 @@ function App() {
     upperSpecLimit: number,
     target: number | null,
     subgroupSize: number | null = null,
+    distribution:
+      | 'normal'
+      | 'lognormal'
+      | 'weibull'
+      | 'exponential'
+      | 'gamma'
+      | 'attribute'
+      | 'poisson' = 'normal',
   ) {
     const column = columns.find((item) => item.id === columnId)
     if (!column || column.type !== 'numeric') {
-      setToast('Välj en numerisk kolumn för kapabilitetsanalysen.')
+      setToast('Select a numeric column for process capability analysis.')
       return
     }
     const values = rows.map((row) => {
@@ -2383,25 +2633,107 @@ function App() {
     })
     try {
       const result =
-        subgroupSize === null
-          ? await statsWorker.normalProcessCapability(
-              values,
-              lowerSpecLimit,
-              upperSpecLimit,
-              target,
-            )
-          : await statsWorker.subgroupProcessCapability(
-              values,
-              subgroupSize,
-              lowerSpecLimit,
-              upperSpecLimit,
-              target,
-            )
+        distribution === 'attribute'
+          ? await statsWorker.binomialProcessCapability(values, subgroupSize ?? 100)
+          : distribution === 'poisson'
+            ? await statsWorker.poissonProcessCapability(values)
+            : distribution === 'lognormal' ||
+                distribution === 'weibull' ||
+                distribution === 'exponential' ||
+                distribution === 'gamma'
+              ? await statsWorker.nonNormalProcessCapability(
+                  values,
+                  distribution,
+                  lowerSpecLimit,
+                  upperSpecLimit,
+                  target,
+                )
+              : subgroupSize === null
+                ? await statsWorker.normalProcessCapability(
+                    values,
+                    lowerSpecLimit,
+                    upperSpecLimit,
+                    target,
+                  )
+                : await statsWorker.subgroupProcessCapability(
+                    values,
+                    subgroupSize,
+                    lowerSpecLimit,
+                    upperSpecLimit,
+                    target,
+                  )
       setSession({
         title:
-          subgroupSize === null ? 'Process capability (normal)' : 'Process capability (subgroups)',
+          distribution === 'lognormal'
+            ? 'Process capability (lognormal)'
+            : distribution === 'weibull'
+              ? 'Process capability (Weibull)'
+              : distribution === 'exponential'
+                ? 'Process capability (exponential)'
+                : distribution === 'gamma'
+                  ? 'Process capability (gamma)'
+                  : distribution === 'attribute'
+                    ? 'Process capability (attribute)'
+                    : distribution === 'poisson'
+                      ? 'Process capability (Poisson)'
+                      : subgroupSize === null
+                        ? 'Process capability (normal)'
+                        : 'Process capability (subgroups)',
         columnName: column.name,
         processCapability: result,
+        additionalGraphs:
+          distribution === 'attribute' || distribution === 'poisson'
+            ? [
+                {
+                  kind: 'histogram',
+                  title: 'Process Sixpack · defect counts',
+                  xTitle: 'Defects',
+                  yTitle: 'Frequency',
+                  sampleCount: values.filter((value): value is number => value !== null).length,
+                  cumulativeAxis: false,
+                  data: [
+                    {
+                      type: 'histogram',
+                      name: 'Defects',
+                      x: values.filter((value): value is number => value !== null),
+                    },
+                  ],
+                },
+              ]
+            : [
+                {
+                  kind: 'histogram',
+                  title: 'Process Sixpack · histogram',
+                  xTitle: 'Measurement',
+                  yTitle: 'Frequency',
+                  sampleCount: values.filter((value): value is number => value !== null).length,
+                  cumulativeAxis: false,
+                  data: [
+                    {
+                      type: 'histogram',
+                      name: 'Measurements',
+                      x: values.filter((value): value is number => value !== null),
+                    },
+                  ],
+                },
+                {
+                  kind: 'timeSeries',
+                  title: 'Process Sixpack · individuals',
+                  xTitle: 'Observation',
+                  yTitle: 'Measurement',
+                  sampleCount: values.filter((value): value is number => value !== null).length,
+                  cumulativeAxis: false,
+                  data: [
+                    {
+                      type: 'scatter',
+                      mode: 'lines+markers',
+                      name: 'Individuals',
+                      x: values.map((_, index) => index + 1),
+                      y: values.map((value) => value ?? 0),
+                    },
+                  ],
+                },
+              ],
         createdAt: new Date(),
       })
     } catch (error) {
@@ -2414,7 +2746,7 @@ function App() {
   async function runImrControlChartAnalysis(columnId: string, ruleSet: ImrRuleSet) {
     const column = columns.find((item) => item.id === columnId)
     if (!column || column.type !== 'numeric') {
-      setToast('Välj en numerisk kolumn för I-MR-diagrammet.')
+      setToast('Select a numeric column for the I-MR chart.')
       return
     }
     const values = rows.map((row) => {
@@ -2451,7 +2783,9 @@ function App() {
         measurementColumn.type !== 'numeric' ||
         new Set([partColumn.id, operatorColumn.id, conditionColumn.id]).size !== 3
       ) {
-        setToast('Välj tre separata textfaktorer och ett numeriskt mätvärde för Expanded Gage R&R.')
+        setToast(
+          'Select three separate text factors and a numeric measurement for Expanded Gage R&R.',
+        )
         return
       }
       try {
@@ -2494,7 +2828,7 @@ function App() {
       measurementColumn.type !== 'numeric' ||
       (request.kind === 'destructive' && (!specimenColumn || specimenColumn.type === 'numeric'))
     ) {
-      setToast('Välj del/batch, operatör och numeriskt mätvärde för Gage R&R.')
+      setToast('Select part/batch, operator, and numeric measurement columns for Gage R&R.')
       return
     }
     const measurements = rows.map((row) => {
@@ -2539,7 +2873,7 @@ function App() {
           (column) => column.id === request.measurementColumnId,
         )
         if (!measurementColumn || measurementColumn.type !== 'numeric') {
-          throw new Error('Välj en numerisk mätkolumn.')
+          throw new Error('Select a numeric measurement column.')
         }
         const measurements = rows.map((row) => {
           const raw = row[measurementColumn.id]?.trim()
@@ -2569,7 +2903,7 @@ function App() {
           measurementColumn.type !== 'numeric' ||
           referenceColumn.id === measurementColumn.id
         ) {
-          throw new Error('Välj två olika numeriska referens- och mätkolumner.')
+          throw new Error('Select two different numeric reference and measurement columns.')
         }
         const readColumn = (columnId: string) =>
           rows.map((row) => {
@@ -2601,7 +2935,7 @@ function App() {
           operatorColumn.type === 'numeric' ||
           measurementColumn.type !== 'numeric'
         ) {
-          throw new Error('Välj textkolumner för del/operatör och numeriskt mätvärde.')
+          throw new Error('Select text columns for part/operator and a numeric measurement.')
         }
         const result = await statsWorker.gageRunChart({
           parts: rows.map((row) => row[partColumn.id]?.trim() || null),
@@ -2648,7 +2982,7 @@ function App() {
           operatorColumn.type === 'numeric' ||
           measurementColumn.type !== 'numeric'
         ) {
-          throw new Error('Välj nestade textkolumner för del/operatör och numeriskt mätvärde.')
+          throw new Error('Select nested text columns for part/operator and a numeric measurement.')
         }
         const result = await statsWorker.nestedGageRr({
           parts: rows.map((row) => row[partColumn.id]?.trim() || null),
@@ -2693,7 +3027,9 @@ function App() {
         request.raterColumnIds.includes(request.itemColumnId) ||
         (referenceColumn && request.raterColumnIds.includes(referenceColumn.id))
       ) {
-        throw new Error('Välj item-ID, minst två bedömare och en separat valfri standardkolumn.')
+        throw new Error(
+          'Select an item ID, at least two appraisers, and a separate optional standard column.',
+        )
       }
       const result = await statsWorker.analyzeAttributeAgreement({
         items: rows.map((row) => row[itemColumn.id] ?? null),
@@ -2730,7 +3066,7 @@ function App() {
     const groupColumn = columns.find((column) => column.id === groupColumnId)
     const measurementColumn = columns.find((column) => column.id === measurementColumnId)
     if (!groupColumn || !measurementColumn || measurementColumn.type !== 'numeric') {
-      setToast('Välj en subgroupkolumn och ett numeriskt mätvärde.')
+      setToast('Select a subgroup column and a numeric measurement.')
       return
     }
     const groups = rows.map((row) => row[groupColumn.id]?.trim() || null)
@@ -2766,7 +3102,7 @@ function App() {
       let columnName: string
       if (request.kind === 'attribute') {
         const counts = readNumeric(request.countColumnId)
-        if (!counts) throw new Error('Välj en numerisk defektkolumn.')
+        if (!counts) throw new Error('Select a numeric defects column.')
         let result
         if (request.chartKind === 'c') {
           result = await statsWorker.attributeControlChart(
@@ -2784,7 +3120,7 @@ function App() {
         } else {
           const sizeColumnId = request.sizeColumnId
           const sizes = sizeColumnId ? readNumeric(sizeColumnId) : null
-          if (!sizes || !sizeColumnId) throw new Error('Välj kolumn för stickprovsstorlek/enheter.')
+          if (!sizes || !sizeColumnId) throw new Error('Select a column for sample size/units.')
           result = await statsWorker.attributeControlChart(
             request.chartKind,
             counts.map((value) => value ?? Number.NaN),
@@ -2795,7 +3131,7 @@ function App() {
         advancedControlChart = { kind: 'attribute', result }
       } else {
         const values = readNumeric(request.columnId)
-        if (!values) throw new Error('Välj en numerisk mätkolumn.')
+        if (!values) throw new Error('Select a numeric measurement column.')
         if (request.kind === 'cusum') {
           advancedControlChart = {
             kind: 'cusum',
@@ -2859,10 +3195,11 @@ function App() {
     }
   }
 
-  async function runGraphAnalysis(selection: GraphSelection) {
+  async function runGraphAnalysis(selection: GraphSelection, addToDashboard = false) {
     const valueColumn = columns.find((column) => column.id === selection.valueColumnId)
     const xColumn = columns.find((column) => column.id === selection.xColumnId)
     const yColumn = columns.find((column) => column.id === selection.yColumnId)
+    const zColumn = columns.find((column) => column.id === selection.zColumnId)
     const categoryColumn = columns.find((column) => column.id === selection.categoryColumnId)
     const readNumeric = (columnId: string | undefined) => {
       if (!columnId) return undefined
@@ -2871,47 +3208,80 @@ function App() {
         return raw ? Number(raw.replace(',', '.')) : null
       })
     }
-    const names = [valueColumn, xColumn, yColumn, categoryColumn]
+    const names = [valueColumn, xColumn, yColumn, zColumn, categoryColumn]
       .filter((column): column is SheetColumn => column !== undefined)
       .map((column) => column.name)
     try {
       const graph = await statsWorker.buildGraph({
         kind: selection.kind,
         values: readNumeric(
-          selection.kind === 'scatter' ? selection.yColumnId : selection.valueColumnId,
+          selection.kind === 'scatter' ||
+            selection.kind === 'bubble' ||
+            selection.kind === 'scatter3d'
+            ? selection.yColumnId
+            : selection.valueColumnId,
         ),
         xValues: readNumeric(selection.xColumnId),
+        zValues: readNumeric(selection.zColumnId),
         categories: categoryColumn
           ? rows.map((row) => row[categoryColumn.id]?.trim() || null)
           : undefined,
         language,
       })
-      setSession({
-        title: graph.title,
-        columnName: names.join(' · '),
-        graph,
-        createdAt: new Date(),
-      })
+      if (addToDashboard) {
+        const snapshot = structuredClone(graph)
+        delete snapshot.stableKey
+        setDashboardBlocks((current) => [
+          ...current,
+          {
+            id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+            kind: 'chart',
+            title: graph.title,
+            graph: snapshot,
+            layout: 'standard',
+          },
+        ])
+        setToast(
+          language === 'sv' ? 'Grafen lades till i dashboarden.' : 'Graph added to the dashboard.',
+        )
+      } else {
+        setSession({
+          title: graph.title,
+          columnName: names.join(' · '),
+          graph,
+          createdAt: new Date(),
+        })
+      }
     } catch (error) {
       setToast(error instanceof Error ? error.message : 'Diagrammet kunde inte skapas.')
     }
   }
 
-  async function runChiSquareAnalysis(columnId1: string, columnId2: string, alpha: number) {
+  async function runChiSquareAnalysis(
+    columnId1: string,
+    columnId2: string,
+    alpha: number,
+    mode: 'independence' | 'contingency' = 'independence',
+  ) {
     const column1 = columns.find((item) => item.id === columnId1)
     const column2 = columns.find((item) => item.id === columnId2)
     if (!column1 || !column2) {
-      setToast('Välj två kategorikolumner för chi-två-testet.')
+      setToast('Select two category columns for the chi-square test.')
       return
     }
     const values1 = rows.map((row) => row[column1.id] ?? null)
     const values2 = rows.map((row) => row[column2.id] ?? null)
     try {
-      const result = await statsWorker.chiSquareIndependence(values1, values2, alpha)
+      const result =
+        mode === 'contingency'
+          ? await statsWorker.contingencyTable(values1, values2)
+          : await statsWorker.chiSquareIndependence(values1, values2, alpha)
       setSession({
-        title: 'Korstabell och chi-två-test',
+        title: 'Contingency table and chi-square test',
         columnName: `${column1.name} · ${column2.name}`,
-        chiSquare: result,
+        ...(mode === 'contingency'
+          ? { contingencyTable: result as ContingencyTableResult }
+          : { chiSquare: result as ChiSquareIndependenceResult }),
         createdAt: new Date(),
       })
     } catch (error) {
@@ -2926,7 +3296,7 @@ function App() {
   ) {
     const column = columns.find((item) => item.id === columnId)
     if (!column) {
-      setToast('Välj en kategorikolumn för goodness-of-fit-testet.')
+      setToast('Select a category column for the goodness-of-fit test.')
       return
     }
     const values = rows.map((row) => row[column.id] ?? null)
@@ -2957,7 +3327,7 @@ function App() {
   ) {
     const column = columns.find((item) => item.id === columnId)
     if (!column || column.type !== 'numeric') {
-      setToast('Välj en numerisk räkningskolumn för Poisson goodness-of-fit.')
+      setToast('Select a numeric count column for Poisson goodness-of-fit.')
       return
     }
     const values = rows.map((row) => {
@@ -2988,7 +3358,7 @@ function App() {
     const column1 = columns.find((item) => item.id === columnId1)
     const column2 = columns.find((item) => item.id === columnId2)
     if (!column1 || !column2) {
-      setToast('Välj två kategorikolumner för Fishers test.')
+      setToast('Select two category columns for Fisher’s exact test.')
       return
     }
     try {
@@ -3016,7 +3386,7 @@ function App() {
     const column1 = columns.find((item) => item.id === columnId1)
     const column2 = columns.find((item) => item.id === columnId2)
     if (!column1 || !column2 || column1.type !== 'numeric' || column2.type !== 'numeric') {
-      setToast('Välj två numeriska kolumner för 2-urvals t-testet.')
+      setToast('Select two numeric columns for the two-sample t-test.')
       return
     }
     const values1 = rows.map((row) => {
@@ -3053,7 +3423,7 @@ function App() {
     const column1 = columns.find((item) => item.id === columnId1)
     const column2 = columns.find((item) => item.id === columnId2)
     if (!column1 || !column2 || column1.type !== 'numeric' || column2.type !== 'numeric') {
-      setToast('Välj två numeriska kolumner för det parade t-testet.')
+      setToast('Select two numeric columns for the paired t-test.')
       return
     }
     const values1 = rows.map((row) => {
@@ -3151,7 +3521,7 @@ function App() {
   ) {
     const column = columns.find((item) => item.id === columnId)
     if (!column || column.type !== 'numeric') {
-      setToast('Välj en numerisk 0/1-kolumn för proportionstestet.')
+      setToast('Select a numeric 0/1 column for the proportion test.')
       return
     }
     const values = rows.map((row) => {
@@ -3179,7 +3549,7 @@ function App() {
     const column1 = columns.find((item) => item.id === columnId1)
     const column2 = columns.find((item) => item.id === columnId2)
     if (!column1 || !column2 || column1.type !== 'numeric' || column2.type !== 'numeric') {
-      setToast('Välj två numeriska 0/1-kolumner för proportionstestet.')
+      setToast('Select two numeric 0/1 columns for the proportion test.')
       return
     }
     const values1 = rows.map((row) => {
@@ -3211,7 +3581,7 @@ function App() {
     const column1 = columns.find((item) => item.id === columnId1)
     const column2 = columns.find((item) => item.id === columnId2)
     if (!column1 || !column2 || column1.type !== 'numeric' || column2.type !== 'numeric') {
-      setToast('Välj två numeriska kolumner för korrelationsanalys.')
+      setToast('Select two numeric columns for correlation analysis.')
       return
     }
     const values1 = rows.map((row) => {
@@ -3249,7 +3619,7 @@ function App() {
   ) {
     const column = columns.find((item) => item.id === columnId)
     if (!column || column.type !== 'numeric') {
-      setToast('Välj en numerisk kolumn med heltalsräkningar.')
+      setToast('Select a numeric column containing integer counts.')
       return
     }
     const counts = rows.map((row) => {
@@ -3283,7 +3653,7 @@ function App() {
     const column1 = columns.find((item) => item.id === columnId1)
     const column2 = columns.find((item) => item.id === columnId2)
     if (!column1 || !column2 || column1.type !== 'numeric' || column2.type !== 'numeric') {
-      setToast('Välj två numeriska kolumner med heltalsräkningar.')
+      setToast('Select two numeric columns containing integer counts.')
       return
     }
     const counts1 = rows.map((row) => {
@@ -3321,7 +3691,7 @@ function App() {
     const column1 = columns.find((item) => item.id === columnId1)
     const column2 = columns.find((item) => item.id === columnId2)
     if (!column1 || !column2 || column1.type !== 'numeric' || column2.type !== 'numeric') {
-      setToast('Välj två numeriska kolumner för variansjämförelsen.')
+      setToast('Select two numeric columns for variance comparison.')
       return
     }
     const values1 = rows.map((row) => {
@@ -3338,7 +3708,7 @@ function App() {
         statsWorker.describe(values1),
       ])
       setSession({
-        title: 'Jämför två varianser',
+        title: 'Compare two variances',
         columnName: `${column1.name} · ${column2.name}`,
         summary,
         varianceComparison: result,
@@ -3428,11 +3798,61 @@ function App() {
     }
   }
 
+  async function runGeneralLinearModel(
+    responseId: string,
+    factor1Id: string,
+    factor2Id: string | undefined,
+    covariateId: string | undefined,
+    alpha: number,
+  ) {
+    const response = rows.map((row) => {
+      const raw = row[responseId]?.trim()
+      return raw ? Number(raw.replace(',', '.')) : null
+    })
+    const factor1 = rows.map((row) => row[factor1Id] ?? null)
+    const factor2 = factor2Id ? rows.map((row) => row[factor2Id] ?? null) : null
+    const covariate = covariateId
+      ? rows.map((row) => {
+          const raw = row[covariateId]?.trim()
+          return raw ? Number(raw.replace(',', '.')) : null
+        })
+      : null
+    try {
+      const result = await statsWorker.generalLinearModel(
+        response,
+        factor1,
+        factor2,
+        covariate,
+        alpha,
+      )
+      setSession({
+        title: 'General linear model',
+        columnName: [
+          columns.find((column) => column.id === responseId)?.name,
+          columns.find((column) => column.id === factor1Id)?.name,
+        ]
+          .filter(Boolean)
+          .join(' · '),
+        generalLinearModel: result,
+        createdAt: new Date(),
+      })
+    } catch (error) {
+      setToast(
+        error instanceof Error ? error.message : 'General linear model could not be completed.',
+      )
+    }
+  }
+
   async function runLinearRegression(
     responseColumnId: string,
     predictorColumnIds: string[],
     alpha: number,
-    modelOptions: { quadraticPredictorIds: string[]; includeInteractions: boolean },
+    modelOptions: {
+      quadraticPredictorIds: string[]
+      includeInteractions: boolean
+      boxCox: boolean
+      bestSubset: boolean
+    },
   ) {
     const responseColumn = columns.find((column) => column.id === responseColumnId)
     const predictorColumns = predictorColumnIds.map((id) =>
@@ -3468,7 +3888,10 @@ function App() {
       }),
     }))
     try {
-      const result = await statsWorker.multipleLinearRegression(values, predictors, {
+      const regressionValues = modelOptions.boxCox
+        ? (await statsWorker.boxCoxTransform(values)).values
+        : values
+      const result = await statsWorker.multipleLinearRegression(regressionValues, predictors, {
         responseName: responseColumn.name,
         alpha,
         includeInteractions: modelOptions.includeInteractions,
@@ -3476,10 +3899,32 @@ function App() {
           (id) => columns.find((column) => column.id === id)!.name,
         ),
       })
+      const diagnostics = await statsWorker.regressionDiagnostics(
+        result.observations.map((observation) => ({
+          sourceRow: observation.sourceRow,
+          fitted: observation.fitted,
+          residual: observation.residual,
+          standardizedResidual: observation.standardizedResidual,
+          studentizedResidual: observation.studentizedResidual,
+          leverage: observation.leverage,
+          cooksDistance: observation.cooksDistance,
+          dfits: observation.dfits,
+        })),
+      )
       setSession({
         title: language === 'sv' ? 'Multipel linjär regression' : 'Multiple linear regression',
         columnName: `${responseColumn.name} · ${predictorColumns.map((column) => column!.name).join(' · ')}`,
         linearRegression: result,
+        regressionDiagnostics: diagnostics,
+        ...(modelOptions.bestSubset
+          ? {
+              regressionCandidates: await statsWorker.bestSubsetRegression(
+                regressionValues,
+                predictors,
+                predictorColumns.length,
+              ),
+            }
+          : {}),
         createdAt: new Date(),
       })
     } catch (error) {
@@ -3554,7 +3999,7 @@ function App() {
   }
 
   async function runMultivariateAnalysis(
-    mode: 'pca' | 'kmeans',
+    mode: 'pca' | 'kmeans' | 'factor' | 'hierarchical' | 'lda' | 'cronbach',
     selectedIds: string[],
     componentCount: number,
     clusterCount: number,
@@ -3581,12 +4026,47 @@ function App() {
           pca: result,
           createdAt: new Date(),
         })
-      } else {
+      } else if (mode === 'kmeans') {
         const result = await statsWorker.kMeans(data, clusterCount)
         setSession({
           title: 'K-means clustering',
           columnName: selected.map((column) => column.name).join(' · '),
           kMeans: result,
+          createdAt: new Date(),
+        })
+      } else if (mode === 'factor') {
+        const result = await statsWorker.factorAnalysis(data, componentCount)
+        setSession({
+          title: 'Factor analysis',
+          columnName: selected.map((column) => column.name).join(' · '),
+          factorAnalysis: result,
+          createdAt: new Date(),
+        })
+      } else if (mode === 'hierarchical') {
+        const result = await statsWorker.hierarchicalClustering(data, clusterCount)
+        setSession({
+          title: 'Hierarchical clustering',
+          columnName: selected.map((column) => column.name).join(' · '),
+          hierarchicalClusters: result,
+          createdAt: new Date(),
+        })
+      } else if (mode === 'lda') {
+        const groupColumn = columns.find((column) => column.type === 'text')
+        if (!groupColumn) throw new Error('LDA requires a text group column.')
+        const groups = rows.map((row) => row[groupColumn.id] ?? null)
+        const result = await statsWorker.linearDiscriminantAnalysis(data, groups)
+        setSession({
+          title: 'Linear discriminant analysis',
+          columnName: `${selected.map((column) => column.name).join(' · ')} · ${groupColumn.name}`,
+          linearDiscriminant: result,
+          createdAt: new Date(),
+        })
+      } else {
+        const result = await statsWorker.cronbachAlpha(data)
+        setSession({
+          title: 'Cronbach alpha',
+          columnName: selected.map((column) => column.name).join(' · '),
+          cronbachAlpha: result,
           createdAt: new Date(),
         })
       }
@@ -3602,6 +4082,7 @@ function App() {
     statusColumnId: string,
     groupColumnId: string | undefined,
     alpha: number,
+    mode: 'standard' | 'multiLogRank' | 'acceleratedLife' = 'standard',
   ) {
     const timeColumn = columns.find((column) => column.id === timeColumnId)
     const statusColumn = columns.find((column) => column.id === statusColumnId)
@@ -3633,6 +4114,38 @@ function App() {
     })
     const groups = groupColumnId ? rows.map((row) => row[groupColumnId] ?? null) : undefined
     try {
+      if (mode === 'multiLogRank') {
+        const groupLabels = groupColumnId ? rows.map((row) => row[groupColumnId] ?? null) : null
+        if (!groupLabels) throw new Error('Multi-group log-rank requires a text group column.')
+        const result = await statsWorker.multiGroupLogRank(times, statuses, groupLabels)
+        const summary = await statsWorker.censoringSummary(statuses)
+        setSession({
+          title: 'Multi-group log-rank',
+          columnName: groupColumn?.name ?? 'Groups',
+          multiGroupLogRank: result,
+          censoringSummary: summary,
+          createdAt: new Date(),
+        })
+        return
+      }
+      if (mode === 'acceleratedLife') {
+        const predictorColumns = columns.filter(
+          (column) =>
+            column.type === 'numeric' && column.id !== timeColumnId && column.id !== statusColumnId,
+        )
+        const predictors = predictorColumns.slice(0, 8).map((column) => ({
+          name: column.name,
+          values: rows.map((row) => (row[column.id] ? Number(row[column.id]) : null)),
+        }))
+        const result = await statsWorker.acceleratedLognormalLife(times, statuses, predictors)
+        setSession({
+          title: 'Accelerated lognormal life',
+          columnName: timeColumn.name,
+          acceleratedLife: result,
+          createdAt: new Date(),
+        })
+        return
+      }
       const [result, parametricResult] = await Promise.all([
         statsWorker.kaplanMeier(times, statuses, groups, alpha),
         statsWorker.parametricSurvival(times, statuses, groups),
@@ -3721,7 +4234,16 @@ function App() {
       return raw ? Number(raw.replace(',', '.')) : null
     })
     try {
-      const result = await statsWorker.analyzeTimeSeries(values, options)
+      const analysisOptions = options.secondColumnId
+        ? {
+            ...options,
+            secondColumn: rows.map((row) => {
+              const raw = row[options.secondColumnId!]?.trim()
+              return raw ? Number(raw.replace(',', '.')) : null
+            }),
+          }
+        : options
+      const result = await statsWorker.analyzeTimeSeries(values, analysisOptions)
       setSession({
         title: language === 'sv' ? 'Tidsserieanalys' : 'Time-series analysis',
         columnName: column.name,
@@ -3921,6 +4443,74 @@ function App() {
   async function runTwoLevelFactorial(request: TwoLevelFactorialRequest) {
     try {
       if (request.kind === 'create') {
+        if (request.advancedDesign) {
+          let advanced: unknown
+          if (request.advancedDesign === 'box-behnken') {
+            advanced = await statsWorker.createBoxBehnken(
+              request.factors,
+              request.centerPoints,
+              request.seed,
+            )
+          } else if (request.advancedDesign === 'central-composite') {
+            advanced = await statsWorker.createCentralComposite(
+              request.factors,
+              request.centerPoints,
+              'face',
+              request.seed,
+            )
+          } else if (request.advancedDesign === 'simplex-lattice') {
+            advanced = await statsWorker.createSimplexLattice(
+              request.factors.length,
+              request.simplexDegree ?? 2,
+            )
+          } else {
+            advanced = await statsWorker.createTaguchiArray(request.factors.length, request.seed)
+          }
+          const advancedJson = JSON.stringify(advanced, null, 2)
+          createWorksheet('DOE')
+          const designColumns: SheetColumn[] = request.factors.map((factor, index) => ({
+            id: `C${index + 1}`,
+            name: factor.name,
+            type: 'numeric',
+          }))
+          let designRows: SheetRow[] = []
+          if ('runs' in (advanced as object)) {
+            const runs = (
+              advanced as {
+                runs: { factors?: number[]; standardized?: number[]; levels?: number[] }[]
+              }
+            ).runs
+            designRows = runs.map((run) => {
+              const values = run.factors ?? run.standardized ?? run.levels ?? []
+              return Object.fromEntries(
+                designColumns.map((column, index) => [column.id, String(values[index] ?? '')]),
+              )
+            })
+          } else {
+            designRows = (advanced as { proportions: number[] }[]).map((run) =>
+              Object.fromEntries(
+                designColumns.map((column, index) => [
+                  column.id,
+                  String(run.proportions[index] ?? ''),
+                ]),
+              ),
+            )
+          }
+          replaceData(designColumns, designRows)
+          setSession({
+            title: `Advanced DOE · ${request.advancedDesign}`,
+            columnName: `${designColumns.length} factors · ${designRows.length} runs`,
+            advancedDoe: {
+              name: request.advancedDesign,
+              runCount: designRows.length,
+              factorCount: designColumns.length,
+            },
+            createdAt: new Date(),
+          })
+          setToast(`Advanced DOE worksheet created: ${request.advancedDesign}.`)
+          void advancedJson
+          return
+        }
         const design = request.fractionLevel
           ? createFractionalFactorial(
               request.factors,
@@ -3987,6 +4577,10 @@ function App() {
       void deleteCurrentProject()
       return
     }
+    if (action === 'sampleDatasets') {
+      setSampleDataDialogOpen(true)
+      return
+    }
     if (action === 'newProject') {
       const confirmed = window.confirm(
         language === 'sv'
@@ -4002,7 +4596,7 @@ function App() {
       setToast('New project created.')
     } else if (action === 'addRow') {
       insertRow(activeCell.row)
-      recordMacroAction({ type: 'add-row' })
+      recordMacroAction({ type: 'add-row', rowIndex: activeCell.row })
     } else if (action === 'addColumn') {
       addColumn()
       recordMacroAction({ type: 'add-column', name: `Column ${columns.length + 1}` })
@@ -4016,7 +4610,7 @@ function App() {
       setSortDirection('ascending')
     } else if (action === 'deleteActiveRow') deleteRow(activeCell.row)
     else if (action === 'deleteActiveColumn' && activeColumn) {
-      if (columns.length <= 1) setToast('Minst en kolumn måste finnas kvar.')
+      if (columns.length <= 1) setToast('At least one column must remain.')
       else {
         deleteColumn(activeColumn.id)
         const remainingNumeric = columns.find(
@@ -4082,6 +4676,7 @@ function App() {
     else if (action === 'compareVariances') setVarianceDialogOpen(true)
     else if (action === 'oneWayAnova') setOneWayAnovaDialogOpen(true)
     else if (action === 'twoWayAnova') setTwoWayAnovaDialogOpen(true)
+    else if (action === 'generalLinearModel') setGeneralLinearModelDialogOpen(true)
     else if (action === 'manova') setManovaDialogOpen(true)
     else if (action === 'nestedAnova') setNestedAnovaDialogOpen(true)
     else if (action === 'twoLevelFactorial') setTwoLevelFactorialDialogOpen(true)
@@ -4095,8 +4690,36 @@ function App() {
     else if (action === 'coxRegression') setCoxRegressionDialogOpen(true)
     else if (action === 'timeSeriesAnalysis') setTimeSeriesDialogOpen(true)
     else if (action === 'powerSampleSize') setPowerDialogOpen(true)
-    else if (action === 'flowchartEditor') setFlowchartEditorOpen(true)
-    else if (action === 'nonparametricTests') setNonparametricDialogOpen(true)
+    else if (action === 'innovationWorkbench') setInnovationWorkbenchOpen(true)
+    else if (action === 'flowchartEditor') {
+      setFlowchartInitialTemplate(null)
+      setFlowchartEditorOpen(true)
+    } else if (
+      action === 'fishboneTool' ||
+      action === 'manMachinesTool' ||
+      action === 'ctoTool' ||
+      action === 'mindMapTool' ||
+      action === 'ideaMapTool' ||
+      action === '4sTool' ||
+      action === '8pTool'
+    ) {
+      const template: CreativeTemplateKind =
+        action === 'fishboneTool'
+          ? 'fishbone'
+          : action === 'manMachinesTool'
+            ? 'manMachines'
+            : action === 'ctoTool'
+              ? 'cto'
+              : action === 'mindMapTool'
+                ? 'mindMap'
+                : action === 'ideaMapTool'
+                  ? 'ideaMap'
+                  : action === '4sTool'
+                    ? '4s'
+                    : '8p'
+      setFlowchartInitialTemplate(template)
+      setFlowchartEditorOpen(true)
+    } else if (action === 'nonparametricTests') setNonparametricDialogOpen(true)
     else if (action === 'resamplingTests') setResamplingDialogOpen(true)
     else setToast(`${action}: inte tillgängligt.`)
   }
@@ -4286,7 +4909,7 @@ function App() {
       }
       if (importRequestId !== fileImportRequestRef.current) return
       const parsed = parseTable(data)
-      if (!parsed) throw new Error('Filen behöver innehålla en rubrikrad och minst en datarad.')
+      if (!parsed) throw new Error('The file must contain a header row and at least one data row.')
       replaceData(parsed.columns, parsed.rows)
       setTargetColumn(
         parsed.columns.find((column) => column.type === 'numeric')?.id ?? parsed.columns[0].id,
@@ -4309,6 +4932,7 @@ function App() {
       setSession(null)
       setFilterQuery('')
       setProjectName(file.name.replace(/\.(meanstat|statlab|json)$/i, ''))
+      setHasEnteredWorkspace(true)
       setToast(`Opened ${file.name}.`)
     } catch (error) {
       setToast(error instanceof Error ? error.message : 'Projektet kunde inte öppnas.')
@@ -4333,6 +4957,13 @@ function App() {
   function activateCell(row: number, column: number, extend: boolean) {
     if (!extend) setSelectionAnchor({ row, column })
     setActiveCell(row, column)
+  }
+
+  function startFillDrag() {
+    const bounds = selectionBounds(selectionAnchor, activeCell)
+    fillSourceRef.current = bounds
+    fillTargetRef.current = { row: bounds.lastRow, column: bounds.lastColumn }
+    setIsDraggingFill(true)
   }
 
   function extendActiveSelection(rowDelta: number, columnDelta: number) {
@@ -4362,6 +4993,26 @@ function App() {
       selectionToTsv(rows, columns, selectionAnchor, activeCell),
     )
     event.preventDefault()
+  }
+
+  function handleCut(event: ClipboardEvent<HTMLDivElement>) {
+    const rowCount = selectedBounds.lastRow - selectedBounds.firstRow + 1
+    const columnCount = selectedBounds.lastColumn - selectedBounds.firstColumn + 1
+    const target = event.target
+    if (
+      rowCount * columnCount <= 1 &&
+      target instanceof HTMLInputElement &&
+      target.selectionStart !== target.selectionEnd
+    ) {
+      return
+    }
+    const copied = selectionToTsv(rows, columns, selectionAnchor, activeCell)
+    event.clipboardData.setData('text/plain', copied)
+    event.preventDefault()
+    const emptyValues = Array.from({ length: rowCount }, () =>
+      Array.from({ length: columnCount }, () => ''),
+    )
+    pasteCells(selectedBounds.firstRow, selectedBounds.firstColumn, emptyValues)
   }
 
   async function copySession() {
@@ -4406,7 +5057,13 @@ function App() {
                                   : session.fisherExact
                                     ? `\nFishers tvåsidiga p-value: ${formatPValue(session.fisherExact.pValue, language)}\nOddskvot: ${session.fisherExact.oddsRatio === null ? 'odefinierad' : formatValue(session.fisherExact.oddsRatio)}`
                                     : session.processCapability
-                                      ? `\nCp/Cpk: ${formatValue(session.processCapability.cp)} / ${formatValue(session.processCapability.cpk)}\nPp/Ppk: ${formatValue(session.processCapability.pp)} / ${formatValue(session.processCapability.ppk)}\nZ-bench inom: ${formatValue(session.processCapability.zBenchWithin)}\nObserverade PPM: ${formatValue(session.processCapability.observedPpm)}\nFörväntade PPM (normal): ${formatValue(session.processCapability.expectedOverallPpm)}`
+                                      ? 'model' in session.processCapability
+                                        ? session.processCapability.model === 'binomial'
+                                          ? `\nDefect rate: ${formatValue(session.processCapability.defectRate)}\nPPM: ${formatValue(session.processCapability.ppm)}\nZ-bench: ${formatValue(session.processCapability.zBench)}`
+                                          : `\nDPU: ${formatValue(session.processCapability.dpu)}\nPPM: ${formatValue(session.processCapability.ppm)}\nZ-bench: ${formatValue(session.processCapability.zBench)}`
+                                        : 'distribution' in session.processCapability
+                                          ? `\nDistribution: ${session.processCapability.distribution}\nPpk: ${formatValue(session.processCapability.ppk)}\nObserved PPM: ${formatValue(session.processCapability.observedPpm)}\nExpected PPM: ${formatValue(session.processCapability.expectedPpm)}`
+                                          : `\nCp/Cpk: ${formatValue(session.processCapability.cp)} / ${formatValue(session.processCapability.cpk)}\nPp/Ppk: ${formatValue(session.processCapability.pp)} / ${formatValue(session.processCapability.ppk)}\nZ-bench inom: ${formatValue(session.processCapability.zBenchWithin)}\nObserverade PPM: ${formatValue(session.processCapability.observedPpm)}\nFörväntade PPM (normal): ${formatValue(session.processCapability.expectedOverallPpm)}`
                                       : session.imrControlChart
                                         ? `\nI-centrum: ${formatValue(session.imrControlChart.individuals.centerLine)}\nI-LCL/UCL: ${formatValue(session.imrControlChart.individuals.lowerControlLimit)} / ${formatValue(session.imrControlChart.individuals.upperControlLimit)}\nMR̄: ${formatValue(session.imrControlChart.averageMovingRange)}\nMR-UCL: ${formatValue(session.imrControlChart.movingRange.upperControlLimit)}\nRegelsignaler: ${session.imrControlChart.signals.length}`
                                         : session.graph
@@ -4489,6 +5146,27 @@ function App() {
       status: 'success',
     }))
   const comparisonWarning = incompatibleComparisonReason(comparisonEntries)
+  const hasExistingProject =
+    rows.length > 0 ||
+    columns.length > 0 ||
+    (projectName !== 'New project' && projectName !== 'Nytt projekt')
+
+  function beginNewProject(): boolean {
+    if (
+      hasExistingProject &&
+      !window.confirm('Create a new workbook? The current local workbook will be replaced.')
+    ) {
+      return false
+    }
+    replaceWorkbook({ columns: [], rows: [] })
+    setSession(null)
+    setFilterQuery('')
+    setTargetColumn('')
+    setProjectName('New project')
+    setSavedAt(null)
+    setHasEnteredWorkspace(true)
+    return true
+  }
 
   if (!workbookReady) {
     return (
@@ -4498,11 +5176,108 @@ function App() {
     )
   }
 
+  if (!hasEnteredWorkspace) {
+    return (
+      <>
+        <HomePage
+          projectName={projectName}
+          hasExistingProject={hasExistingProject}
+          rowCount={rows.length}
+          columnCount={columns.length}
+          savedAt={savedAt}
+          toast={toast}
+          onContinue={() => setHasEnteredWorkspace(true)}
+          onCreate={beginNewProject}
+          onOpen={() => projectInputRef.current?.click()}
+          onBrowseSamples={() => setSampleDataDialogOpen(true)}
+          onAnalyze={() => setDecisionGuideOpen(true)}
+          onImprove={() => setQualityStudioOpen(true)}
+          onVisualize={() => setGraphDialogOpen(true)}
+          onStartMethod={(method) => {
+            const methodActions: Record<string, string> = {
+              'Descriptive statistics': 'descriptiveStatistics',
+              'One-sample t-test': 'oneSampleT',
+              'Two-sample t-test': 'twoSampleT',
+              'Paired t-test': 'pairedT',
+              Correlation: 'correlation',
+              'Linear regression': 'linearRegression',
+              'One-way ANOVA': 'oneWayAnova',
+              'Nonparametric tests': 'nonparametricTests',
+              'Process capability': 'processCapability',
+              'Gage R&R': 'gageRr',
+              'Gage study': 'gageStudy',
+              'Attribute agreement': 'attributeAgreement',
+              'Control charts': 'subgroupControlChart',
+              'Acceptance sampling': 'acceptanceSampling',
+              'Quality toolkit': 'qualityStudio',
+              'Two-level factorial': 'twoLevelFactorial',
+              'Response surface': 'responseSurface',
+              'General linear model': 'generalLinearModel',
+              'Time series analysis': 'timeSeriesAnalysis',
+              'Survival analysis': 'survivalAnalysis',
+              'Power and sample size': 'powerSampleSize',
+            }
+            const action = methodActions[method]
+            if (action && beginNewProject()) showMenuAction(action)
+          }}
+        />
+        <input
+          ref={projectInputRef}
+          className="hidden-input"
+          type="file"
+          accept=".meanstat,.statlab,.json,application/json"
+          onChange={(event) => {
+            void openProject(event.target.files?.[0])
+            event.target.value = ''
+          }}
+        />
+        <SampleDataDialog
+          open={sampleDataDialogOpen}
+          datasets={sampleDatasets()}
+          language={language}
+          onOpenChange={setSampleDataDialogOpen}
+          onLoad={(dataset) => {
+            replaceData(dataset.columns, dataset.rows)
+            setProjectName(dataset.name)
+            setSession(null)
+            setHasEnteredWorkspace(true)
+          }}
+        />
+        <DecisionGuideDialog open={decisionGuideOpen} onOpenChange={setDecisionGuideOpen} />
+        <QualityStudioDialog
+          open={qualityStudioOpen}
+          language={language}
+          theme={theme}
+          onOpenChange={setQualityStudioOpen}
+        />
+        <GraphDialog
+          open={graphDialogOpen}
+          initialColumn={targetColumn}
+          numericColumns={numericColumns}
+          categoryColumns={categoryColumns}
+          language={language}
+          onOpenChange={setGraphDialogOpen}
+          onSubmit={(selection, addToDashboard) => {
+            void runGraphAnalysis(selection, addToDashboard)
+          }}
+        />
+      </>
+    )
+  }
+
   return (
     <div className="app-shell">
       <header className="topbar">
-        <a className="brand" href="#arbetsblad" aria-label="MeanStat home">
-          <span className="brand-mark">M</span>
+        <a
+          className="brand"
+          href="#home"
+          aria-label="MeanStat home"
+          onClick={(event) => {
+            event.preventDefault()
+            setHasEnteredWorkspace(false)
+          }}
+        >
+          <img className="brand-mark" src="/meanstat-icon.svg" alt="" />
           <span className="brand-name">
             Mean<span>Stat</span>
           </span>
@@ -4511,6 +5286,18 @@ function App() {
           <strong>{projectName}</strong>
           <span> / </span>
           {activeWorksheet ? worksheetName(activeWorksheet) : ''}
+        </div>
+        <div
+          className="topbar-workspace-status"
+          aria-label={language === 'sv' ? 'Arbetsboksstatus' : 'Workspace status'}
+        >
+          <span className="topbar-status-dot" />
+          <span>{language === 'sv' ? 'Lokalt sparad' : 'Saved locally'}</span>
+          {activeColumn && (
+            <span className="topbar-status-column">
+              {activeColumn.id} · {activeColumn.name}
+            </span>
+          )}
         </div>
         <div className="topbar-spacer" />
         <button
@@ -4626,7 +5413,7 @@ function App() {
           type="button"
           onClick={() => {
             insertRow(activeCell.row)
-            recordMacroAction({ type: 'add-row' })
+            recordMacroAction({ type: 'add-row', rowIndex: activeCell.row })
           }}
         >
           <Rows3 size={15} />
@@ -4644,7 +5431,7 @@ function App() {
           {t('addColumn')}
         </button>
         <div className="toolbar-spacer" />
-        <label className="language-button" htmlFor="analysis-column">
+        <label className="analysis-run-control" htmlFor="analysis-column">
           <Sigma size={13} />
           {language === 'sv' ? 'Kolumn' : 'Column'}
           <select
@@ -4660,7 +5447,11 @@ function App() {
             ))}
           </select>
         </label>
-        <button className="toolbar-button primary" type="button" onClick={() => void runAnalysis()}>
+        <button
+          className="toolbar-button primary analysis-run-button"
+          type="button"
+          onClick={() => void runAnalysis()}
+        >
           <BarChart3 size={15} />
           {t('run')}
         </button>
@@ -4762,6 +5553,23 @@ function App() {
                   ? `${rows.length} rader · ${columns.length} kolumner`
                   : `${rows.length} rows · ${columns.length} columns`}
               </p>
+              <div
+                className="sheet-health"
+                aria-label={language === 'sv' ? 'Datastatus' : 'Data status'}
+              >
+                <span>
+                  <strong>{numericColumns.length}</strong>{' '}
+                  {language === 'sv' ? 'numeriska' : 'numeric'}
+                </span>
+                <span>
+                  <strong>{categoryColumns.length}</strong>{' '}
+                  {language === 'sv' ? 'kategorier' : 'categories'}
+                </span>
+                <span>
+                  <strong>{validNumericCount}</strong>{' '}
+                  {language === 'sv' ? 'giltiga värden' : 'valid values'}
+                </span>
+              </div>
             </div>
             <div className="heading-actions">
               <button
@@ -4927,7 +5735,13 @@ function App() {
               </div>
             )}
           </div>
-          <div className="sheet-scroll" ref={scrollRef} onCopy={handleCopy} onPaste={handlePaste}>
+          <div
+            className="sheet-scroll"
+            ref={scrollRef}
+            onCopy={handleCopy}
+            onCut={handleCut}
+            onPaste={handlePaste}
+          >
             <table className="data-table" aria-label="Editable worksheet">
               <thead>
                 <tr>
@@ -5043,6 +5857,11 @@ function App() {
                               : ''
                           }`}
                           key={column.id}
+                          onMouseEnter={() => {
+                            if (isDraggingFill) {
+                              fillTargetRef.current = { row: rowIndex, column: columnIndex }
+                            }
+                          }}
                         >
                           <GridCell
                             key={`${rowIndex}-${column.id}-${row[column.id] ?? ''}`}
@@ -5074,6 +5893,26 @@ function App() {
                               })
                             }}
                           />
+                          {rowIndex === selectedBounds.lastRow &&
+                            columnIndex === selectedBounds.lastColumn &&
+                            !isDraggingFill && (
+                              <button
+                                className="fill-handle"
+                                type="button"
+                                aria-label={language === 'sv' ? 'Fyll markering' : 'Fill selection'}
+                                title={
+                                  language === 'sv'
+                                    ? 'Dra för att fylla celler'
+                                    : 'Drag to fill cells'
+                                }
+                                onMouseDown={(event) => {
+                                  event.preventDefault()
+                                  event.stopPropagation()
+                                  startFillDrag()
+                                }}
+                                onClick={(event) => event.preventDefault()}
+                              />
+                            )}
                         </td>
                       ))}
                     </tr>
@@ -5111,6 +5950,29 @@ function App() {
           <div className="session-title">
             <h2>{t('session')}</h2>
             <div className="session-title-actions">
+              {sessionHistory.length > 0 && (
+                <div
+                  className="session-view-toggle"
+                  aria-label={language === 'sv' ? 'Resultatvy' : 'Result view'}
+                >
+                  <button
+                    type="button"
+                    className={resultView === 'cards' ? 'active' : ''}
+                    aria-pressed={resultView === 'cards'}
+                    onClick={() => setResultView('cards')}
+                  >
+                    {language === 'sv' ? 'Kort' : 'Cards'}
+                  </button>
+                  <button
+                    type="button"
+                    className={resultView === 'compare' ? 'active' : ''}
+                    aria-pressed={resultView === 'compare'}
+                    onClick={() => setResultView('compare')}
+                  >
+                    {language === 'sv' ? 'Jämför' : 'Compare'}
+                  </button>
+                </div>
+              )}
               <span>
                 {language === 'sv'
                   ? `${sessionHistory.length} resultat`
@@ -5129,47 +5991,75 @@ function App() {
               )}
             </div>
           </div>
+          <div className="session-verification-strip">
+            <CircleHelp size={13} />
+            <span>
+              {language === 'sv'
+                ? 'Resultat markerade som ej verifierade ska jämföras med en referens före rapportering.'
+                : 'Results marked unverified should be compared with a reference before reporting.'}
+            </span>
+          </div>
+          {sessionHistory.length > 0 && (
+            <label className="toolbar-search session-history-search">
+              <Search size={14} aria-hidden="true" />
+              <input
+                type="search"
+                value={sessionSearchQuery}
+                onChange={(event) => setSessionSearchQuery(event.target.value)}
+                placeholder={language === 'sv' ? 'Sök resultat' : 'Search results'}
+                aria-label={language === 'sv' ? 'Sök analysresultat' : 'Search analysis results'}
+              />
+            </label>
+          )}
           {sessionHistory.length > 0 && (
             <nav
               className="session-history-list"
               aria-label={language === 'sv' ? 'Analysresultat' : 'Analysis history'}
             >
-              {sessionHistory.map((entry) => (
-                <div className="session-history-row" key={entry.id}>
-                  <button
-                    className={`session-history-select${entry.id === activeSessionId ? ' active' : ''}`}
-                    type="button"
-                    aria-current={entry.id === activeSessionId ? 'true' : undefined}
-                    onClick={() => activateSession(entry)}
-                  >
-                    <span>{entry.result.title}</span>
-                    <small>{entry.result.columnName}</small>
-                  </button>
-                  <input
-                    type="checkbox"
-                    checked={comparisonIds.includes(entry.id)}
-                    aria-label={`Compare ${entry.result.title}`}
-                    onChange={() =>
-                      setComparisonIds((current) =>
-                        current.includes(entry.id)
-                          ? current.filter((id) => id !== entry.id)
-                          : [...current, entry.id].slice(-6),
-                      )
-                    }
-                  />
-                  <button
-                    className="icon-button"
-                    type="button"
-                    aria-label={`${language === 'sv' ? 'Ta bort analys' : 'Remove analysis'}: ${entry.result.title}`}
-                    onClick={() => removeSession(entry.id)}
-                  >
-                    <Trash2 size={13} />
-                  </button>
-                </div>
-              ))}
+              {sessionHistory
+                .filter((entry) => {
+                  const query = sessionSearchQuery.trim().toLocaleLowerCase()
+                  if (!query) return true
+                  return `${entry.result.title} ${entry.result.columnName}`
+                    .toLocaleLowerCase()
+                    .includes(query)
+                })
+                .map((entry) => (
+                  <div className="session-history-row" key={entry.id}>
+                    <button
+                      className={`session-history-select${entry.id === activeSessionId ? ' active' : ''}`}
+                      type="button"
+                      aria-current={entry.id === activeSessionId ? 'true' : undefined}
+                      onClick={() => activateSession(entry)}
+                    >
+                      <span>{entry.result.title}</span>
+                      <small>{entry.result.columnName}</small>
+                    </button>
+                    <input
+                      type="checkbox"
+                      checked={comparisonIds.includes(entry.id)}
+                      aria-label={`Compare ${entry.result.title}`}
+                      onChange={() =>
+                        setComparisonIds((current) =>
+                          current.includes(entry.id)
+                            ? current.filter((id) => id !== entry.id)
+                            : [...current, entry.id].slice(-6),
+                        )
+                      }
+                    />
+                    <button
+                      className="icon-button"
+                      type="button"
+                      aria-label={`${language === 'sv' ? 'Ta bort analys' : 'Remove analysis'}: ${entry.result.title}`}
+                      onClick={() => removeSession(entry.id)}
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
+                ))}
             </nav>
           )}
-          {comparisonEntries.length >= 2 && (
+          {comparisonEntries.length >= 2 && resultView === 'compare' && (
             <section className="analysis-comparison" aria-label="Analysis comparison">
               <h3>Analysis comparison</h3>
               {comparisonWarning ? (
@@ -5257,3894 +6147,4526 @@ function App() {
             </section>
           )}
           {session ? (
-            <article className="session-entry">
-              <div className="session-time">
-                {session.createdAt.toLocaleTimeString(language === 'sv' ? 'sv-SE' : 'en-US', {
-                  hour: '2-digit',
-                  minute: '2-digit',
-                  second: '2-digit',
-                })}
-              </div>
-              <h3>
-                {session.title} · {session.columnName}
-              </h3>
-              <div className="unverified-label">
-                <CircleHelp size={12} />
-                {t('unverified')}
-              </div>
-              {session.summary && (
-                <div className="stat-grid">
-                  <div className="stat-cell">
-                    <span>Antal</span>
-                    <strong>{session.summary.count}</strong>
+            <div
+              className={
+                resultView === 'cards'
+                  ? 'session-result-grid'
+                  : 'session-result-grid session-result-grid-compare'
+              }
+            >
+              {resultView === 'cards' ? (
+                <article className="session-entry">
+                  <div className="session-time">
+                    {session.createdAt.toLocaleTimeString(language === 'sv' ? 'sv-SE' : 'en-US', {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                      second: '2-digit',
+                    })}
                   </div>
-                  <div className="stat-cell">
-                    <span>Mean</span>
-                    <strong>{formatValue(session.summary.mean)}</strong>
+                  <h3>
+                    {session.title} · {session.columnName}
+                  </h3>
+                  <div className="unverified-label">
+                    <CircleHelp size={12} />
+                    {t('unverified')}
                   </div>
-                  <div className="stat-cell">
-                    <span>Median</span>
-                    <strong>{formatValue(session.summary.median)}</strong>
-                  </div>
-                  <div className="stat-cell">
-                    <span>Std.avvikelse</span>
-                    <strong>{formatValue(session.summary.standardDeviation)}</strong>
-                  </div>
-                  <div className="stat-cell">
-                    <span>Varians</span>
-                    <strong>{formatValue(session.summary.variance)}</strong>
-                  </div>
-                  <div className="stat-cell">
-                    <span>Standardfel</span>
-                    <strong>{formatValue(session.summary.standardError)}</strong>
-                  </div>
-                  <div className="stat-cell">
-                    <span>Q1 · R-7</span>
-                    <strong>{formatValue(session.summary.firstQuartile)}</strong>
-                  </div>
-                  <div className="stat-cell">
-                    <span>Q3 · R-7</span>
-                    <strong>{formatValue(session.summary.thirdQuartile)}</strong>
-                  </div>
-                  <div className="stat-cell">
-                    <span>Variationsbredd</span>
-                    <strong>{formatValue(session.summary.range)}</strong>
-                  </div>
-                  <div className="stat-cell">
-                    <span>Minimum</span>
-                    <strong>{formatValue(session.summary.minimum)}</strong>
-                  </div>
-                  <div className="stat-cell">
-                    <span>Maximum</span>
-                    <strong>{formatValue(session.summary.maximum)}</strong>
-                  </div>
-                </div>
-              )}
-              {session.equivalence && (
-                <section className="t-test-result" aria-label="Equivalence test result">
-                  <h4>TOST equivalence test</h4>
-                  <div className="summary-grid">
-                    <div className="stat-cell">
-                      <span>Mode</span>
-                      <strong>{session.equivalence.mode}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>Difference</span>
-                      <strong>{formatValue(session.equivalence.difference)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>Lower bound</span>
-                      <strong>{formatValue(session.equivalence.lowerEquivalenceBound)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>Upper bound</span>
-                      <strong>{formatValue(session.equivalence.upperEquivalenceBound)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>Largest TOST p-value</span>
-                      <strong>{formatPValue(session.equivalence.pValue, language)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>Alpha</span>
-                      <strong>{formatValue(session.equivalence.alpha)}</strong>
-                    </div>
-                  </div>
-                  <p className="session-caption">
-                    {session.equivalence.equivalent
-                      ? 'The difference is within the equivalence bounds at the selected significance level.'
-                      : 'The difference is not demonstrated to be within the equivalence bounds.'}
-                  </p>
-                </section>
-              )}
-              {session.logisticRegression && (
-                <section className="t-test-result" aria-label="Logistic regression result">
-                  <h4>Logistic regression</h4>
-                  <div className="summary-grid">
-                    <div className="stat-cell">
-                      <span>Rows</span>
-                      <strong>{session.logisticRegression.count}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>Accuracy</span>
-                      <strong>{formatValue(session.logisticRegression.accuracy * 100)}%</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>McFadden R²</span>
-                      <strong>{formatValue(session.logisticRegression.rSquared)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>AUC</span>
-                      <strong>{formatValue(session.logisticRegression.auc)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>Converged</span>
-                      <strong>{session.logisticRegression.converged ? 'Yes' : 'No'}</strong>
-                    </div>
-                  </div>
-                </section>
-              )}
-              {session.poissonRegression && (
-                <section className="t-test-result" aria-label="Poisson regression result">
-                  <h4>Poisson regression</h4>
-                  <div className="summary-grid">
-                    <div className="stat-cell">
-                      <span>Rows</span>
-                      <strong>{session.poissonRegression.count}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>Deviance</span>
-                      <strong>{formatValue(session.poissonRegression.deviance)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>Pseudo R²</span>
-                      <strong>{formatValue(session.poissonRegression.pseudoRSquared)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>Converged</span>
-                      <strong>{session.poissonRegression.converged ? 'Yes' : 'No'}</strong>
-                    </div>
-                  </div>
-                </section>
-              )}
-              {session.pca && (
-                <section className="t-test-result" aria-label="PCA result">
-                  <h4>Principal component analysis</h4>
-                  <div className="summary-grid">
-                    <div className="stat-cell">
-                      <span>Rows</span>
-                      <strong>{session.pca.count}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>Variables</span>
-                      <strong>{session.pca.variables}</strong>
-                    </div>
-                    {session.pca.components.slice(0, 3).map((component, index) => (
-                      <div className="stat-cell" key={index}>
-                        <span>PC {index + 1}</span>
-                        <strong>{formatValue(component.proportion * 100)}%</strong>
+                  {session.summary && (
+                    <div className="stat-grid">
+                      <div className="stat-cell">
+                        <span>Antal</span>
+                        <strong>{session.summary.count}</strong>
                       </div>
-                    ))}
-                  </div>
-                </section>
-              )}
-              {session.kMeans && (
-                <section className="t-test-result" aria-label="K-means result">
-                  <h4>K-means clustering</h4>
-                  <div className="summary-grid">
-                    <div className="stat-cell">
-                      <span>Rows</span>
-                      <strong>{session.kMeans.count}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>Clusters</span>
-                      <strong>{session.kMeans.clusters}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>Iterations</span>
-                      <strong>{session.kMeans.iterations}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>Within SS</span>
-                      <strong>{formatValue(session.kMeans.withinClusterSumSquares)}</strong>
-                    </div>
-                  </div>
-                </section>
-              )}
-              {session.oneSampleT && (
-                <section
-                  className="t-test-result"
-                  aria-label={language === 'sv' ? 'Resultat från t-test' : 'T-test result'}
-                >
-                  <h4>
-                    {language === 'sv' ? 'Tvåsidigt test av medelvärde' : 'Two-sided mean test'}
-                  </h4>
-                  <div className="stat-grid t-test-grid">
-                    <div className="stat-cell">
-                      <span>t</span>
-                      <strong>{formatValue(session.oneSampleT.statistic)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>Frihetsgrader</span>
-                      <strong>{session.oneSampleT.degreesOfFreedom}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>p-value</span>
-                      <strong>{formatPValue(session.oneSampleT.pValue, language)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>H₀ mean</span>
-                      <strong>{formatValue(session.oneSampleT.hypothesizedMean)}</strong>
-                    </div>
-                  </div>
-                  <p className="session-caption">
-                    {100 * (1 - session.oneSampleT.alpha)} % KI: [
-                    {formatValue(session.oneSampleT.confidenceInterval[0])},{' '}
-                    {formatValue(session.oneSampleT.confidenceInterval[1])}]
-                  </p>
-                  <p className="session-conclusion">
-                    {language === 'sv'
-                      ? `Vid α = ${formatValue(session.oneSampleT.alpha)} ${session.oneSampleT.pValue < session.oneSampleT.alpha ? 'förkastas H₀; resultatet är statistiskt signifikant.' : 'kan H₀ inte förkastas; resultatet är inte statistiskt signifikant.'}`
-                      : `At α = ${formatValue(session.oneSampleT.alpha)} ${session.oneSampleT.pValue < session.oneSampleT.alpha ? 'reject H₀; the result is statistically significant.' : 'do not reject H₀; the result is not statistically significant.'}`}
-                  </p>
-                  <p className="session-caption">
-                    {language === 'sv'
-                      ? 'Antaganden: oberoende observationer och ungefär normal population vid små urval; antagandena har inte testats.'
-                      : 'Assumptions: independent observations and an approximately normal population for small samples; assumptions were not tested.'}
-                  </p>
-                </section>
-              )}
-              {session.oneSampleZ && (
-                <section
-                  className="t-test-result"
-                  aria-label={
-                    language === 'sv' ? '1-urvals Z-testresultat' : 'One-sample Z-test result'
-                  }
-                >
-                  <h4>
-                    {language === 'sv'
-                      ? 'Tvåsidigt 1-urvals Z-test'
-                      : 'Two-sided one-sample Z-test'}
-                  </h4>
-                  <div className="stat-grid t-test-grid">
-                    <div className="stat-cell">
-                      <span>z</span>
-                      <strong>{formatValue(session.oneSampleZ.statistic)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>n</span>
-                      <strong>{session.oneSampleZ.count}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>p-value</span>
-                      <strong>{formatPValue(session.oneSampleZ.pValue, language)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>Known σ</span>
-                      <strong>{formatValue(session.oneSampleZ.knownStandardDeviation)}</strong>
-                    </div>
-                  </div>
-                  <p className="session-caption">
-                    {100 * (1 - session.oneSampleZ.alpha)} % KI: [
-                    {formatValue(session.oneSampleZ.confidenceInterval[0])},{' '}
-                    {formatValue(session.oneSampleZ.confidenceInterval[1])}]
-                  </p>
-                  <p className="session-conclusion">
-                    {language === 'sv'
-                      ? `Vid α = ${formatValue(session.oneSampleZ.alpha)} ${session.oneSampleZ.pValue < session.oneSampleZ.alpha ? 'förkastas H₀; resultatet är statistiskt signifikant.' : 'kan H₀ inte förkastas; resultatet är inte statistiskt signifikant.'}`
-                      : `At α = ${formatValue(session.oneSampleZ.alpha)} ${session.oneSampleZ.pValue < session.oneSampleZ.alpha ? 'reject H₀; the result is statistically significant.' : 'do not reject H₀; the result is not statistically significant.'}`}
-                  </p>
-                  <p className="session-caption">
-                    {language === 'sv'
-                      ? 'Populationsstandardavvikelsen anges som känd. Oberoende och normalitet har inte testats.'
-                      : 'The population standard deviation is supplied as known. Independence and normality were not tested.'}
-                  </p>
-                </section>
-              )}
-              {session.twoSampleZ && (
-                <section
-                  className="t-test-result"
-                  aria-label={
-                    language === 'sv' ? '2-urvals Z-testresultat' : 'Two-sample Z-test result'
-                  }
-                >
-                  <h4>
-                    {language === 'sv'
-                      ? 'Tvåsidigt 2-urvals Z-test'
-                      : 'Two-sided two-sample Z-test'}
-                  </h4>
-                  <div className="stat-grid t-test-grid">
-                    <div className="stat-cell">
-                      <span>n₁ / n₂</span>
-                      <strong>
-                        {session.twoSampleZ.count1} / {session.twoSampleZ.count2}
-                      </strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>Mean difference</span>
-                      <strong>{formatValue(session.twoSampleZ.difference)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>z</span>
-                      <strong>{formatValue(session.twoSampleZ.statistic)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>p-value</span>
-                      <strong>{formatPValue(session.twoSampleZ.pValue, language)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>Known σ₁ / σ₂</span>
-                      <strong>
-                        {formatValue(session.twoSampleZ.knownStandardDeviation1)} /{' '}
-                        {formatValue(session.twoSampleZ.knownStandardDeviation2)}
-                      </strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>H₀ skillnad</span>
-                      <strong>{formatValue(session.twoSampleZ.hypothesizedDifference)}</strong>
-                    </div>
-                  </div>
-                  <p className="session-caption">
-                    {100 * (1 - session.twoSampleZ.alpha)} % KI för μ₁ − μ₂: [
-                    {formatValue(session.twoSampleZ.confidenceInterval[0])},{' '}
-                    {formatValue(session.twoSampleZ.confidenceInterval[1])}]
-                  </p>
-                  <p className="session-conclusion">
-                    {language === 'sv'
-                      ? `Vid α = ${formatValue(session.twoSampleZ.alpha)} ${session.twoSampleZ.pValue < session.twoSampleZ.alpha ? 'förkastas H₀; medelskillnaden är statistiskt signifikant.' : 'kan H₀ inte förkastas; medelskillnaden är inte statistiskt signifikant.'}`
-                      : `At α = ${formatValue(session.twoSampleZ.alpha)} ${session.twoSampleZ.pValue < session.twoSampleZ.alpha ? 'reject H₀; the mean difference is statistically significant.' : 'do not reject H₀; the mean difference is not statistically significant.'}`}
-                  </p>
-                  <p className="session-caption">
-                    {language === 'sv'
-                      ? 'Kända populationsstandardavvikelser används. Oberoende och normalitet har inte testats.'
-                      : 'Known population standard deviations are used. Independence and normality were not tested.'}
-                  </p>
-                </section>
-              )}
-              {session.twoSampleT && (
-                <section
-                  className="t-test-result"
-                  aria-label={language === 'sv' ? 'Welch t-testresultat' : 'Welch t-test result'}
-                >
-                  <h4>{language === 'sv' ? 'Welch tvåsidigt test' : 'Welch two-sided test'}</h4>
-                  <div className="stat-grid t-test-grid">
-                    <div className="stat-cell">
-                      <span>n₁ / n₂</span>
-                      <strong>
-                        {session.twoSampleT.count1} / {session.twoSampleT.count2}
-                      </strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>Mean difference</span>
-                      <strong>{formatValue(session.twoSampleT.difference)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>t</span>
-                      <strong>{formatValue(session.twoSampleT.statistic)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>Frihetsgrader</span>
-                      <strong>{formatValue(session.twoSampleT.degreesOfFreedom)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>p-value</span>
-                      <strong>{formatPValue(session.twoSampleT.pValue, language)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>H₀ skillnad</span>
-                      <strong>{formatValue(session.twoSampleT.hypothesizedDifference)}</strong>
-                    </div>
-                  </div>
-                  <p className="session-caption">
-                    {100 * (1 - session.twoSampleT.alpha)} % KI för μ₁ − μ₂: [
-                    {formatValue(session.twoSampleT.confidenceInterval[0])},{' '}
-                    {formatValue(session.twoSampleT.confidenceInterval[1])}]
-                  </p>
-                  <p className="session-conclusion">
-                    {language === 'sv'
-                      ? `Vid α = ${formatValue(session.twoSampleT.alpha)} ${session.twoSampleT.pValue < session.twoSampleT.alpha ? 'förkastas H₀; skillnaden är statistiskt signifikant.' : 'kan H₀ inte förkastas; skillnaden är inte statistiskt signifikant.'}`
-                      : `At α = ${formatValue(session.twoSampleT.alpha)} ${session.twoSampleT.pValue < session.twoSampleT.alpha ? 'reject H₀; the difference is statistically significant.' : 'do not reject H₀; the difference is not statistically significant.'}`}
-                  </p>
-                  <p className="session-caption">
-                    {language === 'sv'
-                      ? 'Welch-metoden kräver inte lika varianser. Oberoende och normalitetsantaganden har inte testats.'
-                      : 'Welch does not assume equal variances. Independence and normality assumptions were not tested.'}
-                  </p>
-                </section>
-              )}
-              {session.pairedT && (
-                <section
-                  className="t-test-result"
-                  aria-label={language === 'sv' ? 'Parat t-testresultat' : 'Paired t-test result'}
-                >
-                  <h4>{language === 'sv' ? 'Parat tvåsidigt test' : 'Paired two-sided test'}</h4>
-                  <div className="stat-grid t-test-grid">
-                    <div className="stat-cell">
-                      <span>Pair count</span>
-                      <strong>{session.pairedT.pairCount}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>Mean difference</span>
-                      <strong>{formatValue(session.pairedT.meanDifference)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>t</span>
-                      <strong>{formatValue(session.pairedT.statistic)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>Frihetsgrader</span>
-                      <strong>{session.pairedT.degreesOfFreedom}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>p-value</span>
-                      <strong>{formatPValue(session.pairedT.pValue, language)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>H₀ skillnad</span>
-                      <strong>{formatValue(session.pairedT.hypothesizedDifference)}</strong>
-                    </div>
-                  </div>
-                  <p className="session-caption">
-                    {100 * (1 - session.pairedT.alpha)} % KI för parade skillnader: [
-                    {formatValue(session.pairedT.confidenceInterval[0])},{' '}
-                    {formatValue(session.pairedT.confidenceInterval[1])}]
-                  </p>
-                  <p className="session-conclusion">
-                    {language === 'sv'
-                      ? `Vid α = ${formatValue(session.pairedT.alpha)} ${session.pairedT.pValue < session.pairedT.alpha ? 'förkastas H₀; medelskillnaden är statistiskt signifikant.' : 'kan H₀ inte förkastas; medelskillnaden är inte statistiskt signifikant.'}`
-                      : `At α = ${formatValue(session.pairedT.alpha)} ${session.pairedT.pValue < session.pairedT.alpha ? 'reject H₀; the mean difference is statistically significant.' : 'do not reject H₀; the mean difference is not statistically significant.'}`}
-                  </p>
-                  <p className="session-caption">
-                    {language === 'sv'
-                      ? 'Antaganden: oberoende par och ungefär normalfördelade differenser vid små urval; antagandena har inte testats.'
-                      : 'Assumptions: independent pairs and approximately normal differences for small samples; assumptions were not tested.'}
-                  </p>
-                </section>
-              )}
-              {session.oneProportion && (
-                <section
-                  className="t-test-result"
-                  aria-label={
-                    language === 'sv' ? '1-proportionstestresultat' : 'One-proportion test result'
-                  }
-                >
-                  <h4>
-                    {language === 'sv'
-                      ? 'Tvåsidigt 1-proportion Z-test'
-                      : 'Two-sided one-proportion Z-test'}
-                  </h4>
-                  <div className="stat-grid t-test-grid">
-                    <div className="stat-cell">
-                      <span>n</span>
-                      <strong>{session.oneProportion.count}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>Successes</span>
-                      <strong>{session.oneProportion.successes}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>Observerad andel</span>
-                      <strong>{formatValue(session.oneProportion.observedProportion)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>z</span>
-                      <strong>{formatValue(session.oneProportion.statistic)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>p-value</span>
-                      <strong>{formatPValue(session.oneProportion.pValue, language)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>H₀ proportion</span>
-                      <strong>{formatValue(session.oneProportion.hypothesizedProportion)}</strong>
-                    </div>
-                  </div>
-                  <p className="session-caption">
-                    {100 * (1 - session.oneProportion.alpha)} % Wilson-KI: [
-                    {formatValue(session.oneProportion.confidenceInterval[0])},{' '}
-                    {formatValue(session.oneProportion.confidenceInterval[1])}]
-                  </p>
-                  <p className="session-conclusion">
-                    {language === 'sv'
-                      ? `Vid α = ${formatValue(session.oneProportion.alpha)} ${session.oneProportion.pValue < session.oneProportion.alpha ? 'förkastas H₀; andelen skiljer sig statistiskt signifikant från p₀.' : 'kan H₀ inte förkastas; ingen statistiskt signifikant skillnad från p₀ visas.'}`
-                      : `At α = ${formatValue(session.oneProportion.alpha)} ${session.oneProportion.pValue < session.oneProportion.alpha ? 'reject H₀; the proportion differs significantly from p₀.' : 'do not reject H₀; no significant difference from p₀ is shown.'}`}
-                  </p>
-                  <p className="session-caption">
-                    {language === 'sv'
-                      ? `Normalapproximation; Expected under H₀: ${formatValue(session.oneProportion.expectedSuccesses)} framgångar och ${formatValue(session.oneProportion.expectedFailures)} failures. Små förväntade antal kan försämra approximationen.`
-                      : `Normal approximation; expected under H₀: ${formatValue(session.oneProportion.expectedSuccesses)} successes and ${formatValue(session.oneProportion.expectedFailures)} failures. Small expected counts can reduce accuracy.`}
-                  </p>
-                </section>
-              )}
-              {session.twoProportions && (
-                <section
-                  className="t-test-result"
-                  aria-label={
-                    language === 'sv' ? '2-proportionstestresultat' : 'Two-proportion test result'
-                  }
-                >
-                  <h4>
-                    {language === 'sv'
-                      ? 'Tvåsidigt 2-proportion Z-test'
-                      : 'Two-sided two-proportion Z-test'}
-                  </h4>
-                  <div className="stat-grid t-test-grid">
-                    <div className="stat-cell">
-                      <span>n₁ / n₂</span>
-                      <strong>
-                        {session.twoProportions.count1} / {session.twoProportions.count2}
-                      </strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>Proportion p₁</span>
-                      <strong>{formatValue(session.twoProportions.proportion1)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>Proportion p₂</span>
-                      <strong>{formatValue(session.twoProportions.proportion2)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>Proportionsskillnad</span>
-                      <strong>{formatValue(session.twoProportions.difference)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>z</span>
-                      <strong>{formatValue(session.twoProportions.statistic)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>p-value</span>
-                      <strong>{formatPValue(session.twoProportions.pValue, language)}</strong>
-                    </div>
-                  </div>
-                  <p className="session-caption">
-                    {100 * (1 - session.twoProportions.alpha)} % Newcombe-Wilson-KI för p₁ − p₂: [
-                    {formatValue(session.twoProportions.confidenceInterval[0])},{' '}
-                    {formatValue(session.twoProportions.confidenceInterval[1])}]
-                  </p>
-                  <p className="session-conclusion">
-                    {language === 'sv'
-                      ? `Vid α = ${formatValue(session.twoProportions.alpha)} ${session.twoProportions.pValue < session.twoProportions.alpha ? 'förkastas H₀; andelarna skiljer sig statistiskt signifikant.' : 'kan H₀ inte förkastas; ingen statistiskt signifikant skillnad visas.'}`
-                      : `At α = ${formatValue(session.twoProportions.alpha)} ${session.twoProportions.pValue < session.twoProportions.alpha ? 'reject H₀; the proportions differ significantly.' : 'do not reject H₀; no significant difference is shown.'}`}
-                  </p>
-                  <p className="session-caption">
-                    {language === 'sv'
-                      ? `Oberoende grupper antas. Poolat under H₀: Expected antal framgångar/failures ${formatValue(session.twoProportions.expectedSuccesses1)}/${formatValue(session.twoProportions.expectedFailures1)} och ${formatValue(session.twoProportions.expectedSuccesses2)}/${formatValue(session.twoProportions.expectedFailures2)}. Små förväntade antal kan försämra normalapproximationen.`
-                      : `Independent groups are assumed. Pooled under H₀: expected successes/failures ${formatValue(session.twoProportions.expectedSuccesses1)}/${formatValue(session.twoProportions.expectedFailures1)} and ${formatValue(session.twoProportions.expectedSuccesses2)}/${formatValue(session.twoProportions.expectedFailures2)}. Small expected counts can reduce normal-approximation accuracy.`}
-                  </p>
-                </section>
-              )}
-              {session.correlation && (
-                <section
-                  className="t-test-result"
-                  aria-label={language === 'sv' ? 'Korrelationsresultat' : 'Correlation results'}
-                >
-                  <h4>{language === 'sv' ? 'Pearsons korrelation' : 'Pearson correlation'}</h4>
-                  <div className="stat-grid t-test-grid">
-                    <div className="stat-cell">
-                      <span>Kompletta par</span>
-                      <strong>{session.correlation.count}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>Pearsons r</span>
-                      <strong>{formatValue(session.correlation.correlation)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>Covariance</span>
-                      <strong>{formatValue(session.correlation.covariance)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>t</span>
-                      <strong>{formatValue(session.correlation.statistic)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>Frihetsgrader</span>
-                      <strong>{session.correlation.degreesOfFreedom}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>p-value</span>
-                      <strong>{formatPValue(session.correlation.pValue, language)}</strong>
-                    </div>
-                  </div>
-                  <p className="session-caption">
-                    {100 * (1 - session.correlation.alpha)} % Fisher-z-KI för r: [
-                    {formatValue(session.correlation.confidenceInterval[0])},{' '}
-                    {formatValue(session.correlation.confidenceInterval[1])}]
-                  </p>
-                  <p className="session-conclusion">
-                    {language === 'sv'
-                      ? `Vid α = ${formatValue(session.correlation.alpha)} ${session.correlation.pValue < session.correlation.alpha ? 'förkastas H₀: ρ = 0; korrelationen är statistiskt signifikant.' : 'kan H₀: ρ = 0 inte förkastas.'}`
-                      : `At α = ${formatValue(session.correlation.alpha)} ${session.correlation.pValue < session.correlation.alpha ? 'reject H₀: ρ = 0; the correlation is statistically significant.' : 'do not reject H₀: ρ = 0.'}`}
-                  </p>
-                  <p className="session-caption">
-                    {language === 'sv'
-                      ? 'Pearson mäter linjärt samband. Oberoende par, linearitet och avsaknad av starka avvikare har inte testats.'
-                      : 'Pearson measures linear association. Independent pairs, linearity, and absence of strong outliers were not tested.'}
-                  </p>
-                </section>
-              )}
-              {session.oneSamplePoissonRate && (
-                <section
-                  className="t-test-result"
-                  aria-label={
-                    language === 'sv' ? 'Poisson-hastighetsresultat' : 'Poisson rate result'
-                  }
-                >
-                  <h4>
-                    {language === 'sv'
-                      ? 'Tvåsidigt Poisson-hastighetstest'
-                      : 'Two-sided Poisson rate test'}
-                  </h4>
-                  <div className="stat-grid t-test-grid">
-                    <div className="stat-cell">
-                      <span>Observationer</span>
-                      <strong>{session.oneSamplePoissonRate.observationCount}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>Events</span>
-                      <strong>{session.oneSamplePoissonRate.eventCount}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>Total exponering</span>
-                      <strong>{formatValue(session.oneSamplePoissonRate.totalExposure)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>Observerad hastighet</span>
-                      <strong>{formatValue(session.oneSamplePoissonRate.observedRate)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>z</span>
-                      <strong>{formatValue(session.oneSamplePoissonRate.statistic)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>p-value</span>
-                      <strong>{formatPValue(session.oneSamplePoissonRate.pValue, language)}</strong>
-                    </div>
-                  </div>
-                  <p className="session-caption">
-                    {100 * (1 - session.oneSamplePoissonRate.alpha)} % Garwood-KI: [
-                    {formatValue(session.oneSamplePoissonRate.confidenceInterval[0])},{' '}
-                    {formatValue(session.oneSamplePoissonRate.confidenceInterval[1])}]
-                  </p>
-                  <p className="session-conclusion">
-                    {language === 'sv'
-                      ? `Vid α = ${formatValue(session.oneSamplePoissonRate.alpha)} ${session.oneSamplePoissonRate.pValue < session.oneSamplePoissonRate.alpha ? 'förkastas H₀; hastigheten skiljer sig statistiskt signifikant från λ₀.' : 'kan H₀ inte förkastas; ingen statistiskt signifikant skillnad från λ₀ visas.'}`
-                      : `At α = ${formatValue(session.oneSamplePoissonRate.alpha)} ${session.oneSamplePoissonRate.pValue < session.oneSamplePoissonRate.alpha ? 'reject H₀; the rate differs significantly from λ₀.' : 'do not reject H₀; no significant difference from λ₀ is shown.'}`}
-                  </p>
-                  <p className="session-caption">
-                    {language === 'sv'
-                      ? `Poisson-scoretest med normalapproximation. Förväntade händelser under H₀: ${formatValue(session.oneSamplePoissonRate.expectedEvents)}. Oberoende och konstant hastighet har inte testats.`
-                      : `Poisson score test with normal approximation. Expected events under H₀: ${formatValue(session.oneSamplePoissonRate.expectedEvents)}. Independence and constant-rate assumptions were not tested.`}
-                  </p>
-                </section>
-              )}
-              {session.twoSamplePoissonRate && (
-                <section
-                  className="t-test-result"
-                  aria-label={language === 'sv' ? 'Två Poisson-hastigheter' : 'Two Poisson rates'}
-                >
-                  <h4>
-                    {language === 'sv'
-                      ? 'Tvåsidigt 2-urvals Poisson-test'
-                      : 'Two-sample Poisson rate test'}
-                  </h4>
-                  <div className="stat-grid t-test-grid">
-                    <div className="stat-cell">
-                      <span>Events 1 / 2</span>
-                      <strong>
-                        {session.twoSamplePoissonRate.eventCount1} /{' '}
-                        {session.twoSamplePoissonRate.eventCount2}
-                      </strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>Exponering 1 / 2</span>
-                      <strong>
-                        {formatValue(session.twoSamplePoissonRate.totalExposure1)} /{' '}
-                        {formatValue(session.twoSamplePoissonRate.totalExposure2)}
-                      </strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>Hastighet 1 / 2</span>
-                      <strong>
-                        {formatValue(session.twoSamplePoissonRate.rate1)} /{' '}
-                        {formatValue(session.twoSamplePoissonRate.rate2)}
-                      </strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>Skillnad</span>
-                      <strong>{formatValue(session.twoSamplePoissonRate.difference)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>z</span>
-                      <strong>{formatValue(session.twoSamplePoissonRate.statistic)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>p-value</span>
-                      <strong>{formatPValue(session.twoSamplePoissonRate.pValue, language)}</strong>
-                    </div>
-                  </div>
-                  <p className="session-caption">
-                    {100 * (1 - session.twoSamplePoissonRate.alpha)} % KI för hastighetsskillnad: [
-                    {formatValue(session.twoSamplePoissonRate.confidenceInterval[0])},{' '}
-                    {formatValue(session.twoSamplePoissonRate.confidenceInterval[1])}]
-                  </p>
-                  <p className="session-conclusion">
-                    {language === 'sv'
-                      ? `Vid α = ${formatValue(session.twoSamplePoissonRate.alpha)} ${session.twoSamplePoissonRate.pValue < session.twoSamplePoissonRate.alpha ? 'förkastas H₀; hastigheterna skiljer sig statistiskt signifikant.' : 'kan H₀ inte förkastas; ingen statistiskt signifikant skillnad visas.'}`
-                      : `At α = ${formatValue(session.twoSamplePoissonRate.alpha)} ${session.twoSamplePoissonRate.pValue < session.twoSamplePoissonRate.alpha ? 'reject H₀; the rates differ significantly.' : 'do not reject H₀; no significant difference is shown.'}`}
-                  </p>
-                  <p className="session-caption">
-                    {language === 'sv'
-                      ? `Oberoende grupper antas. Poolat under H₀: Expected ${formatValue(session.twoSamplePoissonRate.expectedEvents1)} respektive ${formatValue(session.twoSamplePoissonRate.expectedEvents2)} händelser. Normalapproximationens precision beror på antal händelser.`
-                      : `Independent groups are assumed. Pooled under H₀: expected ${formatValue(session.twoSamplePoissonRate.expectedEvents1)} and ${formatValue(session.twoSamplePoissonRate.expectedEvents2)} events. Normal-approximation accuracy depends on event counts.`}
-                  </p>
-                </section>
-              )}
-              {session.varianceComparison && (
-                <section
-                  className="t-test-result"
-                  aria-label={language === 'sv' ? 'Variansjämförelser' : 'Variance comparisons'}
-                >
-                  <h4>{language === 'sv' ? 'Jämförelse av varianser' : 'Compare variances'}</h4>
-                  <div className="stat-grid t-test-grid">
-                    <div className="stat-cell">
-                      <span>s₁² / s₂²</span>
-                      <strong>
-                        {formatValue(session.varianceComparison.variance1)} /{' '}
-                        {formatValue(session.varianceComparison.variance2)}
-                      </strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>F ({session.varianceComparison.fDegreesOfFreedom.join(', ')})</span>
-                      <strong>{formatValue(session.varianceComparison.fStatistic)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>F p-value</span>
-                      <strong>{formatPValue(session.varianceComparison.fPValue, language)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>Bartlett χ²</span>
-                      <strong>{formatValue(session.varianceComparison.bartlettStatistic)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>Bartlett p</span>
-                      <strong>
-                        {formatPValue(session.varianceComparison.bartlettPValue, language)}
-                      </strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>Levene F</span>
-                      <strong>{formatValue(session.varianceComparison.leveneStatistic)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>Levene p</span>
-                      <strong>
-                        {formatPValue(session.varianceComparison.levenePValue, language)}
-                      </strong>
-                    </div>
-                  </div>
-                  <p className="session-caption">
-                    {language === 'sv'
-                      ? `F- och Bartlett-test förutsätter normalfördelning; median-Levene är robustare. p-valuen jämförs med α = ${formatValue(session.varianceComparison.alpha)}. Normalitet har inte testats.`
-                      : `F and Bartlett tests assume normality; median-centered Levene is more robust. p-values are compared with α = ${formatValue(session.varianceComparison.alpha)}. Normality was not tested.`}
-                  </p>
-                </section>
-              )}
-              {session.oneWayAnova && (
-                <section
-                  className="t-test-result"
-                  aria-label={language === 'sv' ? 'Envägs-ANOVA-resultat' : 'One-way ANOVA result'}
-                >
-                  <h4>{language === 'sv' ? 'Envägs-ANOVA' : 'One-way ANOVA'}</h4>
-                  <div className="stat-grid t-test-grid">
-                    <div className="stat-cell">
-                      <span>{language === 'sv' ? 'Grupper' : 'Groups'}</span>
-                      <strong>{session.oneWayAnova.groupCount}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>
-                        F ({session.oneWayAnova.betweenGroupDegreesOfFreedom},{' '}
-                        {session.oneWayAnova.withinGroupDegreesOfFreedom})
-                      </span>
-                      <strong>{formatValue(session.oneWayAnova.fStatistic)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>p-value</span>
-                      <strong>{formatPValue(session.oneWayAnova.pValue, language)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>η²</span>
-                      <strong>{formatValue(session.oneWayAnova.etaSquared)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>ω²</span>
-                      <strong>{formatValue(session.oneWayAnova.omegaSquared)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>α</span>
-                      <strong>{formatValue(session.oneWayAnova.alpha)}</strong>
-                    </div>
-                  </div>
-                  <div className="contingency-scroll">
-                    <table className="contingency-table">
-                      <thead>
-                        <tr>
-                          <th scope="col">{language === 'sv' ? 'Variationskälla' : 'Source'}</th>
-                          <th scope="col">SS</th>
-                          <th scope="col">df</th>
-                          <th scope="col">MS</th>
-                          <th scope="col">F</th>
-                          <th scope="col">p</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        <tr>
-                          <th scope="row">
-                            {language === 'sv' ? 'Mellan grupper' : 'Between groups'}
-                          </th>
-                          <td>{formatValue(session.oneWayAnova.betweenGroupSumSquares)}</td>
-                          <td>{session.oneWayAnova.betweenGroupDegreesOfFreedom}</td>
-                          <td>{formatValue(session.oneWayAnova.betweenGroupMeanSquare)}</td>
-                          <td>{formatValue(session.oneWayAnova.fStatistic)}</td>
-                          <td>{formatPValue(session.oneWayAnova.pValue, language)}</td>
-                        </tr>
-                        <tr>
-                          <th scope="row">
-                            {language === 'sv' ? 'Inom grupper' : 'Within groups'}
-                          </th>
-                          <td>{formatValue(session.oneWayAnova.withinGroupSumSquares)}</td>
-                          <td>{session.oneWayAnova.withinGroupDegreesOfFreedom}</td>
-                          <td>{formatValue(session.oneWayAnova.withinGroupMeanSquare)}</td>
-                          <td />
-                          <td />
-                        </tr>
-                        <tr>
-                          <th scope="row">{language === 'sv' ? 'Totalt' : 'Total'}</th>
-                          <td>{formatValue(session.oneWayAnova.totalSumSquares)}</td>
-                          <td>{session.oneWayAnova.count - 1}</td>
-                          <td />
-                          <td />
-                          <td />
-                        </tr>
-                      </tbody>
-                    </table>
-                  </div>
-                  <div className="contingency-scroll">
-                    <table className="contingency-table">
-                      <thead>
-                        <tr>
-                          <th scope="col">{language === 'sv' ? 'Grupp' : 'Group'}</th>
-                          <th scope="col">n</th>
-                          <th scope="col">{language === 'sv' ? 'Medel' : 'Mean'}</th>
-                          <th scope="col">s</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {session.oneWayAnova.groups.map((group) => (
-                          <tr key={group.group}>
-                            <th scope="row">{group.group}</th>
-                            <td>{group.count}</td>
-                            <td>{formatValue(group.mean)}</td>
-                            <td>{formatValue(group.standardDeviation)}</td>
-                          </tr>
+                      <div className="stat-cell">
+                        <span>Mean</span>
+                        <strong>{formatValue(session.summary.mean)}</strong>
+                      </div>
+                      <div className="stat-cell">
+                        <span>Median</span>
+                        <strong>{formatValue(session.summary.median)}</strong>
+                      </div>
+                      <div className="stat-cell">
+                        <span>Std.avvikelse</span>
+                        <strong>{formatValue(session.summary.standardDeviation)}</strong>
+                      </div>
+                      <div className="stat-cell">
+                        <span>Varians</span>
+                        <strong>{formatValue(session.summary.variance)}</strong>
+                      </div>
+                      <div className="stat-cell">
+                        <span>Standardfel</span>
+                        <strong>{formatValue(session.summary.standardError)}</strong>
+                      </div>
+                      <div className="stat-cell">
+                        <span>Q1 · R-7</span>
+                        <strong>{formatValue(session.summary.firstQuartile)}</strong>
+                      </div>
+                      <div className="stat-cell">
+                        <span>Q3 · R-7</span>
+                        <strong>{formatValue(session.summary.thirdQuartile)}</strong>
+                      </div>
+                      <div className="stat-cell">
+                        <span>Variationsbredd</span>
+                        <strong>{formatValue(session.summary.range)}</strong>
+                      </div>
+                      <div className="stat-cell">
+                        <span>Minimum</span>
+                        <strong>{formatValue(session.summary.minimum)}</strong>
+                      </div>
+                      <div className="stat-cell">
+                        <span>Maximum</span>
+                        <strong>{formatValue(session.summary.maximum)}</strong>
+                      </div>
+                    </div>
+                  )}
+                  {session.equivalence && (
+                    <section className="t-test-result" aria-label="Equivalence test result">
+                      <h4>TOST equivalence test</h4>
+                      <div className="summary-grid">
+                        <div className="stat-cell">
+                          <span>Mode</span>
+                          <strong>{session.equivalence.mode}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Difference</span>
+                          <strong>{formatValue(session.equivalence.difference)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Lower bound</span>
+                          <strong>{formatValue(session.equivalence.lowerEquivalenceBound)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Upper bound</span>
+                          <strong>{formatValue(session.equivalence.upperEquivalenceBound)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Largest TOST p-value</span>
+                          <strong>{formatPValue(session.equivalence.pValue, language)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Alpha</span>
+                          <strong>{formatValue(session.equivalence.alpha)}</strong>
+                        </div>
+                      </div>
+                      <p className="session-caption">
+                        {session.equivalence.equivalent
+                          ? 'The difference is within the equivalence bounds at the selected significance level.'
+                          : 'The difference is not demonstrated to be within the equivalence bounds.'}
+                      </p>
+                    </section>
+                  )}
+                  {session.logisticRegression && (
+                    <section className="t-test-result" aria-label="Logistic regression result">
+                      <h4>Logistic regression</h4>
+                      <div className="summary-grid">
+                        <div className="stat-cell">
+                          <span>Rows</span>
+                          <strong>{session.logisticRegression.count}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Accuracy</span>
+                          <strong>{formatValue(session.logisticRegression.accuracy * 100)}%</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>McFadden R²</span>
+                          <strong>{formatValue(session.logisticRegression.rSquared)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>AUC</span>
+                          <strong>{formatValue(session.logisticRegression.auc)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Converged</span>
+                          <strong>{session.logisticRegression.converged ? 'Yes' : 'No'}</strong>
+                        </div>
+                      </div>
+                    </section>
+                  )}
+                  {session.poissonRegression && (
+                    <section className="t-test-result" aria-label="Poisson regression result">
+                      <h4>Poisson regression</h4>
+                      <div className="summary-grid">
+                        <div className="stat-cell">
+                          <span>Rows</span>
+                          <strong>{session.poissonRegression.count}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Deviance</span>
+                          <strong>{formatValue(session.poissonRegression.deviance)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Pseudo R²</span>
+                          <strong>{formatValue(session.poissonRegression.pseudoRSquared)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Converged</span>
+                          <strong>{session.poissonRegression.converged ? 'Yes' : 'No'}</strong>
+                        </div>
+                      </div>
+                    </section>
+                  )}
+                  {session.pca && (
+                    <section className="t-test-result" aria-label="PCA result">
+                      <h4>Principal component analysis</h4>
+                      <div className="summary-grid">
+                        <div className="stat-cell">
+                          <span>Rows</span>
+                          <strong>{session.pca.count}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Variables</span>
+                          <strong>{session.pca.variables}</strong>
+                        </div>
+                        {session.pca.components.slice(0, 3).map((component, index) => (
+                          <div className="stat-cell" key={index}>
+                            <span>PC {index + 1}</span>
+                            <strong>{formatValue(component.proportion * 100)}%</strong>
+                          </div>
                         ))}
-                      </tbody>
-                    </table>
-                  </div>
-                  <h4>
-                    {language === 'sv'
-                      ? 'Tukey-Kramer parjämförelser'
-                      : 'Tukey-Kramer pairwise comparisons'}
-                  </h4>
-                  <div className="contingency-scroll">
-                    <table className="contingency-table">
-                      <thead>
-                        <tr>
-                          <th scope="col">{language === 'sv' ? 'Jämförelse' : 'Comparison'}</th>
-                          <th scope="col">
-                            {language === 'sv' ? 'Mean difference' : 'Mean difference'}
-                          </th>
-                          <th scope="col">q</th>
-                          <th scope="col">{language === 'sv' ? 'Justerat p' : 'Adjusted p'}</th>
-                          <th scope="col">{language === 'sv' ? 'KI' : 'CI'}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {session.oneWayAnova.pairwise.map((pair) => (
-                          <tr key={`${pair.group1}-${pair.group2}`}>
-                            <th scope="row">
-                              {pair.group1} − {pair.group2}
-                            </th>
-                            <td>{formatValue(pair.meanDifference)}</td>
-                            <td>{formatValue(pair.qStatistic)}</td>
-                            <td>{formatPValue(pair.adjustedPValue, language)}</td>
-                            <td>
-                              {formatValue(pair.confidenceInterval[0])} to{' '}
-                              {formatValue(pair.confidenceInterval[1])}
-                            </td>
-                          </tr>
+                      </div>
+                    </section>
+                  )}
+                  {session.kMeans && (
+                    <section className="t-test-result" aria-label="K-means result">
+                      <h4>K-means clustering</h4>
+                      <div className="summary-grid">
+                        <div className="stat-cell">
+                          <span>Rows</span>
+                          <strong>{session.kMeans.count}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Clusters</span>
+                          <strong>{session.kMeans.clusters}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Iterations</span>
+                          <strong>{session.kMeans.iterations}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Within SS</span>
+                          <strong>{formatValue(session.kMeans.withinClusterSumSquares)}</strong>
+                        </div>
+                      </div>
+                    </section>
+                  )}
+                  {session.factorAnalysis && (
+                    <section className="t-test-result" aria-label="Factor analysis result">
+                      <h4>Factor analysis</h4>
+                      <div className="summary-grid">
+                        <div className="stat-cell">
+                          <span>Factors</span>
+                          <strong>{session.factorAnalysis.factorCount}</strong>
+                        </div>
+                        {session.factorAnalysis.eigenvalues.slice(0, 4).map((value, index) => (
+                          <div className="stat-cell" key={index}>
+                            <span>Eigenvalue {index + 1}</span>
+                            <strong>{formatValue(value)}</strong>
+                          </div>
                         ))}
-                      </tbody>
-                    </table>
-                  </div>
-                  <p className="session-caption">
-                    {language === 'sv'
-                      ? 'Tukey-Kramer använder numerisk integrering av studentized-range-fördelningen. Normalitet, oberoende och lika varians har inte testats; kontrollera särskilt små grupper och extrema residualer.'
-                      : 'Tukey-Kramer uses numerical integration of the studentized-range distribution. Normality, independence, and equal variance were not tested; inspect small groups and extreme residuals.'}
-                  </p>
-                </section>
-              )}
-              {session.twoLevelFactorial && (
-                <section
-                  className="t-test-result"
-                  aria-label={language === 'sv' ? 'DOE-resultat' : 'DOE result'}
-                >
-                  <h4>
-                    {language === 'sv' ? '2-nivåers faktorförsök' : 'Two-level factorial DOE'}
-                  </h4>
-                  <div className="stat-grid t-test-grid">
-                    <div className="stat-cell">
-                      <span>{language === 'sv' ? 'Körningar' : 'Runs'}</span>
-                      <strong>{session.twoLevelFactorial.count}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>{language === 'sv' ? 'Faktorer' : 'Factors'}</span>
-                      <strong>{session.twoLevelFactorial.factorCount}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>R²</span>
-                      <strong>{formatValue(session.twoLevelFactorial.rSquared)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>{language === 'sv' ? 'Fel-df' : 'Error df'}</span>
-                      <strong>{session.twoLevelFactorial.errorDegreesOfFreedom}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>α</span>
-                      <strong>{formatValue(session.twoLevelFactorial.alpha)}</strong>
-                    </div>
-                  </div>
-                  <div className="contingency-scroll">
-                    <table className="contingency-table">
-                      <thead>
-                        <tr>
-                          <th scope="col">Term</th>
-                          <th scope="col">{language === 'sv' ? 'Koefficient' : 'Coefficient'}</th>
-                          <th scope="col">{language === 'sv' ? 'Effekt' : 'Effect'}</th>
-                          <th scope="col">SS</th>
-                          <th scope="col">F</th>
-                          <th scope="col">p</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {session.twoLevelFactorial.effects.map((effect) => (
-                          <tr key={effect.term}>
-                            <th scope="row">{effect.term}</th>
-                            <td>{formatValue(effect.coefficient)}</td>
-                            <td>{formatValue(effect.effect)}</td>
-                            <td>{formatValue(effect.sumSquares)}</td>
-                            <td>{formatValue(effect.fStatistic)}</td>
-                            <td>{formatPValue(effect.pValue, language)}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                  <p className="session-caption">
-                    {language === 'sv'
-                      ? `Fullfaktoriell ortogonal modell; fel-MS ${formatValue(session.twoLevelFactorial.errorMeanSquare)}. Resultaten är inte oberoende referensverifierade.`
-                      : `Orthogonal full-factorial model; error MS ${formatValue(session.twoLevelFactorial.errorMeanSquare)}. Results are not independently reference-verified.`}
-                  </p>
-                </section>
-              )}
-              {session.twoWayAnova && (
-                <section
-                  className="t-test-result"
-                  aria-label={language === 'sv' ? 'Tvåvägs-ANOVA-resultat' : 'Two-way ANOVA result'}
-                >
-                  <h4>{language === 'sv' ? 'Tvåvägs-ANOVA' : 'Two-way ANOVA'}</h4>
-                  <div className="stat-grid t-test-grid">
-                    <div className="stat-cell">
-                      <span>{language === 'sv' ? 'Observationer' : 'Observations'}</span>
-                      <strong>{session.twoWayAnova.count}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>{session.twoWayAnova.factor1Name}</span>
-                      <strong>{session.twoWayAnova.factor1Levels.length}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>{session.twoWayAnova.factor2Name}</span>
-                      <strong>{session.twoWayAnova.factor2Levels.length}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>{language === 'sv' ? 'Replikat/cell' : 'Replicates/cell'}</span>
-                      <strong>{session.twoWayAnova.replicateCount}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>{language === 'sv' ? 'Fel-MS' : 'Error MS'}</span>
-                      <strong>{formatValue(session.twoWayAnova.errorMeanSquare)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>α</span>
-                      <strong>{formatValue(session.twoWayAnova.alpha)}</strong>
-                    </div>
-                  </div>
-                  <div className="contingency-scroll">
-                    <table className="contingency-table">
-                      <thead>
-                        <tr>
-                          <th scope="col">{language === 'sv' ? 'Variationskälla' : 'Source'}</th>
-                          <th scope="col">SS</th>
-                          <th scope="col">df</th>
-                          <th scope="col">MS</th>
-                          <th scope="col">F</th>
-                          <th scope="col">p</th>
-                          <th scope="col">{language === 'sv' ? 'η² partiell' : 'Partial η²'}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {session.twoWayAnova.table.map((row) => {
-                          const source = {
-                            factor1: session.twoWayAnova!.factor1Name,
-                            factor2: session.twoWayAnova!.factor2Name,
-                            interaction: `${session.twoWayAnova!.factor1Name} × ${session.twoWayAnova!.factor2Name}`,
-                            error: language === 'sv' ? 'Fel' : 'Error',
-                            total: language === 'sv' ? 'Totalt' : 'Total',
-                          }[row.source]
-                          return (
-                            <tr key={row.source}>
-                              <th scope="row">{source}</th>
-                              <td>{formatValue(row.sumSquares)}</td>
-                              <td>{row.degreesOfFreedom}</td>
-                              <td>{row.meanSquare === null ? '' : formatValue(row.meanSquare)}</td>
-                              <td>{row.fStatistic === null ? '' : formatValue(row.fStatistic)}</td>
-                              <td>
-                                {row.pValue === null ? '' : formatPValue(row.pValue, language)}
-                              </td>
-                              <td>
-                                {row.partialEtaSquared === null
-                                  ? ''
-                                  : formatValue(row.partialEtaSquared)}
-                              </td>
+                      </div>
+                    </section>
+                  )}
+                  {session.hierarchicalClusters && (
+                    <section className="t-test-result" aria-label="Hierarchical clustering result">
+                      <h4>Hierarchical clustering</h4>
+                      <div className="contingency-scroll">
+                        <table className="contingency-table">
+                          <thead>
+                            <tr>
+                              <th>Cluster</th>
+                              <th>Members</th>
+                              <th>Distance</th>
                             </tr>
-                          )
-                        })}
-                      </tbody>
-                    </table>
-                  </div>
-                  <div className="contingency-scroll">
-                    <table className="contingency-table">
-                      <thead>
-                        <tr>
-                          <th scope="col">{session.twoWayAnova.factor1Name}</th>
-                          <th scope="col">{session.twoWayAnova.factor2Name}</th>
-                          <th scope="col">n</th>
-                          <th scope="col">{language === 'sv' ? 'Medel' : 'Mean'}</th>
-                          <th scope="col">s</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {session.twoWayAnova.cellMeans.map((cell) => (
-                          <tr key={`${cell.factor1}-${cell.factor2}`}>
-                            <th scope="row">{cell.factor1}</th>
-                            <td>{cell.factor2}</td>
-                            <td>{cell.count}</td>
-                            <td>{formatValue(cell.mean)}</td>
-                            <td>{formatValue(cell.standardDeviation)}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                  <p className="session-caption">
-                    {language === 'sv'
-                      ? 'Balanserad modell med interaktion. Normalitet, oberoende och homogen varians har inte testats; obalanserade data stöds inte.'
-                      : 'Balanced model with interaction. Normality, independence, and equal variance were not tested; unbalanced data are not supported.'}
-                  </p>
-                </section>
-              )}
-              {session.linearRegression && (
-                <section
-                  className="t-test-result"
-                  aria-label={language === 'sv' ? 'Regressionsresultat' : 'Regression result'}
-                >
-                  <h4>
-                    {language === 'sv'
-                      ? 'Multipel linjär regression'
-                      : 'Multiple linear regression'}
-                  </h4>
-                  <div className="stat-grid t-test-grid">
-                    <div className="stat-cell">
-                      <span>n</span>
-                      <strong>{session.linearRegression.count}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>{language === 'sv' ? 'Borttagna rader' : 'Rows excluded'}</span>
-                      <strong>{session.linearRegression.droppedCount}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>R²</span>
-                      <strong>{formatValue(session.linearRegression.rSquared)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>{language === 'sv' ? 'Justerat R²' : 'Adjusted R²'}</span>
-                      <strong>{formatValue(session.linearRegression.adjustedRSquared)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>
-                        F ({session.linearRegression.predictorNames.length},
-                        {session.linearRegression.degreesOfFreedom})
-                      </span>
-                      <strong>{formatValue(session.linearRegression.fStatistic)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>{language === 'sv' ? 'Modell-p' : 'Model p'}</span>
-                      <strong>
-                        {formatPValue(session.linearRegression.modelPValue, language)}
-                      </strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>{language === 'sv' ? 'Durbin–Watson' : 'Durbin–Watson'}</span>
-                      <strong>{formatValue(session.linearRegression.durbinWatson)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>α</span>
-                      <strong>{formatValue(session.linearRegression.alpha)}</strong>
-                    </div>
-                  </div>
-                  <h4>{language === 'sv' ? 'Koefficienter' : 'Coefficients'}</h4>
-                  <div className="contingency-scroll">
-                    <table className="contingency-table">
-                      <thead>
-                        <tr>
-                          <th scope="col">{language === 'sv' ? 'Term' : 'Term'}</th>
-                          <th scope="col">{language === 'sv' ? 'Skattning' : 'Estimate'}</th>
-                          <th scope="col">SE</th>
-                          <th scope="col">t</th>
-                          <th scope="col">p</th>
-                          <th scope="col">{language === 'sv' ? 'KI' : 'CI'}</th>
-                          <th scope="col">VIF</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {session.linearRegression.coefficients.map((coefficient) => (
-                          <tr key={coefficient.term}>
-                            <th scope="row">{coefficient.term}</th>
-                            <td>{formatValue(coefficient.estimate)}</td>
-                            <td>{formatValue(coefficient.standardError)}</td>
-                            <td>{formatValue(coefficient.tStatistic)}</td>
-                            <td>{formatPValue(coefficient.pValue, language)}</td>
-                            <td>
-                              {formatValue(coefficient.confidenceInterval[0])} to{' '}
-                              {formatValue(coefficient.confidenceInterval[1])}
-                            </td>
-                            <td>{coefficient.vif === null ? '' : formatValue(coefficient.vif)}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                  <h4>{language === 'sv' ? 'Variansanalys' : 'Analysis of variance'}</h4>
-                  <div className="contingency-scroll">
-                    <table className="contingency-table">
-                      <thead>
-                        <tr>
-                          <th scope="col">{language === 'sv' ? 'Källa' : 'Source'}</th>
-                          <th scope="col">SS</th>
-                          <th scope="col">df</th>
-                          <th scope="col">MS</th>
-                          <th scope="col">F</th>
-                          <th scope="col">p</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {session.linearRegression.anova.map((row) => (
-                          <tr key={row.source}>
-                            <th scope="row">
-                              {row.source === 'regression'
-                                ? language === 'sv'
-                                  ? 'Regression'
-                                  : 'Regression'
-                                : row.source === 'error'
-                                  ? language === 'sv'
-                                    ? 'Fel'
-                                    : 'Error'
-                                  : language === 'sv'
-                                    ? 'Totalt'
-                                    : 'Total'}
-                            </th>
-                            <td>{formatValue(row.sumSquares)}</td>
-                            <td>{row.degreesOfFreedom}</td>
-                            <td>{row.meanSquare === null ? '' : formatValue(row.meanSquare)}</td>
-                            <td>{row.fStatistic === null ? '' : formatValue(row.fStatistic)}</td>
-                            <td>{row.pValue === null ? '' : formatPValue(row.pValue, language)}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                  <div className="regression-diagnostics-heading">
-                    <h4>{language === 'sv' ? 'Residualdiagnostik' : 'Residual diagnostics'}</h4>
-                    <button
-                      className="toolbar-button"
-                      type="button"
-                      onClick={exportLinearRegressionDiagnostics}
+                          </thead>
+                          <tbody>
+                            {session.hierarchicalClusters.map((cluster) => (
+                              <tr key={cluster.clusterId}>
+                                <td>{cluster.clusterId}</td>
+                                <td>{cluster.members.join(', ')}</td>
+                                <td>{formatValue(cluster.distance)}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </section>
+                  )}
+                  {session.linearDiscriminant && (
+                    <section className="t-test-result" aria-label="Linear discriminant result">
+                      <h4>Linear discriminant analysis</h4>
+                      <div className="summary-grid">
+                        <div className="stat-cell">
+                          <span>Groups</span>
+                          <strong>{session.linearDiscriminant.groups.length}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Accuracy</span>
+                          <strong>{formatValue(session.linearDiscriminant.accuracy * 100)}%</strong>
+                        </div>
+                      </div>
+                    </section>
+                  )}
+                  {session.cronbachAlpha !== undefined && (
+                    <section className="t-test-result" aria-label="Cronbach alpha result">
+                      <h4>Cronbach alpha</h4>
+                      <div className="summary-grid">
+                        <div className="stat-cell">
+                          <span>Alpha</span>
+                          <strong>{formatValue(session.cronbachAlpha)}</strong>
+                        </div>
+                      </div>
+                    </section>
+                  )}
+                  {session.multiGroupLogRank && (
+                    <section className="t-test-result" aria-label="Multi-group log-rank result">
+                      <h4>Multi-group log-rank</h4>
+                      <div className="summary-grid">
+                        <div className="stat-cell">
+                          <span>Groups</span>
+                          <strong>{session.multiGroupLogRank.groupCount}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>χ² statistic</span>
+                          <strong>{formatValue(session.multiGroupLogRank.statistic)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>df</span>
+                          <strong>{session.multiGroupLogRank.degreesOfFreedom}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>p-value</span>
+                          <strong>
+                            {formatPValue(session.multiGroupLogRank.pValue, language)}
+                          </strong>
+                        </div>
+                      </div>
+                    </section>
+                  )}
+                  {session.acceleratedLife && (
+                    <section className="t-test-result" aria-label="Accelerated life result">
+                      <h4>Accelerated lognormal life</h4>
+                      <div className="summary-grid">
+                        <div className="stat-cell">
+                          <span>n</span>
+                          <strong>{session.acceleratedLife.count}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Residual σ</span>
+                          <strong>
+                            {formatValue(session.acceleratedLife.residualStandardDeviation)}
+                          </strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>R²</span>
+                          <strong>{formatValue(session.acceleratedLife.rSquared)}</strong>
+                        </div>
+                      </div>
+                    </section>
+                  )}
+                  {session.oneSampleT && (
+                    <section
+                      className="t-test-result"
+                      aria-label={language === 'sv' ? 'Resultat från t-test' : 'T-test result'}
                     >
-                      <Download size={14} />
-                      {language === 'sv' ? 'Exportera alla' : 'Export all'}
-                    </button>
-                  </div>
-                  <div className="contingency-scroll">
-                    <table className="contingency-table">
-                      <thead>
-                        <tr>
-                          <th scope="col">{language === 'sv' ? 'Rad' : 'Row'}</th>
-                          <th scope="col">{language === 'sv' ? 'Observerat' : 'Observed'}</th>
-                          <th scope="col">{language === 'sv' ? 'Skattat' : 'Fitted'}</th>
-                          <th scope="col">{language === 'sv' ? 'Residual' : 'Residual'}</th>
-                          <th scope="col">{language === 'sv' ? 'Hävstång' : 'Leverage'}</th>
-                          <th scope="col">Cook's D</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {session.linearRegression.observations.slice(0, 50).map((observation) => (
-                          <tr key={observation.sourceRow}>
-                            <th scope="row">{observation.sourceRow}</th>
-                            <td>{formatValue(observation.observed)}</td>
-                            <td>{formatValue(observation.fitted)}</td>
-                            <td>{formatValue(observation.residual)}</td>
-                            <td>{formatValue(observation.leverage)}</td>
-                            <td>{formatValue(observation.cooksDistance)}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                  <p className="session-caption">
-                    {language === 'sv'
-                      ? `QR-regression med intercept; visar högst 50 av ${session.linearRegression.count} residualrader. Inkompletta rader har uteslutits. Normalitet, oberoende och konstant varians har inte testats.`
-                      : `QR regression with intercept; showing up to 50 of ${session.linearRegression.count} residual rows. Incomplete rows were excluded. Normality, independence, and constant variance were not tested.`}
-                  </p>
-                </section>
-              )}
-              {session.nonparametric && (
-                <section
-                  className="t-test-result"
-                  aria-label={
-                    language === 'sv'
-                      ? 'Icke-parametriskt testresultat'
-                      : 'Nonparametric test result'
-                  }
-                >
-                  <h4>
-                    {session.nonparametric.kind === 'mannWhitney'
-                      ? 'Mann–Whitney'
-                      : session.nonparametric.kind === 'kruskalWallis'
-                        ? 'Kruskal–Wallis'
-                        : session.nonparametric.kind === 'sign'
-                          ? language === 'sv'
-                            ? 'Teckentest'
-                            : 'Sign test'
-                          : session.nonparametric.kind === 'runs'
-                            ? language === 'sv'
-                              ? 'Runs-test'
-                              : 'Runs test'
-                            : session.nonparametric.kind === 'wilcoxon'
-                              ? 'Wilcoxon signed-rank'
-                              : session.nonparametric.kind === 'moodMedian'
-                                ? 'Mood-median'
-                                : 'Friedman'}
-                  </h4>
-                  {session.nonparametric.kind === 'mannWhitney' && (
-                    <div className="stat-grid t-test-grid">
-                      <div className="stat-cell">
-                        <span>U</span>
-                        <strong>{formatValue(session.nonparametric.result.uStatistic)}</strong>
-                      </div>
-                      <div className="stat-cell">
-                        <span>Z</span>
-                        <strong>{formatValue(session.nonparametric.result.zStatistic)}</strong>
-                      </div>
-                      <div className="stat-cell">
-                        <span>p-value</span>
-                        <strong>
-                          {formatPValue(session.nonparametric.result.pValue, language)}
-                        </strong>
-                      </div>
-                      <div className="stat-cell">
-                        <span>n₁ / n₂</span>
-                        <strong>
-                          {session.nonparametric.result.count1} /{' '}
-                          {session.nonparametric.result.count2}
-                        </strong>
-                      </div>
-                      <div className="stat-cell">
-                        <span>Rank-biserial r</span>
-                        <strong>
-                          {formatValue(session.nonparametric.result.rankBiserialCorrelation)}
-                        </strong>
-                      </div>
-                    </div>
-                  )}
-                  {session.nonparametric.kind === 'kruskalWallis' && (
-                    <>
+                      <h4>
+                        {language === 'sv' ? 'Tvåsidigt test av medelvärde' : 'Two-sided mean test'}
+                      </h4>
                       <div className="stat-grid t-test-grid">
                         <div className="stat-cell">
-                          <span>H</span>
-                          <strong>{formatValue(session.nonparametric.result.statistic)}</strong>
+                          <span>t</span>
+                          <strong>{formatValue(session.oneSampleT.statistic)}</strong>
                         </div>
                         <div className="stat-cell">
-                          <span>df</span>
-                          <strong>{session.nonparametric.result.degreesOfFreedom}</strong>
+                          <span>Frihetsgrader</span>
+                          <strong>{session.oneSampleT.degreesOfFreedom}</strong>
                         </div>
                         <div className="stat-cell">
                           <span>p-value</span>
-                          <strong>
-                            {formatPValue(session.nonparametric.result.pValue, language)}
-                          </strong>
+                          <strong>{formatPValue(session.oneSampleT.pValue, language)}</strong>
                         </div>
                         <div className="stat-cell">
-                          <span>{language === 'sv' ? 'Tie-korrigering' : 'Tie correction'}</span>
-                          <strong>{formatValue(session.nonparametric.result.tieCorrection)}</strong>
+                          <span>H₀ mean</span>
+                          <strong>{formatValue(session.oneSampleT.hypothesizedMean)}</strong>
                         </div>
                       </div>
-                      <div className="contingency-scroll">
-                        <table className="contingency-table">
-                          <thead>
-                            <tr>
-                              <th>{language === 'sv' ? 'Grupp' : 'Group'}</th>
-                              <th>n</th>
-                              <th>{language === 'sv' ? 'Median' : 'Median'}</th>
-                              <th>{language === 'sv' ? 'Medelrang' : 'Mean rank'}</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {session.nonparametric.result.groups.map((group) => (
-                              <tr key={group.group}>
-                                <th scope="row">{group.group}</th>
-                                <td>{group.count}</td>
-                                <td>{formatValue(group.median)}</td>
-                                <td>{formatValue(group.meanRank)}</td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    </>
+                      <p className="session-caption">
+                        {100 * (1 - session.oneSampleT.alpha)} % KI: [
+                        {formatValue(session.oneSampleT.confidenceInterval[0])},{' '}
+                        {formatValue(session.oneSampleT.confidenceInterval[1])}]
+                      </p>
+                      <p className="session-conclusion">
+                        {language === 'sv'
+                          ? `Vid α = ${formatValue(session.oneSampleT.alpha)} ${session.oneSampleT.pValue < session.oneSampleT.alpha ? 'förkastas H₀; resultatet är statistiskt signifikant.' : 'kan H₀ inte förkastas; resultatet är inte statistiskt signifikant.'}`
+                          : `At α = ${formatValue(session.oneSampleT.alpha)} ${session.oneSampleT.pValue < session.oneSampleT.alpha ? 'reject H₀; the result is statistically significant.' : 'do not reject H₀; the result is not statistically significant.'}`}
+                      </p>
+                      <p className="session-caption">
+                        {language === 'sv'
+                          ? 'Antaganden: oberoende observationer och ungefär normal population vid små urval; antagandena har inte testats.'
+                          : 'Assumptions: independent observations and an approximately normal population for small samples; assumptions were not tested.'}
+                      </p>
+                    </section>
                   )}
-                  {session.nonparametric.kind === 'sign' && (
-                    <div className="stat-grid t-test-grid">
-                      <div className="stat-cell">
-                        <span>{language === 'sv' ? 'Median under H₀' : 'Median under H₀'}</span>
-                        <strong>
-                          {formatValue(session.nonparametric.result.hypothesizedMedian)}
-                        </strong>
-                      </div>
-                      <div className="stat-cell">
-                        <span>{language === 'sv' ? 'Positiva' : 'Positive'}</span>
-                        <strong>{session.nonparametric.result.positive}</strong>
-                      </div>
-                      <div className="stat-cell">
-                        <span>{language === 'sv' ? 'Negativa' : 'Negative'}</span>
-                        <strong>{session.nonparametric.result.negative}</strong>
-                      </div>
-                      <div className="stat-cell">
-                        <span>{language === 'sv' ? 'Ties exkluderade' : 'Ties excluded'}</span>
-                        <strong>{session.nonparametric.result.ties}</strong>
-                      </div>
-                      <div className="stat-cell">
-                        <span>p-value</span>
-                        <strong>
-                          {formatPValue(session.nonparametric.result.pValue, language)}
-                        </strong>
-                      </div>
-                    </div>
-                  )}
-                  {session.nonparametric.kind === 'runs' && (
-                    <div className="stat-grid t-test-grid">
-                      <div className="stat-cell">
-                        <span>{language === 'sv' ? 'Median' : 'Median'}</span>
-                        <strong>{formatValue(session.nonparametric.result.median)}</strong>
-                      </div>
-                      <div className="stat-cell">
-                        <span>{language === 'sv' ? 'Observerade runs' : 'Observed runs'}</span>
-                        <strong>{session.nonparametric.result.runs}</strong>
-                      </div>
-                      <div className="stat-cell">
-                        <span>{language === 'sv' ? 'Förväntade runs' : 'Expected runs'}</span>
-                        <strong>{formatValue(session.nonparametric.result.expectedRuns)}</strong>
-                      </div>
-                      <div className="stat-cell">
-                        <span>Z</span>
-                        <strong>{formatValue(session.nonparametric.result.zStatistic)}</strong>
-                      </div>
-                      <div className="stat-cell">
-                        <span>p-value</span>
-                        <strong>
-                          {formatPValue(session.nonparametric.result.pValue, language)}
-                        </strong>
-                      </div>
-                      <div className="stat-cell">
-                        <span>{language === 'sv' ? 'Ties exkluderade' : 'Ties excluded'}</span>
-                        <strong>{session.nonparametric.result.ties}</strong>
-                      </div>
-                    </div>
-                  )}
-                  {session.nonparametric.kind === 'wilcoxon' && (
-                    <div className="stat-grid t-test-grid">
-                      <div className="stat-cell">
-                        <span>W</span>
-                        <strong>{formatValue(session.nonparametric.result.statistic)}</strong>
-                      </div>
-                      <div className="stat-cell">
-                        <span>Z</span>
-                        <strong>{formatValue(session.nonparametric.result.zStatistic)}</strong>
-                      </div>
-                      <div className="stat-cell">
-                        <span>p-value</span>
-                        <strong>
-                          {formatPValue(session.nonparametric.result.pValue, language)}
-                        </strong>
-                      </div>
-                      <div className="stat-cell">
-                        <span>Hodges–Lehmann</span>
-                        <strong>
-                          {formatValue(session.nonparametric.result.hodgesLehmannEstimate)}
-                        </strong>
-                      </div>
-                      <div className="stat-cell">
-                        <span>{language === 'sv' ? 'Nollskillnader' : 'Zero differences'}</span>
-                        <strong>{session.nonparametric.result.zeroDifferences}</strong>
-                      </div>
-                      <div className="stat-cell">
-                        <span>n</span>
-                        <strong>{session.nonparametric.result.count}</strong>
-                      </div>
-                    </div>
-                  )}
-                  {session.nonparametric.kind === 'moodMedian' && (
-                    <>
-                      <div className="stat-grid t-test-grid">
-                        <div className="stat-cell">
-                          <span>{language === 'sv' ? 'Poolad median' : 'Pooled median'}</span>
-                          <strong>{formatValue(session.nonparametric.result.median)}</strong>
-                        </div>
-                        <div className="stat-cell">
-                          <span>χ²</span>
-                          <strong>{formatValue(session.nonparametric.result.statistic)}</strong>
-                        </div>
-                        <div className="stat-cell">
-                          <span>df</span>
-                          <strong>{session.nonparametric.result.degreesOfFreedom}</strong>
-                        </div>
-                        <div className="stat-cell">
-                          <span>p-value</span>
-                          <strong>
-                            {formatPValue(session.nonparametric.result.pValue, language)}
-                          </strong>
-                        </div>
-                        <div className="stat-cell">
-                          <span>{language === 'sv' ? 'Ties exkluderade' : 'Ties excluded'}</span>
-                          <strong>{session.nonparametric.result.tiesExcluded}</strong>
-                        </div>
-                      </div>
-                      <div className="contingency-scroll">
-                        <table className="contingency-table">
-                          <thead>
-                            <tr>
-                              <th>{language === 'sv' ? 'Grupp' : 'Group'}</th>
-                              <th>{language === 'sv' ? 'Under median' : 'Below median'}</th>
-                              <th>{language === 'sv' ? 'Över median' : 'Above median'}</th>
-                              <th>{language === 'sv' ? 'Ties' : 'Ties'}</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {session.nonparametric.result.groups.map((group) => (
-                              <tr key={group.group}>
-                                <th scope="row">{group.group}</th>
-                                <td>{group.below}</td>
-                                <td>{group.above}</td>
-                                <td>{group.ties}</td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    </>
-                  )}
-                  {session.nonparametric.kind === 'friedman' && (
-                    <>
-                      <div className="stat-grid t-test-grid">
-                        <div className="stat-cell">
-                          <span>Q</span>
-                          <strong>{formatValue(session.nonparametric.result.statistic)}</strong>
-                        </div>
-                        <div className="stat-cell">
-                          <span>df</span>
-                          <strong>{session.nonparametric.result.degreesOfFreedom}</strong>
-                        </div>
-                        <div className="stat-cell">
-                          <span>p-value</span>
-                          <strong>
-                            {formatPValue(session.nonparametric.result.pValue, language)}
-                          </strong>
-                        </div>
-                        <div className="stat-cell">
-                          <span>{language === 'sv' ? 'Kompletta block' : 'Complete blocks'}</span>
-                          <strong>{session.nonparametric.result.blocks}</strong>
-                        </div>
-                        <div className="stat-cell">
-                          <span>{language === 'sv' ? 'Tie-korrigering' : 'Tie correction'}</span>
-                          <strong>{formatValue(session.nonparametric.result.tieCorrection)}</strong>
-                        </div>
-                      </div>
-                      <div className="contingency-scroll">
-                        <table className="contingency-table">
-                          <thead>
-                            <tr>
-                              <th>{language === 'sv' ? 'Behandling' : 'Treatment'}</th>
-                              <th>{language === 'sv' ? 'Medelrang' : 'Mean rank'}</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {session.nonparametric.result.treatments.map((treatment) => (
-                              <tr key={treatment.treatment}>
-                                <th scope="row">{treatment.treatment}</th>
-                                <td>{formatValue(treatment.meanRank)}</td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    </>
-                  )}
-                  <p className="session-caption">
-                    {session.nonparametric.kind === 'sign'
-                      ? language === 'sv'
-                        ? `Exakt binomialtest; ties uteslutna. Beslut jämförs med α = ${formatValue(session.nonparametric.result.alpha)}.`
-                        : `Exact binomial test; ties excluded. Decision uses α = ${formatValue(session.nonparametric.result.alpha)}.`
-                      : session.nonparametric.kind === 'wilcoxon'
-                        ? language === 'sv'
-                          ? `Wilcoxon signed-rank använder normalapproximation med tie- och nollskillnadshantering; Walsh-medelvärden ger Hodges–Lehmann-skattningen. α = ${formatValue(session.nonparametric.result.alpha)}.`
-                          : `Wilcoxon signed-rank uses a normal approximation with tie and zero handling; Walsh averages provide the Hodges–Lehmann estimate. α = ${formatValue(session.nonparametric.result.alpha)}.`
-                        : session.nonparametric.kind === 'moodMedian'
-                          ? language === 'sv'
-                            ? `Mood-median använder chi-tvåapproximation för antal under/över poolad median; median-ties utesluts. α = ${formatValue(session.nonparametric.result.alpha)}.`
-                            : `Mood median uses a chi-square approximation for counts below/above the pooled median; median ties are excluded. α = ${formatValue(session.nonparametric.result.alpha)}.`
-                          : session.nonparametric.kind === 'friedman'
-                            ? language === 'sv'
-                              ? `Friedman rangordnar behandlingar inom block och använder tie-korrigerad chi-tvåapproximation. Post-hoc-jämförelser ingår inte. α = ${formatValue(session.nonparametric.result.alpha)}.`
-                              : `Friedman ranks treatments within blocks and uses a tie-corrected chi-square approximation. Post-hoc comparisons are not included. α = ${formatValue(session.nonparametric.result.alpha)}.`
-                            : session.nonparametric.kind === 'mannWhitney'
-                              ? language === 'sv'
-                                ? `Normalapproximation med tie- och kontinuitetskorrigering. α = ${formatValue(session.nonparametric.result.alpha)}; formskillnad testas inte separat.`
-                                : `Normal approximation with tie and continuity corrections. α = ${formatValue(session.nonparametric.result.alpha)}; distribution shape is not tested separately.`
-                              : session.nonparametric.kind === 'kruskalWallis'
-                                ? language === 'sv'
-                                  ? `Chi-tvåapproximation med tie-korrigering; signifikant H anger att minst en grupp skiljer sig. Post-hoc-jämförelser ingår inte. α = ${formatValue(session.nonparametric.result.alpha)}.`
-                                  : `Tie-corrected chi-square approximation; significant H indicates at least one group differs. Post-hoc comparisons are not included. α = ${formatValue(session.nonparametric.result.alpha)}.`
-                                : language === 'sv'
-                                  ? `Runs-test med normalapproximation runt stickprovsmedianen; ties uteslutna och oberoende antas. α = ${formatValue(session.nonparametric.result.alpha)}.`
-                                  : `Runs test uses a normal approximation around the sample median; ties excluded and independence assumed. α = ${formatValue(session.nonparametric.result.alpha)}.`}
-                  </p>
-                </section>
-              )}
-              {session.resampling && (
-                <section
-                  className="t-test-result"
-                  aria-label={language === 'sv' ? 'Resamplingresultat' : 'Resampling result'}
-                >
-                  <h4>
-                    {session.resampling.kind === 'bootstrap'
-                      ? language === 'sv'
-                        ? `Bootstrap · ${
-                            session.resampling.result.statistic === 'mean'
-                              ? 'medelvärde'
-                              : session.resampling.result.statistic === 'median'
-                                ? 'median'
-                                : session.resampling.result.statistic === 'standardDeviation'
-                                  ? 'standardavvikelse'
-                                  : 'varians'
-                          }`
-                        : `Bootstrap · ${
-                            session.resampling.result.statistic === 'standardDeviation'
-                              ? 'standard deviation'
-                              : session.resampling.result.statistic
-                          }`
-                      : language === 'sv'
-                        ? `Permutationstest · ${session.resampling.result.statistic === 'mean' ? 'medelskillnad' : 'medianskillnad'}`
-                        : `Permutation test · ${session.resampling.result.statistic} difference`}
-                  </h4>
-                  {session.resampling.kind === 'bootstrap' ? (
-                    <div className="stat-grid t-test-grid">
-                      <div className="stat-cell">
-                        <span>{language === 'sv' ? 'Kompletta värden' : 'Complete values'}</span>
-                        <strong>{session.resampling.result.count}</strong>
-                      </div>
-                      <div className="stat-cell">
-                        <span>{language === 'sv' ? 'Skattning' : 'Estimate'}</span>
-                        <strong>{formatValue(session.resampling.result.estimate)}</strong>
-                      </div>
-                      <div className="stat-cell">
-                        <span>{language === 'sv' ? 'Percentil-KI' : 'Percentile CI'}</span>
-                        <strong>
-                          {formatValue(session.resampling.result.confidenceInterval[0])} to{' '}
-                          {formatValue(session.resampling.result.confidenceInterval[1])}
-                        </strong>
-                      </div>
-                      <div className="stat-cell">
-                        <span>{language === 'sv' ? 'Resamplings' : 'Resamples'}</span>
-                        <strong>{session.resampling.result.resamples}</strong>
-                      </div>
-                      <div className="stat-cell">
-                        <span>Seed</span>
-                        <strong>{session.resampling.result.seed}</strong>
-                      </div>
-                      <div className="stat-cell">
-                        <span>α</span>
-                        <strong>{formatValue(session.resampling.result.alpha)}</strong>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="stat-grid t-test-grid">
-                      <div className="stat-cell">
-                        <span>
-                          Δ{' '}
-                          {session.resampling.result.statistic === 'mean'
-                            ? language === 'sv'
-                              ? 'medel'
-                              : 'mean'
-                            : language === 'sv'
-                              ? 'median'
-                              : 'median'}
-                        </span>
-                        <strong>{formatValue(session.resampling.result.observedDifference)}</strong>
-                      </div>
-                      <div className="stat-cell">
-                        <span>p-value</span>
-                        <strong>{formatPValue(session.resampling.result.pValue, language)}</strong>
-                      </div>
-                      <div className="stat-cell">
-                        <span>n₁ / n₂</span>
-                        <strong>
-                          {session.resampling.result.count1} / {session.resampling.result.count2}
-                        </strong>
-                      </div>
-                      <div className="stat-cell">
-                        <span>{language === 'sv' ? 'Permutationer' : 'Permutations'}</span>
-                        <strong>{session.resampling.result.permutations}</strong>
-                      </div>
-                      <div className="stat-cell">
-                        <span>Seed</span>
-                        <strong>{session.resampling.result.seed}</strong>
-                      </div>
-                      <div className="stat-cell">
-                        <span>α</span>
-                        <strong>{formatValue(session.resampling.result.alpha)}</strong>
-                      </div>
-                    </div>
-                  )}
-                  <p className="session-caption">
-                    {session.resampling.kind === 'bootstrap'
-                      ? language === 'sv'
-                        ? 'Percentilintervall från empirisk bootstrapfördelning med återläggning. Monte Carlo-osäkerhet beror på antal resamplings och seed.'
-                        : 'Percentile interval from the empirical bootstrap distribution with replacement. Monte Carlo uncertainty depends on resample count and seed.'
-                      : language === 'sv'
-                        ? 'Tvåsidigt Monte Carlo-permutationstest under utbytbarhet mellan grupper; p-valuet använder plus-ett-korrigering.'
-                        : 'Two-sided Monte Carlo permutation test under exchangeability between groups; p-value uses the plus-one correction.'}
-                  </p>
-                </section>
-              )}
-              {session.normalKS && (
-                <section
-                  className="t-test-result"
-                  aria-label={
-                    language === 'sv' ? 'Kolmogorov-Smirnov-resultat' : 'Kolmogorov-Smirnov result'
-                  }
-                >
-                  <h4>
-                    {language === 'sv'
-                      ? 'Kolmogorov-Smirnov mot N(μ, σ)'
-                      : 'Kolmogorov-Smirnov vs N(μ, σ)'}
-                  </h4>
-                  <div className="stat-grid t-test-grid">
-                    <div className="stat-cell">
-                      <span>Complete values</span>
-                      <strong>{session.normalKS.count}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>D</span>
-                      <strong>{formatValue(session.normalKS.statistic)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>D+</span>
-                      <strong>{formatValue(session.normalKS.dPlus)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>D−</span>
-                      <strong>{formatValue(session.normalKS.dMinus)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>p-value</span>
-                      <strong>{formatPValue(session.normalKS.pValue, language)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>Specificerad μ / σ</span>
-                      <strong>
-                        {formatValue(session.normalKS.hypothesizedMean)} /{' '}
-                        {formatValue(session.normalKS.hypothesizedStandardDeviation)}
-                      </strong>
-                    </div>
-                  </div>
-                  <p className="session-conclusion">
-                    {language === 'sv'
-                      ? `${session.normalKS.pValue < 0.05 ? 'Förkasta' : 'Förkasta inte'} H₀ att data följer den specificerade normalfördelningen (α = 0,05).`
-                      : `${session.normalKS.pValue < 0.05 ? 'Reject' : 'Do not reject'} H₀ that data follow the specified normal distribution (α = 0.05).`}
-                  </p>
-                  <p className="session-caption">
-                    {language === 'sv'
-                      ? 'P-värdet gäller fullt specificerade μ och σ. Parametrar skattade från samma urval kräver Lilliefors-korrigering och stöds inte här.'
-                      : 'The p-value assumes fully specified μ and σ. Parameters estimated from this sample require a Lilliefors correction, which is not used here.'}
-                  </p>
-                </section>
-              )}
-              {session.ryanJoiner && (
-                <section className="t-test-result" aria-label="Ryan-Joiner normality result">
-                  <h4>Ryan-Joiner normality test</h4>
-                  <div className="summary-grid">
-                    <div className="stat-cell">
-                      <span>Count</span>
-                      <strong>{session.ryanJoiner.count}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>Correlation statistic</span>
-                      <strong>{formatValue(session.ryanJoiner.statistic)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>Critical value</span>
-                      <strong>{formatValue(session.ryanJoiner.criticalValue)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>Alpha</span>
-                      <strong>{formatValue(session.ryanJoiner.alpha)}</strong>
-                    </div>
-                  </div>
-                  <p className="session-caption">
-                    {session.ryanJoiner.rejectNormality
-                      ? 'Reject normality at the selected alpha level.'
-                      : 'Do not reject normality at the selected alpha level.'}
-                  </p>
-                </section>
-              )}
-              {session.normalAD && (
-                <section
-                  className="t-test-result"
-                  aria-label={
-                    language === 'sv' ? 'Anderson-Darling-resultat' : 'Anderson-Darling result'
-                  }
-                >
-                  <h4>
-                    {language === 'sv'
-                      ? 'Anderson-Darling för normalitet'
-                      : 'Anderson-Darling normality test'}
-                  </h4>
-                  <div className="stat-grid t-test-grid">
-                    <div className="stat-cell">
-                      <span>{language === 'sv' ? 'Kompletta värden' : 'Complete values'}</span>
-                      <strong>{session.normalAD.count}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>A²</span>
-                      <strong>{formatValue(session.normalAD.statistic)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>{language === 'sv' ? 'Justerad A²' : 'Adjusted A²'}</span>
-                      <strong>{formatValue(session.normalAD.adjustedStatistic)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>p-value</span>
-                      <strong>{formatPValue(session.normalAD.pValue, language)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>α</span>
-                      <strong>{formatValue(session.normalAD.alpha)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>{language === 'sv' ? 'Skattat medel / s' : 'Estimated mean / s'}</span>
-                      <strong>
-                        {formatValue(session.normalAD.mean)} /{' '}
-                        {formatValue(session.normalAD.standardDeviation)}
-                      </strong>
-                    </div>
-                  </div>
-                  <p className="session-conclusion">
-                    {language === 'sv'
-                      ? `${session.normalAD.rejectNormality ? 'Förkasta' : 'Förkasta inte'} H₀ om normalfördelning vid α = ${formatValue(session.normalAD.alpha)}.`
-                      : `${session.normalAD.rejectNormality ? 'Reject' : 'Do not reject'} H₀ of normality at α = ${formatValue(session.normalAD.alpha)}.`}
-                  </p>
-                  <p className="session-caption">
-                    {language === 'sv'
-                      ? 'P-värdet är Stephens approximation med medelvärde och standardavvikelse skattade från urvalet. Minst 8 observationer krävs. Resultatet är inte oberoende referensverifierat.'
-                      : 'The p-value uses the Stephens approximation with mean and standard deviation estimated from the sample. At least 8 observations are required. This result is not independently reference-verified.'}
-                  </p>
-                </section>
-              )}
-              {session.chiSquare && (
-                <section
-                  className="t-test-result"
-                  aria-label={
-                    language === 'sv'
-                      ? 'Korstabell och chi-två'
-                      : 'Contingency table and chi-square'
-                  }
-                >
-                  <h4>
-                    {language === 'sv'
-                      ? 'Chi-två-test för samband'
-                      : 'Chi-square test of independence'}
-                  </h4>
-                  <div className="contingency-scroll">
-                    <table className="contingency-table">
-                      <thead>
-                        <tr>
-                          <th scope="col">{session.columnName.split(' · ')[0]}</th>
-                          {session.chiSquare.columnLabels.map((label) => (
-                            <th scope="col" key={label}>
-                              {label}
-                            </th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {session.chiSquare.rowLabels.map((label, rowIndex) => (
-                          <tr key={label}>
-                            <th scope="row">{label}</th>
-                            {session.chiSquare.columnLabels.map((columnLabel, columnIndex) => {
-                              const expected = session.chiSquare!.expected[rowIndex][columnIndex]
-                              return (
-                                <td key={columnLabel}>
-                                  <strong>
-                                    {session.chiSquare!.observed[rowIndex][columnIndex]}
-                                  </strong>
-                                  <small className={expected < 5 ? 'expected-small' : ''}>
-                                    {language === 'sv' ? 'förv.' : 'exp.'} {formatValue(expected)}
-                                  </small>
-                                </td>
-                              )
-                            })}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                  <div className="stat-grid t-test-grid">
-                    <div className="stat-cell">
-                      <span>χ²</span>
-                      <strong>{formatValue(session.chiSquare.statistic)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>Frihetsgrader</span>
-                      <strong>{session.chiSquare.degreesOfFreedom}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>p-value</span>
-                      <strong>{formatPValue(session.chiSquare.pValue, language)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>Cramérs V</span>
-                      <strong>{formatValue(session.chiSquare.cramersV)}</strong>
-                    </div>
-                  </div>
-                  <p className="session-conclusion">
-                    {language === 'sv'
-                      ? `Vid α = ${formatValue(session.chiSquare.alpha)} ${session.chiSquare.pValue < session.chiSquare.alpha ? 'förkastas H₀ om oberoende.' : 'kan H₀ om oberoende inte förkastas.'}`
-                      : `At α = ${formatValue(session.chiSquare.alpha)} ${session.chiSquare.pValue < session.chiSquare.alpha ? 'reject the independence null hypothesis.' : 'do not reject the independence null hypothesis.'}`}
-                  </p>
-                  <p className="session-caption">
-                    {session.chiSquare.cellsBelowFive > 0
-                      ? language === 'sv'
-                        ? `${session.chiSquare.cellsBelowFive} celler har Expected antal under 5; chi-två-approximationen kan vara osäker.`
-                        : `${session.chiSquare.cellsBelowFive} cells have expected counts below 5; the chi-square approximation may be unreliable.`
-                      : language === 'sv'
-                        ? 'Alla förväntade cellantal är minst 5. Oberoende mellan observationer har inte testats.'
-                        : 'All expected cell counts are at least 5. Independence of observations was not tested.'}
-                  </p>
-                </section>
-              )}
-              {session.chiSquareGoodnessOfFit && (
-                <section
-                  className="t-test-result"
-                  aria-label={
-                    language === 'sv' ? 'Goodness-of-fit-resultat' : 'Goodness-of-fit result'
-                  }
-                >
-                  <h4>
-                    {language === 'sv'
-                      ? session.chiSquareGoodnessOfFit.probabilitySource === 'equal'
-                        ? 'Chi-två goodness-of-fit · lika andelar'
-                        : 'Chi-två goodness-of-fit · angivna sannolikheter'
-                      : session.chiSquareGoodnessOfFit.probabilitySource === 'equal'
-                        ? 'Chi-square goodness-of-fit · equal proportions'
-                        : 'Chi-square goodness-of-fit · specified probabilities'}
-                  </h4>
-                  <div className="contingency-scroll">
-                    <table className="contingency-table">
-                      <thead>
-                        <tr>
-                          <th scope="col">{language === 'sv' ? 'Kategori' : 'Category'}</th>
-                          <th scope="col">{language === 'sv' ? 'Sannolikhet' : 'Probability'}</th>
-                          <th scope="col">{language === 'sv' ? 'Observerad' : 'Observed'}</th>
-                          <th scope="col">{language === 'sv' ? 'Förväntad' : 'Expected'}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {session.chiSquareGoodnessOfFit.categories.map((category, index) => (
-                          <tr key={category}>
-                            <th scope="row">{category}</th>
-                            <td>
-                              {formatValue(session.chiSquareGoodnessOfFit!.probabilities[index])}
-                            </td>
-                            <td>{session.chiSquareGoodnessOfFit!.observed[index]}</td>
-                            <td
-                              className={
-                                session.chiSquareGoodnessOfFit.expected[index] < 5
-                                  ? 'expected-small'
-                                  : ''
-                              }
-                            >
-                              {formatValue(session.chiSquareGoodnessOfFit.expected[index])}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                  <div className="stat-grid t-test-grid">
-                    <div className="stat-cell">
-                      <span>χ²</span>
-                      <strong>{formatValue(session.chiSquareGoodnessOfFit.statistic)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>Frihetsgrader</span>
-                      <strong>{session.chiSquareGoodnessOfFit.degreesOfFreedom}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>p-value</span>
-                      <strong>
-                        {formatPValue(session.chiSquareGoodnessOfFit.pValue, language)}
-                      </strong>
-                    </div>
-                  </div>
-                  <p className="session-conclusion">
-                    {language === 'sv'
-                      ? `${session.chiSquareGoodnessOfFit.pValue < session.chiSquareGoodnessOfFit.alpha ? 'Förkasta' : 'Förkasta inte'} H₀ om ${session.chiSquareGoodnessOfFit.probabilitySource === 'equal' ? 'lika kategorisannolikheter' : 'angivna kategorisannolikheter'} (α = ${formatValue(session.chiSquareGoodnessOfFit.alpha)}).`
-                      : `${session.chiSquareGoodnessOfFit.pValue < session.chiSquareGoodnessOfFit.alpha ? 'Reject' : 'Do not reject'} H₀ of ${session.chiSquareGoodnessOfFit.probabilitySource === 'equal' ? 'equal category probabilities' : 'specified category probabilities'} (α = ${formatValue(session.chiSquareGoodnessOfFit.alpha)}).`}
-                  </p>
-                  <p className="session-caption">
-                    {session.chiSquareGoodnessOfFit.cellsBelowFive > 0
-                      ? language === 'sv'
-                        ? `${session.chiSquareGoodnessOfFit.cellsBelowFive} kategorier har Expected antal under 5; chi-två-approximationen kan vara osäker.`
-                        : `${session.chiSquareGoodnessOfFit.cellsBelowFive} categories have expected counts below 5; the chi-square approximation may be unreliable.`
-                      : language === 'sv'
-                        ? 'Alla förväntade kategorital är minst 5.'
-                        : 'All expected category counts are at least 5.'}
-                  </p>
-                </section>
-              )}
-              {session.poissonGoodnessOfFit && (
-                <section
-                  className="t-test-result"
-                  aria-label={
-                    language === 'sv'
-                      ? 'Poisson goodness-of-fit-resultat'
-                      : 'Poisson goodness-of-fit result'
-                  }
-                >
-                  <h4>Poisson goodness-of-fit</h4>
-                  <div className="contingency-scroll">
-                    <table className="contingency-table">
-                      <thead>
-                        <tr>
-                          <th scope="col">{language === 'sv' ? 'Räkningsklass' : 'Count class'}</th>
-                          <th scope="col">{language === 'sv' ? 'Observerad' : 'Observed'}</th>
-                          <th scope="col">{language === 'sv' ? 'Förväntad' : 'Expected'}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {session.poissonGoodnessOfFit.categories.map((category, index) => (
-                          <tr key={category}>
-                            <th scope="row">{category}</th>
-                            <td>{session.poissonGoodnessOfFit!.observed[index]}</td>
-                            <td>{formatValue(session.poissonGoodnessOfFit.expected[index])}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                  <div className="stat-grid t-test-grid">
-                    <div className="stat-cell">
-                      <span>
-                        λ (
-                        {session.poissonGoodnessOfFit.rateSource === 'estimated'
-                          ? language === 'sv'
-                            ? 'skattad'
-                            : 'estimated'
-                          : language === 'sv'
-                            ? 'specificerad'
-                            : 'specified'}
-                        )
-                      </span>
-                      <strong>{formatValue(session.poissonGoodnessOfFit.rate)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>χ²</span>
-                      <strong>{formatValue(session.poissonGoodnessOfFit.statistic)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>{language === 'sv' ? 'Frihetsgrader' : 'Degrees of freedom'}</span>
-                      <strong>{session.poissonGoodnessOfFit.degreesOfFreedom}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>p-value</span>
-                      <strong>{formatPValue(session.poissonGoodnessOfFit.pValue, language)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>α</span>
-                      <strong>{formatValue(session.poissonGoodnessOfFit.alpha)}</strong>
-                    </div>
-                  </div>
-                  <p className="session-conclusion">
-                    {language === 'sv'
-                      ? `${session.poissonGoodnessOfFit.pValue < session.poissonGoodnessOfFit.alpha ? 'Förkasta' : 'Förkasta inte'} H₀ att räknedata följer en Poissonfördelning.`
-                      : `${session.poissonGoodnessOfFit.pValue < session.poissonGoodnessOfFit.alpha ? 'Reject' : 'Do not reject'} H₀ that the counts follow a Poisson distribution.`}
-                  </p>
-                  <p className="session-caption">
-                    {language === 'sv'
-                      ? `${session.poissonGoodnessOfFit.rateSource === 'estimated' ? 'λ skattas från medelvärdet och en frihetsgrad dras av.' : 'λ anges under nollhypotesen och inga parametrar skattas.'} Klasser har slagits samman intill varandra till Expected antal ≥ 5; χ²-approximationens giltighet och referensvärden är inte externt verifierade.`
-                      : `${session.poissonGoodnessOfFit.rateSource === 'estimated' ? 'λ is estimated by the mean and one degree of freedom is subtracted.' : 'λ is specified under the null hypothesis; no parameter is estimated.'} Adjacent classes are pooled to expected counts ≥ 5; the chi-square approximation and reference values are not independently verified.`}
-                  </p>
-                </section>
-              )}
-              {session.fisherExact && (
-                <section
-                  className="t-test-result"
-                  aria-label={
-                    language === 'sv' ? 'Fishers exakta testresultat' : "Fisher's exact test result"
-                  }
-                >
-                  <h4>
-                    {language === 'sv' ? 'Fishers exakta 2×2-test' : "Fisher's exact 2x2 test"}
-                  </h4>
-                  <div className="contingency-scroll">
-                    <table className="contingency-table">
-                      <thead>
-                        <tr>
-                          <th scope="col">{session.columnName.split(' · ')[0]}</th>
-                          {session.fisherExact.columnLabels.map((label) => (
-                            <th scope="col" key={label}>
-                              {label}
-                            </th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {session.fisherExact.rowLabels.map((label, rowIndex) => (
-                          <tr key={label}>
-                            <th scope="row">{label}</th>
-                            {session.fisherExact!.observed[rowIndex].map((count, columnIndex) => (
-                              <td key={session.fisherExact!.columnLabels[columnIndex]}>{count}</td>
-                            ))}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                  <div className="stat-grid t-test-grid">
-                    <div className="stat-cell">
-                      <span>n</span>
-                      <strong>{session.fisherExact.count}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>Exact p-value</span>
-                      <strong>{formatPValue(session.fisherExact.pValue, language)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>Oddskvot</span>
-                      <strong>
-                        {session.fisherExact.oddsRatio === null
-                          ? 'odefinierad'
-                          : session.fisherExact.oddsRatio === Number.POSITIVE_INFINITY
-                            ? '∞'
-                            : formatValue(session.fisherExact.oddsRatio)}
-                      </strong>
-                    </div>
-                  </div>
-                  <p className="session-caption">
-                    {language === 'sv'
-                      ? 'Tvåsidigt exakt hypergeometriskt p-value med fasta marginaler; ingen chi-två-approximation används.'
-                      : 'Two-sided exact hypergeometric p-value with fixed margins; no chi-square approximation is used.'}
-                  </p>
-                </section>
-              )}
-              {session.processCapability && (
-                <section
-                  className="t-test-result"
-                  aria-label={
-                    language === 'sv' ? 'Processkapabilitetsresultat' : 'Process capability result'
-                  }
-                >
-                  <h4>
-                    {language === 'sv'
-                      ? 'Processkapabilitet (normal, individdata)'
-                      : 'Process capability (normal, individual data)'}
-                  </h4>
-                  <div className="stat-grid t-test-grid">
-                    <div className="stat-cell">
-                      <span>n</span>
-                      <strong>{session.processCapability.count}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>{language === 'sv' ? 'Mean' : 'Mean'}</span>
-                      <strong>{formatValue(session.processCapability.mean)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>{language === 'sv' ? 'Within-s' : 'Within s'}</span>
-                      <strong>
-                        {formatValue(session.processCapability.withinStandardDeviation)}
-                      </strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>{language === 'sv' ? 'Overall-s' : 'Overall s'}</span>
-                      <strong>
-                        {formatValue(session.processCapability.overallStandardDeviation)}
-                      </strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>Cp</span>
-                      <strong>{formatValue(session.processCapability.cp)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>Cpk</span>
-                      <strong>{formatValue(session.processCapability.cpk)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>Pp</span>
-                      <strong>{formatValue(session.processCapability.pp)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>Ppk</span>
-                      <strong>{formatValue(session.processCapability.ppk)}</strong>
-                    </div>
-                    {session.processCapability.cpm !== null && (
-                      <div className="stat-cell">
-                        <span>Cpm</span>
-                        <strong>{formatValue(session.processCapability.cpm)}</strong>
-                      </div>
-                    )}
-                    <div className="stat-cell">
-                      <span>{language === 'sv' ? 'Z-bench within' : 'Z-bench within'}</span>
-                      <strong>{formatValue(session.processCapability.zBenchWithin)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>{language === 'sv' ? 'Observerade PPM' : 'Observed PPM'}</span>
-                      <strong>{formatValue(session.processCapability.observedPpm)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>{language === 'sv' ? 'Förväntade PPM' : 'Expected PPM'}</span>
-                      <strong>{formatValue(session.processCapability.expectedOverallPpm)}</strong>
-                    </div>
-                  </div>
-                  <p className="session-caption">
-                    {language === 'sv'
-                      ? `Specifikation: [${formatValue(session.processCapability.lowerSpecLimit)}, ${formatValue(session.processCapability.upperSpecLimit)}]. Inom-s = MR̄/1,128; overall-s = stickprovsstandardavvikelse. ${session.processCapability.outOfSpecCount} observationer låg utanför gränserna.`
-                      : `Specifications: [${formatValue(session.processCapability.lowerSpecLimit)}, ${formatValue(session.processCapability.upperSpecLimit)}]. Within s = MR̄/1.128; overall s = sample standard deviation. ${session.processCapability.outOfSpecCount} observations were outside the limits.`}
-                  </p>
-                  <p className="session-caption">
-                    {language === 'sv'
-                      ? 'Z-bench within = 3 × Cpk utan 1,5σ-skift. Förväntade PPM bygger på normalfördelning med skattat medelvärde och overall-s. Normalitet, stabilitet och ordningsföljd har inte verifierats; raderna behandlas som tidsordnade individmätningar.'
-                      : 'Z-bench within = 3 × Cpk with no 1.5σ shift. Expected PPM assumes a normal distribution using the estimated mean and overall s. Normality, stability, and sequence were not verified; rows are treated as time-ordered individual measurements.'}
-                  </p>
-                </section>
-              )}
-              {session.imrControlChart && (
-                <section
-                  className="t-test-result"
-                  aria-label={
-                    language === 'sv' ? 'I-MR-styrdiagramresultat' : 'I-MR control chart result'
-                  }
-                >
-                  <h4>{language === 'sv' ? 'I-MR-styrdiagram' : 'I-MR control chart'}</h4>
-                  <div className="stat-grid t-test-grid">
-                    <div className="stat-cell">
-                      <span>n</span>
-                      <strong>{session.imrControlChart.count}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>{language === 'sv' ? 'I-centrum' : 'I center'}</span>
-                      <strong>{formatValue(session.imrControlChart.individuals.centerLine)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>MR̄</span>
-                      <strong>{formatValue(session.imrControlChart.averageMovingRange)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>{language === 'sv' ? 'Within-s' : 'Within s'}</span>
-                      <strong>
-                        {formatValue(session.imrControlChart.withinStandardDeviation)}
-                      </strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>I-LCL / UCL</span>
-                      <strong>
-                        {formatValue(session.imrControlChart.individuals.lowerControlLimit)} /{' '}
-                        {formatValue(session.imrControlChart.individuals.upperControlLimit)}
-                      </strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>MR-UCL</span>
-                      <strong>
-                        {formatValue(session.imrControlChart.movingRange.upperControlLimit)}
-                      </strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>{language === 'sv' ? 'Regelsignaler' : 'Rule signals'}</span>
-                      <strong>{session.imrControlChart.signals.length}</strong>
-                    </div>
-                  </div>
-                  <ImrControlCharts
-                    result={session.imrControlChart}
-                    language={language}
-                    theme={theme}
-                  />
-                  {session.imrControlChart.signals.length > 0 ? (
-                    <ul
-                      className="imr-signal-list"
-                      aria-label={language === 'sv' ? 'Regelsignaler' : 'Rule signals'}
+                  {session.oneSampleZ && (
+                    <section
+                      className="t-test-result"
+                      aria-label={
+                        language === 'sv' ? '1-urvals Z-testresultat' : 'One-sample Z-test result'
+                      }
                     >
-                      {session.imrControlChart.signals.map((signal) => (
-                        <li key={`${signal.chart}-${signal.rule}-${signal.observations[0]}`}>
-                          <strong>{signal.chart}</strong>{' '}
-                          {imrSignalDescription(signal.rule, language)}:{' '}
-                          {signal.observations.join(', ')}
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="session-caption">
-                      {language === 'sv'
-                        ? 'Inga signaler enligt dessa regler. Det bevisar inte att processen är stabil.'
-                        : 'No signals under these rules. This does not prove process stability.'}
-                    </p>
-                  )}
-                  <p className="session-caption">
-                    {session.imrControlChart.ruleSet === 'basic'
-                      ? language === 'sv'
-                        ? 'Individgränser: medelvärde ± 3 × MR̄/1,128. MR-gräns: 3,267 × MR̄. Endast grundreglerna 3σ och åtta på samma sida har kontrollerats.'
-                        : 'Individuals limits: mean ± 3 × MR̄/1.128. MR limit: 3.267 × MR̄. Only the basic 3σ and eight-on-one-side rules were checked.'
-                      : language === 'sv'
-                        ? 'Individgränser: medelvärde ± 3 × MR̄/1,128. MR-gräns: 3,267 × MR̄. Nelson-regler 2–8 kontrollerades på individdiagrammet; saknade observationer bryter regel-fönster.'
-                        : 'Individuals limits: mean ± 3 × MR̄/1.128. MR limit: 3.267 × MR̄. Nelson rules 2–8 were checked on the individuals chart; missing observations break rule windows.'}
-                  </p>
-                </section>
-              )}
-              {session.timeSeries && (
-                <section
-                  className="t-test-result"
-                  aria-label={
-                    language === 'sv' ? 'Tidsserieanalysresultat' : 'Time-series analysis result'
-                  }
-                >
-                  <h4>{session.title}</h4>
-                  <div className="stat-grid t-test-grid">
-                    <div className="stat-cell">
-                      <span>n</span>
-                      <strong>{session.timeSeries.count}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>{language === 'sv' ? 'Saknade' : 'Omitted'}</span>
-                      <strong>{session.timeSeries.omittedCount}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>{language === 'sv' ? 'Medel' : 'Mean'}</span>
-                      <strong>{formatValue(session.timeSeries.mean)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>s</span>
-                      <strong>{formatValue(session.timeSeries.standardDeviation)}</strong>
-                    </div>
-                    {session.timeSeries.rSquared !== null && (
-                      <div className="stat-cell">
-                        <span>R²</span>
-                        <strong>{formatValue(session.timeSeries.rSquared)}</strong>
+                      <h4>
+                        {language === 'sv'
+                          ? 'Tvåsidigt 1-urvals Z-test'
+                          : 'Two-sided one-sample Z-test'}
+                      </h4>
+                      <div className="stat-grid t-test-grid">
+                        <div className="stat-cell">
+                          <span>z</span>
+                          <strong>{formatValue(session.oneSampleZ.statistic)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>n</span>
+                          <strong>{session.oneSampleZ.count}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>p-value</span>
+                          <strong>{formatPValue(session.oneSampleZ.pValue, language)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Known σ</span>
+                          <strong>{formatValue(session.oneSampleZ.knownStandardDeviation)}</strong>
+                        </div>
                       </div>
-                    )}
-                    {session.timeSeries.rootMeanSquareError !== null && (
-                      <div className="stat-cell">
-                        <span>RMSE</span>
-                        <strong>{formatValue(session.timeSeries.rootMeanSquareError)}</strong>
-                      </div>
-                    )}
-                  </div>
-                  {session.timeSeries.trendCoefficients && (
-                    <div className="contingency-scroll">
-                      <table className="contingency-table">
-                        <thead>
-                          <tr>
-                            <th scope="col">{language === 'sv' ? 'Trendterm' : 'Trend term'}</th>
-                            <th scope="col">{language === 'sv' ? 'Skattning' : 'Estimate'}</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          <tr>
-                            <th scope="row">{language === 'sv' ? 'Intercept' : 'Intercept'}</th>
-                            <td>{formatValue(session.timeSeries.trendCoefficients.intercept)}</td>
-                          </tr>
-                          <tr>
-                            <th scope="row">{language === 'sv' ? 'Lutning' : 'Slope'}</th>
-                            <td>{formatValue(session.timeSeries.trendCoefficients.slope)}</td>
-                          </tr>
-                          {session.timeSeries.trendCoefficients.quadratic !== null && (
-                            <tr>
-                              <th scope="row">
-                                {language === 'sv' ? 'Kvadratisk term' : 'Quadratic term'}
-                              </th>
-                              <td>{formatValue(session.timeSeries.trendCoefficients.quadratic)}</td>
-                            </tr>
-                          )}
-                        </tbody>
-                      </table>
-                    </div>
+                      <p className="session-caption">
+                        {100 * (1 - session.oneSampleZ.alpha)} % KI: [
+                        {formatValue(session.oneSampleZ.confidenceInterval[0])},{' '}
+                        {formatValue(session.oneSampleZ.confidenceInterval[1])}]
+                      </p>
+                      <p className="session-conclusion">
+                        {language === 'sv'
+                          ? `Vid α = ${formatValue(session.oneSampleZ.alpha)} ${session.oneSampleZ.pValue < session.oneSampleZ.alpha ? 'förkastas H₀; resultatet är statistiskt signifikant.' : 'kan H₀ inte förkastas; resultatet är inte statistiskt signifikant.'}`
+                          : `At α = ${formatValue(session.oneSampleZ.alpha)} ${session.oneSampleZ.pValue < session.oneSampleZ.alpha ? 'reject H₀; the result is statistically significant.' : 'do not reject H₀; the result is not statistically significant.'}`}
+                      </p>
+                      <p className="session-caption">
+                        {language === 'sv'
+                          ? 'Populationsstandardavvikelsen anges som känd. Oberoende och normalitet har inte testats.'
+                          : 'The population standard deviation is supplied as known. Independence and normality were not tested.'}
+                      </p>
+                    </section>
                   )}
-                  {session.timeSeries.forecasts.length > 0 && (
-                    <>
-                      <h4>{language === 'sv' ? 'Prognoser' : 'Forecasts'}</h4>
+                  {session.twoSampleZ && (
+                    <section
+                      className="t-test-result"
+                      aria-label={
+                        language === 'sv' ? '2-urvals Z-testresultat' : 'Two-sample Z-test result'
+                      }
+                    >
+                      <h4>
+                        {language === 'sv'
+                          ? 'Tvåsidigt 2-urvals Z-test'
+                          : 'Two-sided two-sample Z-test'}
+                      </h4>
+                      <div className="stat-grid t-test-grid">
+                        <div className="stat-cell">
+                          <span>n₁ / n₂</span>
+                          <strong>
+                            {session.twoSampleZ.count1} / {session.twoSampleZ.count2}
+                          </strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Mean difference</span>
+                          <strong>{formatValue(session.twoSampleZ.difference)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>z</span>
+                          <strong>{formatValue(session.twoSampleZ.statistic)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>p-value</span>
+                          <strong>{formatPValue(session.twoSampleZ.pValue, language)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Known σ₁ / σ₂</span>
+                          <strong>
+                            {formatValue(session.twoSampleZ.knownStandardDeviation1)} /{' '}
+                            {formatValue(session.twoSampleZ.knownStandardDeviation2)}
+                          </strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>H₀ skillnad</span>
+                          <strong>{formatValue(session.twoSampleZ.hypothesizedDifference)}</strong>
+                        </div>
+                      </div>
+                      <p className="session-caption">
+                        {100 * (1 - session.twoSampleZ.alpha)} % KI för μ₁ − μ₂: [
+                        {formatValue(session.twoSampleZ.confidenceInterval[0])},{' '}
+                        {formatValue(session.twoSampleZ.confidenceInterval[1])}]
+                      </p>
+                      <p className="session-conclusion">
+                        {language === 'sv'
+                          ? `Vid α = ${formatValue(session.twoSampleZ.alpha)} ${session.twoSampleZ.pValue < session.twoSampleZ.alpha ? 'förkastas H₀; medelskillnaden är statistiskt signifikant.' : 'kan H₀ inte förkastas; medelskillnaden är inte statistiskt signifikant.'}`
+                          : `At α = ${formatValue(session.twoSampleZ.alpha)} ${session.twoSampleZ.pValue < session.twoSampleZ.alpha ? 'reject H₀; the mean difference is statistically significant.' : 'do not reject H₀; the mean difference is not statistically significant.'}`}
+                      </p>
+                      <p className="session-caption">
+                        {language === 'sv'
+                          ? 'Kända populationsstandardavvikelser används. Oberoende och normalitet har inte testats.'
+                          : 'Known population standard deviations are used. Independence and normality were not tested.'}
+                      </p>
+                    </section>
+                  )}
+                  {session.twoSampleT && (
+                    <section
+                      className="t-test-result"
+                      aria-label={
+                        language === 'sv' ? 'Welch t-testresultat' : 'Welch t-test result'
+                      }
+                    >
+                      <h4>{language === 'sv' ? 'Welch tvåsidigt test' : 'Welch two-sided test'}</h4>
+                      <div className="stat-grid t-test-grid">
+                        <div className="stat-cell">
+                          <span>n₁ / n₂</span>
+                          <strong>
+                            {session.twoSampleT.count1} / {session.twoSampleT.count2}
+                          </strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Mean difference</span>
+                          <strong>{formatValue(session.twoSampleT.difference)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>t</span>
+                          <strong>{formatValue(session.twoSampleT.statistic)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Frihetsgrader</span>
+                          <strong>{formatValue(session.twoSampleT.degreesOfFreedom)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>p-value</span>
+                          <strong>{formatPValue(session.twoSampleT.pValue, language)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>H₀ skillnad</span>
+                          <strong>{formatValue(session.twoSampleT.hypothesizedDifference)}</strong>
+                        </div>
+                      </div>
+                      <p className="session-caption">
+                        {100 * (1 - session.twoSampleT.alpha)} % KI för μ₁ − μ₂: [
+                        {formatValue(session.twoSampleT.confidenceInterval[0])},{' '}
+                        {formatValue(session.twoSampleT.confidenceInterval[1])}]
+                      </p>
+                      <p className="session-conclusion">
+                        {language === 'sv'
+                          ? `Vid α = ${formatValue(session.twoSampleT.alpha)} ${session.twoSampleT.pValue < session.twoSampleT.alpha ? 'förkastas H₀; skillnaden är statistiskt signifikant.' : 'kan H₀ inte förkastas; skillnaden är inte statistiskt signifikant.'}`
+                          : `At α = ${formatValue(session.twoSampleT.alpha)} ${session.twoSampleT.pValue < session.twoSampleT.alpha ? 'reject H₀; the difference is statistically significant.' : 'do not reject H₀; the difference is not statistically significant.'}`}
+                      </p>
+                      <p className="session-caption">
+                        {language === 'sv'
+                          ? 'Welch-metoden kräver inte lika varianser. Oberoende och normalitetsantaganden har inte testats.'
+                          : 'Welch does not assume equal variances. Independence and normality assumptions were not tested.'}
+                      </p>
+                    </section>
+                  )}
+                  {session.pairedT && (
+                    <section
+                      className="t-test-result"
+                      aria-label={
+                        language === 'sv' ? 'Parat t-testresultat' : 'Paired t-test result'
+                      }
+                    >
+                      <h4>
+                        {language === 'sv' ? 'Parat tvåsidigt test' : 'Paired two-sided test'}
+                      </h4>
+                      <div className="stat-grid t-test-grid">
+                        <div className="stat-cell">
+                          <span>Pair count</span>
+                          <strong>{session.pairedT.pairCount}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Mean difference</span>
+                          <strong>{formatValue(session.pairedT.meanDifference)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>t</span>
+                          <strong>{formatValue(session.pairedT.statistic)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Frihetsgrader</span>
+                          <strong>{session.pairedT.degreesOfFreedom}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>p-value</span>
+                          <strong>{formatPValue(session.pairedT.pValue, language)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>H₀ skillnad</span>
+                          <strong>{formatValue(session.pairedT.hypothesizedDifference)}</strong>
+                        </div>
+                      </div>
+                      <p className="session-caption">
+                        {100 * (1 - session.pairedT.alpha)} % KI för parade skillnader: [
+                        {formatValue(session.pairedT.confidenceInterval[0])},{' '}
+                        {formatValue(session.pairedT.confidenceInterval[1])}]
+                      </p>
+                      <p className="session-conclusion">
+                        {language === 'sv'
+                          ? `Vid α = ${formatValue(session.pairedT.alpha)} ${session.pairedT.pValue < session.pairedT.alpha ? 'förkastas H₀; medelskillnaden är statistiskt signifikant.' : 'kan H₀ inte förkastas; medelskillnaden är inte statistiskt signifikant.'}`
+                          : `At α = ${formatValue(session.pairedT.alpha)} ${session.pairedT.pValue < session.pairedT.alpha ? 'reject H₀; the mean difference is statistically significant.' : 'do not reject H₀; the mean difference is not statistically significant.'}`}
+                      </p>
+                      <p className="session-caption">
+                        {language === 'sv'
+                          ? 'Antaganden: oberoende par och ungefär normalfördelade differenser vid små urval; antagandena har inte testats.'
+                          : 'Assumptions: independent pairs and approximately normal differences for small samples; assumptions were not tested.'}
+                      </p>
+                    </section>
+                  )}
+                  {session.oneProportion && (
+                    <section
+                      className="t-test-result"
+                      aria-label={
+                        language === 'sv'
+                          ? '1-proportionstestresultat'
+                          : 'One-proportion test result'
+                      }
+                    >
+                      <h4>
+                        {language === 'sv'
+                          ? 'Tvåsidigt 1-proportion Z-test'
+                          : 'Two-sided one-proportion Z-test'}
+                      </h4>
+                      <div className="stat-grid t-test-grid">
+                        <div className="stat-cell">
+                          <span>n</span>
+                          <strong>{session.oneProportion.count}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Successes</span>
+                          <strong>{session.oneProportion.successes}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Observerad andel</span>
+                          <strong>{formatValue(session.oneProportion.observedProportion)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>z</span>
+                          <strong>{formatValue(session.oneProportion.statistic)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>p-value</span>
+                          <strong>{formatPValue(session.oneProportion.pValue, language)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>H₀ proportion</span>
+                          <strong>
+                            {formatValue(session.oneProportion.hypothesizedProportion)}
+                          </strong>
+                        </div>
+                      </div>
+                      <p className="session-caption">
+                        {100 * (1 - session.oneProportion.alpha)} % Wilson-KI: [
+                        {formatValue(session.oneProportion.confidenceInterval[0])},{' '}
+                        {formatValue(session.oneProportion.confidenceInterval[1])}]
+                      </p>
+                      <p className="session-conclusion">
+                        {language === 'sv'
+                          ? `Vid α = ${formatValue(session.oneProportion.alpha)} ${session.oneProportion.pValue < session.oneProportion.alpha ? 'förkastas H₀; andelen skiljer sig statistiskt signifikant från p₀.' : 'kan H₀ inte förkastas; ingen statistiskt signifikant skillnad från p₀ visas.'}`
+                          : `At α = ${formatValue(session.oneProportion.alpha)} ${session.oneProportion.pValue < session.oneProportion.alpha ? 'reject H₀; the proportion differs significantly from p₀.' : 'do not reject H₀; no significant difference from p₀ is shown.'}`}
+                      </p>
+                      <p className="session-caption">
+                        {language === 'sv'
+                          ? `Normalapproximation; Expected under H₀: ${formatValue(session.oneProportion.expectedSuccesses)} framgångar och ${formatValue(session.oneProportion.expectedFailures)} failures. Små förväntade antal kan försämra approximationen.`
+                          : `Normal approximation; expected under H₀: ${formatValue(session.oneProportion.expectedSuccesses)} successes and ${formatValue(session.oneProportion.expectedFailures)} failures. Small expected counts can reduce accuracy.`}
+                      </p>
+                    </section>
+                  )}
+                  {session.twoProportions && (
+                    <section
+                      className="t-test-result"
+                      aria-label={
+                        language === 'sv'
+                          ? '2-proportionstestresultat'
+                          : 'Two-proportion test result'
+                      }
+                    >
+                      <h4>
+                        {language === 'sv'
+                          ? 'Tvåsidigt 2-proportion Z-test'
+                          : 'Two-sided two-proportion Z-test'}
+                      </h4>
+                      <div className="stat-grid t-test-grid">
+                        <div className="stat-cell">
+                          <span>n₁ / n₂</span>
+                          <strong>
+                            {session.twoProportions.count1} / {session.twoProportions.count2}
+                          </strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Proportion p₁</span>
+                          <strong>{formatValue(session.twoProportions.proportion1)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Proportion p₂</span>
+                          <strong>{formatValue(session.twoProportions.proportion2)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Proportionsskillnad</span>
+                          <strong>{formatValue(session.twoProportions.difference)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>z</span>
+                          <strong>{formatValue(session.twoProportions.statistic)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>p-value</span>
+                          <strong>{formatPValue(session.twoProportions.pValue, language)}</strong>
+                        </div>
+                      </div>
+                      <p className="session-caption">
+                        {100 * (1 - session.twoProportions.alpha)} % Newcombe-Wilson-KI för p₁ − p₂:
+                        [{formatValue(session.twoProportions.confidenceInterval[0])},{' '}
+                        {formatValue(session.twoProportions.confidenceInterval[1])}]
+                      </p>
+                      <p className="session-conclusion">
+                        {language === 'sv'
+                          ? `Vid α = ${formatValue(session.twoProportions.alpha)} ${session.twoProportions.pValue < session.twoProportions.alpha ? 'förkastas H₀; andelarna skiljer sig statistiskt signifikant.' : 'kan H₀ inte förkastas; ingen statistiskt signifikant skillnad visas.'}`
+                          : `At α = ${formatValue(session.twoProportions.alpha)} ${session.twoProportions.pValue < session.twoProportions.alpha ? 'reject H₀; the proportions differ significantly.' : 'do not reject H₀; no significant difference is shown.'}`}
+                      </p>
+                      <p className="session-caption">
+                        {language === 'sv'
+                          ? `Oberoende grupper antas. Poolat under H₀: Expected antal framgångar/failures ${formatValue(session.twoProportions.expectedSuccesses1)}/${formatValue(session.twoProportions.expectedFailures1)} och ${formatValue(session.twoProportions.expectedSuccesses2)}/${formatValue(session.twoProportions.expectedFailures2)}. Små förväntade antal kan försämra normalapproximationen.`
+                          : `Independent groups are assumed. Pooled under H₀: expected successes/failures ${formatValue(session.twoProportions.expectedSuccesses1)}/${formatValue(session.twoProportions.expectedFailures1)} and ${formatValue(session.twoProportions.expectedSuccesses2)}/${formatValue(session.twoProportions.expectedFailures2)}. Small expected counts can reduce normal-approximation accuracy.`}
+                      </p>
+                    </section>
+                  )}
+                  {session.correlation && (
+                    <section
+                      className="t-test-result"
+                      aria-label={
+                        language === 'sv' ? 'Korrelationsresultat' : 'Correlation results'
+                      }
+                    >
+                      <h4>{language === 'sv' ? 'Pearsons korrelation' : 'Pearson correlation'}</h4>
+                      <div className="stat-grid t-test-grid">
+                        <div className="stat-cell">
+                          <span>Kompletta par</span>
+                          <strong>{session.correlation.count}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Pearsons r</span>
+                          <strong>{formatValue(session.correlation.correlation)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Covariance</span>
+                          <strong>{formatValue(session.correlation.covariance)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>t</span>
+                          <strong>{formatValue(session.correlation.statistic)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Frihetsgrader</span>
+                          <strong>{session.correlation.degreesOfFreedom}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>p-value</span>
+                          <strong>{formatPValue(session.correlation.pValue, language)}</strong>
+                        </div>
+                      </div>
+                      <p className="session-caption">
+                        {100 * (1 - session.correlation.alpha)} % Fisher-z-KI för r: [
+                        {formatValue(session.correlation.confidenceInterval[0])},{' '}
+                        {formatValue(session.correlation.confidenceInterval[1])}]
+                      </p>
+                      <p className="session-conclusion">
+                        {language === 'sv'
+                          ? `Vid α = ${formatValue(session.correlation.alpha)} ${session.correlation.pValue < session.correlation.alpha ? 'förkastas H₀: ρ = 0; korrelationen är statistiskt signifikant.' : 'kan H₀: ρ = 0 inte förkastas.'}`
+                          : `At α = ${formatValue(session.correlation.alpha)} ${session.correlation.pValue < session.correlation.alpha ? 'reject H₀: ρ = 0; the correlation is statistically significant.' : 'do not reject H₀: ρ = 0.'}`}
+                      </p>
+                      <p className="session-caption">
+                        {language === 'sv'
+                          ? 'Pearson mäter linjärt samband. Oberoende par, linearitet och avsaknad av starka avvikare har inte testats.'
+                          : 'Pearson measures linear association. Independent pairs, linearity, and absence of strong outliers were not tested.'}
+                      </p>
+                    </section>
+                  )}
+                  {session.oneSamplePoissonRate && (
+                    <section
+                      className="t-test-result"
+                      aria-label={
+                        language === 'sv' ? 'Poisson-hastighetsresultat' : 'Poisson rate result'
+                      }
+                    >
+                      <h4>
+                        {language === 'sv'
+                          ? 'Tvåsidigt Poisson-hastighetstest'
+                          : 'Two-sided Poisson rate test'}
+                      </h4>
+                      <div className="stat-grid t-test-grid">
+                        <div className="stat-cell">
+                          <span>Observationer</span>
+                          <strong>{session.oneSamplePoissonRate.observationCount}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Events</span>
+                          <strong>{session.oneSamplePoissonRate.eventCount}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Total exponering</span>
+                          <strong>{formatValue(session.oneSamplePoissonRate.totalExposure)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Observerad hastighet</span>
+                          <strong>{formatValue(session.oneSamplePoissonRate.observedRate)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>z</span>
+                          <strong>{formatValue(session.oneSamplePoissonRate.statistic)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>p-value</span>
+                          <strong>
+                            {formatPValue(session.oneSamplePoissonRate.pValue, language)}
+                          </strong>
+                        </div>
+                      </div>
+                      <p className="session-caption">
+                        {100 * (1 - session.oneSamplePoissonRate.alpha)} % Garwood-KI: [
+                        {formatValue(session.oneSamplePoissonRate.confidenceInterval[0])},{' '}
+                        {formatValue(session.oneSamplePoissonRate.confidenceInterval[1])}]
+                      </p>
+                      <p className="session-conclusion">
+                        {language === 'sv'
+                          ? `Vid α = ${formatValue(session.oneSamplePoissonRate.alpha)} ${session.oneSamplePoissonRate.pValue < session.oneSamplePoissonRate.alpha ? 'förkastas H₀; hastigheten skiljer sig statistiskt signifikant från λ₀.' : 'kan H₀ inte förkastas; ingen statistiskt signifikant skillnad från λ₀ visas.'}`
+                          : `At α = ${formatValue(session.oneSamplePoissonRate.alpha)} ${session.oneSamplePoissonRate.pValue < session.oneSamplePoissonRate.alpha ? 'reject H₀; the rate differs significantly from λ₀.' : 'do not reject H₀; no significant difference from λ₀ is shown.'}`}
+                      </p>
+                      <p className="session-caption">
+                        {language === 'sv'
+                          ? `Poisson-scoretest med normalapproximation. Förväntade händelser under H₀: ${formatValue(session.oneSamplePoissonRate.expectedEvents)}. Oberoende och konstant hastighet har inte testats.`
+                          : `Poisson score test with normal approximation. Expected events under H₀: ${formatValue(session.oneSamplePoissonRate.expectedEvents)}. Independence and constant-rate assumptions were not tested.`}
+                      </p>
+                    </section>
+                  )}
+                  {session.twoSamplePoissonRate && (
+                    <section
+                      className="t-test-result"
+                      aria-label={
+                        language === 'sv' ? 'Två Poisson-hastigheter' : 'Two Poisson rates'
+                      }
+                    >
+                      <h4>
+                        {language === 'sv'
+                          ? 'Tvåsidigt 2-urvals Poisson-test'
+                          : 'Two-sample Poisson rate test'}
+                      </h4>
+                      <div className="stat-grid t-test-grid">
+                        <div className="stat-cell">
+                          <span>Events 1 / 2</span>
+                          <strong>
+                            {session.twoSamplePoissonRate.eventCount1} /{' '}
+                            {session.twoSamplePoissonRate.eventCount2}
+                          </strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Exponering 1 / 2</span>
+                          <strong>
+                            {formatValue(session.twoSamplePoissonRate.totalExposure1)} /{' '}
+                            {formatValue(session.twoSamplePoissonRate.totalExposure2)}
+                          </strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Hastighet 1 / 2</span>
+                          <strong>
+                            {formatValue(session.twoSamplePoissonRate.rate1)} /{' '}
+                            {formatValue(session.twoSamplePoissonRate.rate2)}
+                          </strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Skillnad</span>
+                          <strong>{formatValue(session.twoSamplePoissonRate.difference)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>z</span>
+                          <strong>{formatValue(session.twoSamplePoissonRate.statistic)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>p-value</span>
+                          <strong>
+                            {formatPValue(session.twoSamplePoissonRate.pValue, language)}
+                          </strong>
+                        </div>
+                      </div>
+                      <p className="session-caption">
+                        {100 * (1 - session.twoSamplePoissonRate.alpha)} % KI för
+                        hastighetsskillnad: [
+                        {formatValue(session.twoSamplePoissonRate.confidenceInterval[0])},{' '}
+                        {formatValue(session.twoSamplePoissonRate.confidenceInterval[1])}]
+                      </p>
+                      <p className="session-conclusion">
+                        {language === 'sv'
+                          ? `Vid α = ${formatValue(session.twoSamplePoissonRate.alpha)} ${session.twoSamplePoissonRate.pValue < session.twoSamplePoissonRate.alpha ? 'förkastas H₀; hastigheterna skiljer sig statistiskt signifikant.' : 'kan H₀ inte förkastas; ingen statistiskt signifikant skillnad visas.'}`
+                          : `At α = ${formatValue(session.twoSamplePoissonRate.alpha)} ${session.twoSamplePoissonRate.pValue < session.twoSamplePoissonRate.alpha ? 'reject H₀; the rates differ significantly.' : 'do not reject H₀; no significant difference is shown.'}`}
+                      </p>
+                      <p className="session-caption">
+                        {language === 'sv'
+                          ? `Oberoende grupper antas. Poolat under H₀: Expected ${formatValue(session.twoSamplePoissonRate.expectedEvents1)} respektive ${formatValue(session.twoSamplePoissonRate.expectedEvents2)} händelser. Normalapproximationens precision beror på antal händelser.`
+                          : `Independent groups are assumed. Pooled under H₀: expected ${formatValue(session.twoSamplePoissonRate.expectedEvents1)} and ${formatValue(session.twoSamplePoissonRate.expectedEvents2)} events. Normal-approximation accuracy depends on event counts.`}
+                      </p>
+                    </section>
+                  )}
+                  {session.varianceComparison && (
+                    <section
+                      className="t-test-result"
+                      aria-label={language === 'sv' ? 'Variansjämförelser' : 'Variance comparisons'}
+                    >
+                      <h4>{language === 'sv' ? 'Jämförelse av varianser' : 'Compare variances'}</h4>
+                      <div className="stat-grid t-test-grid">
+                        <div className="stat-cell">
+                          <span>s₁² / s₂²</span>
+                          <strong>
+                            {formatValue(session.varianceComparison.variance1)} /{' '}
+                            {formatValue(session.varianceComparison.variance2)}
+                          </strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>F ({session.varianceComparison.fDegreesOfFreedom.join(', ')})</span>
+                          <strong>{formatValue(session.varianceComparison.fStatistic)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>F p-value</span>
+                          <strong>
+                            {formatPValue(session.varianceComparison.fPValue, language)}
+                          </strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Bartlett χ²</span>
+                          <strong>
+                            {formatValue(session.varianceComparison.bartlettStatistic)}
+                          </strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Bartlett p</span>
+                          <strong>
+                            {formatPValue(session.varianceComparison.bartlettPValue, language)}
+                          </strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Levene F</span>
+                          <strong>{formatValue(session.varianceComparison.leveneStatistic)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Levene p</span>
+                          <strong>
+                            {formatPValue(session.varianceComparison.levenePValue, language)}
+                          </strong>
+                        </div>
+                      </div>
+                      <p className="session-caption">
+                        {language === 'sv'
+                          ? `F- och Bartlett-test förutsätter normalfördelning; median-Levene är robustare. p-valuen jämförs med α = ${formatValue(session.varianceComparison.alpha)}. Normalitet har inte testats.`
+                          : `F and Bartlett tests assume normality; median-centered Levene is more robust. p-values are compared with α = ${formatValue(session.varianceComparison.alpha)}. Normality was not tested.`}
+                      </p>
+                    </section>
+                  )}
+                  {session.oneWayAnova && (
+                    <section
+                      className="t-test-result"
+                      aria-label={
+                        language === 'sv' ? 'Envägs-ANOVA-resultat' : 'One-way ANOVA result'
+                      }
+                    >
+                      <h4>{language === 'sv' ? 'Envägs-ANOVA' : 'One-way ANOVA'}</h4>
+                      <div className="stat-grid t-test-grid">
+                        <div className="stat-cell">
+                          <span>{language === 'sv' ? 'Grupper' : 'Groups'}</span>
+                          <strong>{session.oneWayAnova.groupCount}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>
+                            F ({session.oneWayAnova.betweenGroupDegreesOfFreedom},{' '}
+                            {session.oneWayAnova.withinGroupDegreesOfFreedom})
+                          </span>
+                          <strong>{formatValue(session.oneWayAnova.fStatistic)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>p-value</span>
+                          <strong>{formatPValue(session.oneWayAnova.pValue, language)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>η²</span>
+                          <strong>{formatValue(session.oneWayAnova.etaSquared)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>ω²</span>
+                          <strong>{formatValue(session.oneWayAnova.omegaSquared)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>α</span>
+                          <strong>{formatValue(session.oneWayAnova.alpha)}</strong>
+                        </div>
+                      </div>
                       <div className="contingency-scroll">
                         <table className="contingency-table">
                           <thead>
                             <tr>
                               <th scope="col">
-                                {language === 'sv' ? 'Observation' : 'Observation'}
+                                {language === 'sv' ? 'Variationskälla' : 'Source'}
                               </th>
-                              <th scope="col">{language === 'sv' ? 'Prognos' : 'Forecast'}</th>
+                              <th scope="col">SS</th>
+                              <th scope="col">df</th>
+                              <th scope="col">MS</th>
+                              <th scope="col">F</th>
+                              <th scope="col">p</th>
                             </tr>
                           </thead>
                           <tbody>
-                            {session.timeSeries.forecasts.map((forecast) => (
-                              <tr key={forecast.observation}>
-                                <th scope="row">{forecast.observation}</th>
-                                <td>{formatValue(forecast.value)}</td>
+                            <tr>
+                              <th scope="row">
+                                {language === 'sv' ? 'Mellan grupper' : 'Between groups'}
+                              </th>
+                              <td>{formatValue(session.oneWayAnova.betweenGroupSumSquares)}</td>
+                              <td>{session.oneWayAnova.betweenGroupDegreesOfFreedom}</td>
+                              <td>{formatValue(session.oneWayAnova.betweenGroupMeanSquare)}</td>
+                              <td>{formatValue(session.oneWayAnova.fStatistic)}</td>
+                              <td>{formatPValue(session.oneWayAnova.pValue, language)}</td>
+                            </tr>
+                            <tr>
+                              <th scope="row">
+                                {language === 'sv' ? 'Inom grupper' : 'Within groups'}
+                              </th>
+                              <td>{formatValue(session.oneWayAnova.withinGroupSumSquares)}</td>
+                              <td>{session.oneWayAnova.withinGroupDegreesOfFreedom}</td>
+                              <td>{formatValue(session.oneWayAnova.withinGroupMeanSquare)}</td>
+                              <td />
+                              <td />
+                            </tr>
+                            <tr>
+                              <th scope="row">{language === 'sv' ? 'Totalt' : 'Total'}</th>
+                              <td>{formatValue(session.oneWayAnova.totalSumSquares)}</td>
+                              <td>{session.oneWayAnova.count - 1}</td>
+                              <td />
+                              <td />
+                              <td />
+                            </tr>
+                          </tbody>
+                        </table>
+                      </div>
+                      <div className="contingency-scroll">
+                        <table className="contingency-table">
+                          <thead>
+                            <tr>
+                              <th scope="col">{language === 'sv' ? 'Grupp' : 'Group'}</th>
+                              <th scope="col">n</th>
+                              <th scope="col">{language === 'sv' ? 'Medel' : 'Mean'}</th>
+                              <th scope="col">s</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {session.oneWayAnova.groups.map((group) => (
+                              <tr key={group.group}>
+                                <th scope="row">{group.group}</th>
+                                <td>{group.count}</td>
+                                <td>{formatValue(group.mean)}</td>
+                                <td>{formatValue(group.standardDeviation)}</td>
                               </tr>
                             ))}
                           </tbody>
                         </table>
                       </div>
-                    </>
-                  )}
-                  {session.timeSeries.lagCorrelations.length > 0 && (
-                    <div className="contingency-scroll">
-                      <table className="contingency-table">
-                        <thead>
-                          <tr>
-                            <th scope="col">{language === 'sv' ? 'Lagg' : 'Lag'}</th>
-                            <th scope="col">ACF</th>
-                            <th scope="col">PACF</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {session.timeSeries.lagCorrelations.map((lag) => (
-                            <tr key={lag.lag}>
-                              <th scope="row">{lag.lag}</th>
-                              <td>{formatValue(lag.acf)}</td>
-                              <td>{lag.pacf === null ? '' : formatValue(lag.pacf)}</td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-                  <GraphPlot
-                    graph={{
-                      stableKey: session.timeSeries,
-                      kind: session.timeSeries.method === 'acf' ? 'autocorrelation' : 'timeSeries',
-                      title:
-                        session.timeSeries.method === 'acf'
-                          ? language === 'sv'
-                            ? 'ACF / PACF'
-                            : 'ACF / PACF'
-                          : session.title,
-                      xTitle:
-                        session.timeSeries.method === 'acf'
-                          ? language === 'sv'
-                            ? 'Lagg'
-                            : 'Lag'
-                          : language === 'sv'
-                            ? 'Observation'
-                            : 'Observation',
-                      yTitle:
-                        session.timeSeries.method === 'acf'
-                          ? 'Correlation'
-                          : language === 'sv'
-                            ? 'Mätvärde'
-                            : 'Value',
-                      sampleCount: session.timeSeries.count,
-                      cumulativeAxis: false,
-                      data:
-                        session.timeSeries.method === 'acf'
-                          ? [
-                              {
-                                type: 'scatter',
-                                mode: 'lines+markers',
-                                name: 'ACF',
-                                x: session.timeSeries.lagCorrelations.map((lag) => lag.lag),
-                                y: session.timeSeries.lagCorrelations.map((lag) => lag.acf),
-                              },
-                              {
-                                type: 'scatter',
-                                mode: 'lines+markers',
-                                name: 'PACF',
-                                x: session.timeSeries.lagCorrelations.flatMap((lag) =>
-                                  lag.pacf === null ? [] : [lag.lag],
-                                ),
-                                y: session.timeSeries.lagCorrelations.flatMap((lag) =>
-                                  lag.pacf === null ? [] : [lag.pacf],
-                                ),
-                              },
-                            ]
-                          : [
-                              {
-                                type: 'scatter',
-                                mode: 'lines+markers',
-                                name: language === 'sv' ? 'Observerat' : 'Observed',
-                                x: session.timeSeries.points.map((point) => point.observation),
-                                y: session.timeSeries.points.map((point) => point.value),
-                              },
-                              {
-                                type: 'scatter',
-                                mode: 'lines',
-                                name: language === 'sv' ? 'Anpassat' : 'Fitted',
-                                x: session.timeSeries.points.flatMap((point) =>
-                                  point.fitted === null ? [] : [point.observation],
-                                ),
-                                y: session.timeSeries.points.flatMap((point) =>
-                                  point.fitted === null ? [] : [point.fitted],
-                                ),
-                              },
-                              {
-                                type: 'scatter',
-                                mode: 'lines+markers',
-                                lineDash: 'dash',
-                                name: language === 'sv' ? 'Prognos' : 'Forecast',
-                                x: session.timeSeries.forecasts.map((point) => point.observation),
-                                y: session.timeSeries.forecasts.map((point) => point.value),
-                              },
-                            ],
-                    }}
-                    language={language}
-                    theme={theme}
-                    onRendered={revealSessionGraph}
-                  />
-                  <p className="session-caption">
-                    {language === 'sv'
-                      ? 'Tidsseriemodellerna är ej oberoende referensverifierade; prognosintervall, säsongsmodeller och periodiska komponenter återstår.'
-                      : 'Time-series models are not independently reference-verified; prediction intervals, seasonal models, and periodic components remain outstanding.'}
-                  </p>
-                </section>
-              )}
-              {session.power && (
-                <section
-                  className="t-test-result"
-                  aria-label={language === 'sv' ? 'Powerresultat' : 'Power result'}
-                >
-                  <h4>
-                    {language === 'sv' ? 'Power och stickprovsstorlek' : 'Power and sample size'}
-                  </h4>
-                  <div className="stat-grid t-test-grid">
-                    <div className="stat-cell">
-                      <span>{language === 'sv' ? 'Test' : 'Test'}</span>
-                      <strong>{powerTestLabel(session.power.test, language)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>
-                        {powerUsesTwoGroups(session.power.test)
-                          ? language === 'sv'
-                            ? 'n / grupp'
-                            : 'n / group'
-                          : 'n'}
-                      </span>
-                      <strong>{session.power.sampleSizePerGroup}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>{language === 'sv' ? 'Totalt N' : 'Total N'}</span>
-                      <strong>{session.power.totalSampleSize}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>{language === 'sv' ? 'Uppnådd power' : 'Achieved power'}</span>
-                      <strong>{formatValue(session.power.achievedPower * 100)}%</strong>
-                    </div>
-                    {session.power.targetPower !== null && (
-                      <div className="stat-cell">
-                        <span>{language === 'sv' ? 'Mål-power' : 'Target power'}</span>
-                        <strong>{formatValue(session.power.targetPower * 100)}%</strong>
-                      </div>
-                    )}
-                    <div className="stat-cell">
-                      <span>α</span>
-                      <strong>{formatValue(session.power.alpha)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>{language === 'sv' ? 'Effekt' : 'Effect'}</span>
-                      <strong>{formatValue(session.power.effect)}</strong>
-                    </div>
-                  </div>
-                  <GraphPlot
-                    graph={{
-                      stableKey: session.power,
-                      kind: 'powerCurve',
-                      title: language === 'sv' ? 'Powerkurva' : 'Power curve',
-                      xTitle:
-                        language === 'sv' ? 'Stickprovsstorlek per grupp' : 'Sample size per group',
-                      yTitle: 'Power',
-                      sampleCount: session.power.curve.length,
-                      cumulativeAxis: false,
-                      data: [
-                        {
-                          type: 'scatter',
-                          mode: 'lines',
-                          name: language === 'sv' ? 'Uppnådd power' : 'Achieved power',
-                          x: session.power.curve.map((point) => point.sampleSize),
-                          y: session.power.curve.map((point) => point.power),
-                        },
-                      ],
-                    }}
-                    language={language}
-                    theme={theme}
-                    onRendered={revealSessionGraph}
-                  />
-                  <p className="session-caption">
-                    {language === 'sv'
-                      ? 'Tvåsidig normalapproximation. Tvågruppsberäkningar antar lika stora grupper; t-testens icke-centrala t-fördelning och ANOVA-power återstår. Resultatet är inte oberoende referensverifierat.'
-                      : 'Two-sided normal approximation. Two-group calculations assume equal group sizes; noncentral-t power and ANOVA power remain outstanding. Results are not independently reference-verified.'}
-                  </p>
-                </section>
-              )}
-              {session.coxRegression && (
-                <section className="t-test-result" aria-label="Cox proportional hazards result">
-                  <h4>Cox proportional hazards</h4>
-                  <div className="summary-grid">
-                    <div className="stat-cell">
-                      <span>Complete rows</span>
-                      <strong>{session.coxRegression.count}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>Events</span>
-                      <strong>{session.coxRegression.eventCount}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>Concordance</span>
-                      <strong>{formatValue(session.coxRegression.concordance)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>Converged</span>
-                      <strong>{session.coxRegression.converged ? 'Yes' : 'No'}</strong>
-                    </div>
-                  </div>
-                  <div className="contingency-scroll">
-                    <table className="contingency-table">
-                      <thead>
-                        <tr>
-                          <th scope="col">Predictor</th>
-                          <th scope="col">Coefficient</th>
-                          <th scope="col">Hazard ratio</th>
-                          <th scope="col">SE</th>
-                          <th scope="col">z</th>
-                          <th scope="col">p-value</th>
-                          <th scope="col">95% CI</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {session.coxRegression.coefficients.map((coefficient) => (
-                          <tr key={coefficient.term}>
-                            <th scope="row">{coefficient.term}</th>
-                            <td>{formatValue(coefficient.estimate)}</td>
-                            <td>{formatValue(coefficient.hazardRatio)}</td>
-                            <td>{formatValue(coefficient.standardError)}</td>
-                            <td>{formatValue(coefficient.zStatistic)}</td>
-                            <td>{formatPValue(coefficient.pValue, language)}</td>
-                            <td>
-                              {formatValue(coefficient.confidenceInterval[0])}–
-                              {formatValue(coefficient.confidenceInterval[1])}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                  <p className="session-caption">
-                    Cox regression uses partial likelihood and assumes proportional hazards;
-                    independent reference verification remains outstanding.
-                  </p>
-                </section>
-              )}
-              {session.manova && (
-                <section className="t-test-result" aria-label="MANOVA result">
-                  <h4>MANOVA</h4>
-                  <div className="summary-grid">
-                    <div className="stat-cell">
-                      <span>Complete rows</span>
-                      <strong>{session.manova.count}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>Responses</span>
-                      <strong>{session.manova.responseCount}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>Groups</span>
-                      <strong>{session.manova.groupCount}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>Wilks lambda</span>
-                      <strong>{formatValue(session.manova.wilksLambda)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>Approx. F</span>
-                      <strong>{formatValue(session.manova.approximateF)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>p-value</span>
-                      <strong>{formatPValue(session.manova.pValue, language)}</strong>
-                    </div>
-                  </div>
-                  <p className="session-caption">
-                    Independent reference verification remains outstanding for this MANOVA
-                    approximation.
-                  </p>
-                </section>
-              )}
-              {session.ancova && (
-                <section className="t-test-result" aria-label="ANCOVA result">
-                  <h4>ANCOVA</h4>
-                  <div className="summary-grid">
-                    <div className="stat-cell">
-                      <span>Complete rows</span>
-                      <strong>{session.ancova.count}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>Groups</span>
-                      <strong>{session.ancova.groupCount}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>Covariate F</span>
-                      <strong>{formatValue(session.ancova.covariateFStatistic)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>Covariate p-value</span>
-                      <strong>{formatPValue(session.ancova.covariatePValue, language)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>Group F</span>
-                      <strong>{formatValue(session.ancova.groupFStatistic)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>Group p-value</span>
-                      <strong>{formatPValue(session.ancova.groupPValue, language)}</strong>
-                    </div>
-                  </div>
-                  <p className="session-caption">
-                    Adjusted group means:{' '}
-                    {session.ancova.adjustedGroupMeans
-                      .map((item) => `${item.group} = ${formatValue(item.mean)}`)
-                      .join(', ')}
-                    .
-                  </p>
-                </section>
-              )}
-              {session.survival && (
-                <section
-                  className="t-test-result"
-                  aria-label={language === 'sv' ? 'Överlevnadsresultat' : 'Survival result'}
-                >
-                  <div className="regression-diagnostics-heading">
-                    <h4>{language === 'sv' ? 'Kaplan–Meier-analys' : 'Kaplan-Meier analysis'}</h4>
-                    <button
-                      className="toolbar-button"
-                      type="button"
-                      onClick={exportSurvivalEstimates}
-                    >
-                      <Download size={14} />
-                      {language === 'sv' ? 'Exportera alla' : 'Export all'}
-                    </button>
-                  </div>
-                  <div className="stat-grid t-test-grid">
-                    <div className="stat-cell">
-                      <span>{language === 'sv' ? 'Kompletta rader' : 'Complete rows'}</span>
-                      <strong>{session.survival.count}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>{language === 'sv' ? 'Events' : 'Events'}</span>
-                      <strong>{session.survival.eventCount}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>{language === 'sv' ? 'Censurerade' : 'Censored'}</span>
-                      <strong>{session.survival.censoredCount}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>{language === 'sv' ? 'Uteslutna rader' : 'Rows excluded'}</span>
-                      <strong>{session.survival.droppedCount}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>{language === 'sv' ? 'Grupper' : 'Groups'}</span>
-                      <strong>{session.survival.curves.length}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>α</span>
-                      <strong>{formatValue(session.survival.alpha)}</strong>
-                    </div>
-                  </div>
-                  <div className="contingency-scroll">
-                    <table className="contingency-table">
-                      <thead>
-                        <tr>
-                          <th scope="col">{language === 'sv' ? 'Grupp' : 'Group'}</th>
-                          <th scope="col">n</th>
-                          <th scope="col">{language === 'sv' ? 'Events' : 'Events'}</th>
-                          <th scope="col">{language === 'sv' ? 'Censurerade' : 'Censored'}</th>
-                          <th scope="col">{language === 'sv' ? 'Median' : 'Median'}</th>
-                          <th scope="col">{language === 'sv' ? 'Median-KI' : 'Median CI'}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {session.survival.curves.map((curve) => (
-                          <tr key={curve.group}>
-                            <th scope="row">{curve.group}</th>
-                            <td>{curve.count}</td>
-                            <td>{curve.eventCount}</td>
-                            <td>{curve.censoredCount}</td>
-                            <td>
-                              {curve.median === null
-                                ? language === 'sv'
-                                  ? 'Ej uppnådd'
-                                  : 'Not reached'
-                                : formatValue(curve.median)}
-                            </td>
-                            <td>
-                              {curve.medianConfidenceInterval[0] === null
-                                ? '–'
-                                : formatValue(curve.medianConfidenceInterval[0])}
-                              {language === 'sv' ? ' till ' : ' to '}
-                              {curve.medianConfidenceInterval[1] === null
-                                ? '–'
-                                : formatValue(curve.medianConfidenceInterval[1])}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                  <h4>
-                    {language === 'sv'
-                      ? 'Riskmängd och överlevnadsskattningar'
-                      : 'At-risk counts and survival estimates'}
-                  </h4>
-                  <div className="contingency-scroll survival-risk-scroll">
-                    <table className="contingency-table">
-                      <thead>
-                        <tr>
-                          <th scope="col">{language === 'sv' ? 'Grupp' : 'Group'}</th>
-                          <th scope="col">{language === 'sv' ? 'Tid' : 'Time'}</th>
-                          <th scope="col">{language === 'sv' ? 'I risk' : 'At risk'}</th>
-                          <th scope="col">{language === 'sv' ? 'Events' : 'Events'}</th>
-                          <th scope="col">{language === 'sv' ? 'Censurerade' : 'Censored'}</th>
-                          <th scope="col">S(t)</th>
-                          <th scope="col">{language === 'sv' ? 'KI nedre' : 'CI lower'}</th>
-                          <th scope="col">{language === 'sv' ? 'KI övre' : 'CI upper'}</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {session.survival.curves
-                          .flatMap((curve) => curve.points.map((point) => ({ curve, point })))
-                          .slice(0, 100)
-                          .map(({ curve, point }, index) => (
-                            <tr key={`${curve.group}-${index}`}>
-                              <th scope="row">{curve.group}</th>
-                              <td>{formatValue(point.time)}</td>
-                              <td>{point.atRisk}</td>
-                              <td>{point.events}</td>
-                              <td>{point.censored}</td>
-                              <td>{formatValue(point.survival)}</td>
-                              <td>{formatValue(point.lowerConfidenceLimit)}</td>
-                              <td>{formatValue(point.upperConfidenceLimit)}</td>
-                            </tr>
-                          ))}
-                      </tbody>
-                    </table>
-                  </div>
-                  {session.parametricSurvival && (
-                    <>
                       <h4>
                         {language === 'sv'
-                          ? 'Parametriska livslängdsmodeller'
-                          : 'Parametric lifetime models'}
+                          ? 'Tukey-Kramer parjämförelser'
+                          : 'Tukey-Kramer pairwise comparisons'}
                       </h4>
-                      {session.parametricSurvival.groups.map((group) => {
-                        const bestAic =
-                          group.fits.length > 0
-                            ? Math.min(...group.fits.map((fit) => fit.aic))
-                            : null
-                        return (
-                          <div key={group.group}>
-                            <h5>{group.group}</h5>
-                            {group.fits.length > 0 ? (
-                              <div className="contingency-scroll">
-                                <table className="contingency-table">
-                                  <thead>
-                                    <tr>
-                                      <th scope="col">
-                                        {language === 'sv' ? 'Fördelning' : 'Distribution'}
-                                      </th>
-                                      <th scope="col">{language === 'sv' ? 'Form' : 'Shape'}</th>
-                                      <th scope="col">{language === 'sv' ? 'Skala' : 'Scale'}</th>
-                                      <th scope="col">{language === 'sv' ? 'Median' : 'Median'}</th>
-                                      <th scope="col">
-                                        {language === 'sv' ? 'Log-likelihood' : 'Log-likelihood'}
-                                      </th>
-                                      <th scope="col">AIC</th>
-                                      <th scope="col">BIC</th>
-                                    </tr>
-                                  </thead>
-                                  <tbody>
-                                    {group.fits.map((fit) => (
-                                      <tr key={fit.distribution}>
-                                        <th scope="row">
-                                          {fit.distribution === 'weibull'
-                                            ? 'Weibull'
-                                            : 'Exponential'}
-                                          {fit.aic === bestAic && (
-                                            <small>
-                                              {language === 'sv' ? ' · lägst AIC' : ' · best AIC'}
-                                            </small>
-                                          )}
-                                        </th>
-                                        <td>{fit.shape === null ? '—' : formatValue(fit.shape)}</td>
-                                        <td>{formatValue(fit.scale)}</td>
-                                        <td>{formatValue(fit.median)}</td>
-                                        <td>{formatValue(fit.logLikelihood)}</td>
-                                        <td>{formatValue(fit.aic)}</td>
-                                        <td>{formatValue(fit.bic)}</td>
-                                      </tr>
-                                    ))}
-                                  </tbody>
-                                </table>
-                              </div>
-                            ) : (
-                              <p className="session-caption">{group.unavailableReason}</p>
-                            )}
-                          </div>
-                        )
-                      })}
-                    </>
-                  )}
-                  {session.survival.logRank && (
-                    <div className="stat-grid t-test-grid">
-                      <div className="stat-cell">
-                        <span>χ² (1)</span>
-                        <strong>{formatValue(session.survival.logRank.chiSquare)}</strong>
-                      </div>
-                      <div className="stat-cell">
-                        <span>{language === 'sv' ? 'Log-rank p' : 'Log-rank p'}</span>
-                        <strong>{formatPValue(session.survival.logRank.pValue, language)}</strong>
-                      </div>
-                    </div>
-                  )}
-                  {session.survival.curves.length === 2 && !session.survival.logRank && (
-                    <p className="session-caption">
-                      {language === 'sv'
-                        ? 'Log-rank kunde inte skattas eftersom det saknades informativ variation i riskmängderna.'
-                        : 'The log-rank test was not estimable because the risk sets had no informative variation.'}
-                    </p>
-                  )}
-                  <GraphPlot
-                    graph={{
-                      stableKey: session.survival,
-                      kind: 'survival',
-                      title:
-                        language === 'sv' ? 'Kaplan–Meier-överlevnad' : 'Kaplan-Meier survival',
-                      xTitle: language === 'sv' ? 'Tid' : 'Time',
-                      yTitle: language === 'sv' ? 'Överlevnadssannolikhet' : 'Survival probability',
-                      sampleCount: session.survival.count,
-                      cumulativeAxis: false,
-                      data: [
-                        ...session.survival.curves.flatMap((curve, curveIndex) => {
-                          const color = curveIndex === 0 ? '#2f7861' : '#e16d4c'
-                          const censoredPoints = curve.points.filter((point) => point.censored > 0)
-                          const time = curve.points.map((point) => point.time)
-                          return [
-                            {
-                              type: 'scatter' as const,
-                              mode: 'lines' as const,
-                              lineShape: 'hv' as const,
-                              name: `${curve.group} upper CI`,
-                              x: time,
-                              y: curve.points.map((point) => point.upperConfidenceLimit),
-                              color,
-                              showLegend: false,
-                            },
-                            {
-                              type: 'scatter' as const,
-                              mode: 'lines' as const,
-                              lineShape: 'hv' as const,
-                              name: `${curve.group} confidence interval`,
-                              x: time,
-                              y: curve.points.map((point) => point.lowerConfidenceLimit),
-                              color,
-                              fill: 'tonexty' as const,
-                              fillColor:
-                                curveIndex === 0
-                                  ? 'rgba(47, 120, 97, 0.16)'
-                                  : 'rgba(225, 109, 76, 0.16)',
-                              showLegend: false,
-                            },
-                            {
-                              type: 'scatter' as const,
-                              mode: 'lines' as const,
-                              lineShape: 'hv' as const,
-                              name: curve.group,
-                              x: time,
-                              y: curve.points.map((point) => point.survival),
-                              color,
-                            },
-                            {
-                              type: 'scatter' as const,
-                              mode: 'markers' as const,
-                              name:
-                                language === 'sv'
-                                  ? `Censurerad · ${curve.group}`
-                                  : `Censored · ${curve.group}`,
-                              x: censoredPoints.map((point) => point.time),
-                              y: censoredPoints.map((point) => point.survival),
-                              color,
-                              showLegend: false,
-                            },
-                          ]
-                        }),
-                        ...(session.parametricSurvival?.curves ?? []).map((curve) => {
-                          const groupIndex = session.survival!.curves.findIndex(
-                            (survivalCurve) => survivalCurve.group === curve.group,
-                          )
-                          return {
-                            type: 'scatter' as const,
-                            mode: 'lines' as const,
-                            lineDash: 'dash' as const,
-                            name: `${curve.group} ${curve.distribution === 'weibull' ? 'Weibull' : 'Exponential'}`,
-                            x: curve.times,
-                            y: curve.survival,
-                            color: groupIndex === 0 ? '#2f7861' : '#e16d4c',
-                          }
-                        }),
-                      ],
-                    }}
-                    language={language}
-                    theme={theme}
-                    onRendered={revealSessionGraph}
-                  />
-                  <p className="session-caption">
-                    {language === 'sv'
-                      ? 'Produkt-limit-skattning med Greenwood log–log-konfidensband. Log-rank jämför högst två grupper. Oberoende referensverifiering återstår.'
-                      : 'Product-limit estimate with Greenwood log-log confidence bands. Log-rank compares at most two groups. Independent reference validation remains outstanding.'}
-                  </p>
-                </section>
-              )}
-              {session.advancedControlChart && (
-                <section
-                  className="t-test-result"
-                  aria-label={
-                    language === 'sv'
-                      ? 'Utökat styrdiagramresultat'
-                      : 'Advanced control chart result'
-                  }
-                >
-                  <h4>
-                    {session.advancedControlChart.kind === 'attribute'
-                      ? ({ p: 'P', pPrime: 'P′', np: 'NP', c: 'C', u: 'U', uPrime: 'U′' } as const)[
-                          session.advancedControlChart.result.kind
-                        ]
-                      : session.advancedControlChart.kind === 'zmr'
-                        ? 'Z-MR'
-                        : session.advancedControlChart.kind.toUpperCase()}{' '}
-                    {language === 'sv' ? 'styrdiagram' : 'control chart'}
-                  </h4>
-                  <div className="stat-grid t-test-grid">
-                    <div className="stat-cell">
-                      <span>{language === 'sv' ? 'Subgrupper' : 'Subgroups'}</span>
-                      <strong>{session.advancedControlChart.result.count}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>
-                        {language === 'sv' ? 'Signaler utanför gräns' : 'Signals beyond limits'}
-                      </span>
-                      <strong>{session.advancedControlChart.result.signals.length}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>{language === 'sv' ? 'Centrum / mål' : 'Center / target'}</span>
-                      <strong>
-                        {formatValue(
-                          session.advancedControlChart.kind === 'attribute'
-                            ? session.advancedControlChart.result.centerLine
-                            : session.advancedControlChart.kind === 'zone'
-                              ? session.advancedControlChart.result.centerLine
-                              : session.advancedControlChart.result.target,
-                        )}
-                      </strong>
-                    </div>
-                  </div>
-                  <p className="session-caption">
-                    {session.advancedControlChart.kind === 'cusum'
-                      ? `Standardiserad tvåsidig CUSUM; k = ${formatValue(session.advancedControlChart.result.referenceValue)}, h = ${formatValue(session.advancedControlChart.result.decisionInterval)}, σ = ${formatValue(session.advancedControlChart.result.sigma)}. σ och mål är användarangivna.`
-                      : session.advancedControlChart.kind === 'ewma'
-                        ? `EWMA λ = ${formatValue(session.advancedControlChart.result.lambda)}, L = ${formatValue(session.advancedControlChart.result.width)}, σ = ${formatValue(session.advancedControlChart.result.sigma)}. Gränser varierar med tid; σ och mål är användarangivna.`
-                        : session.advancedControlChart.kind === 'zone'
-                          ? `Zone chart: 2 of 3 in Zone A, 4 of 5 beyond 1σ, and 8 points on one side. Center = ${formatValue(session.advancedControlChart.result.centerLine)}, σ = ${formatValue(session.advancedControlChart.result.sigma)}.`
-                          : session.advancedControlChart.kind === 'zmr'
-                            ? language === 'sv'
-                              ? `Z-MR: z = (x − mål) / σ; Z-gränser är ±3, MR-Z UCL = 3,267 × MR̄z. Mål och σ anges av användaren.`
-                              : `Z-MR: z = (x − target) / σ; Z limits are ±3, MR-Z UCL = 3.267 × MR̄z. Target and σ are user-specified.`
-                            : session.advancedControlChart.result.kind === 'pPrime' ||
-                                session.advancedControlChart.result.kind === 'uPrime'
-                              ? `Laney-justering med σz = ${formatValue(session.advancedControlChart.result.dispersionMultiplier ?? 1)} (MR̄/1,128).`
-                              : session.advancedControlChart.result.kind === 'p' ||
-                                  session.advancedControlChart.result.kind === 'u'
-                                ? language === 'sv'
-                                  ? 'Subgruppsspecifika 3σ-gränser använder respektive nämnare.'
-                                  : 'Subgroup-specific 3σ limits use each denominator.'
-                                : language === 'sv'
-                                  ? '3σ-gränser; variationens tidsstabilitet och modellantaganden har inte testats.'
-                                  : '3σ limits; process stability over time and model assumptions were not tested.'}
-                  </p>
-                </section>
-              )}
-              {session.graph && (
-                <GraphPlot
-                  graph={session.graph}
-                  language={language}
-                  theme={theme}
-                  onRendered={revealSessionGraph}
-                />
-              )}
-              {session.additionalGraphs?.map((graph, index) => (
-                <GraphPlot
-                  graph={graph}
-                  language={language}
-                  theme={theme}
-                  onRendered={revealSessionGraph}
-                  key={`${graph.title}-${index}`}
-                />
-              ))}
-              {session.subgroupControlChart && (
-                <section
-                  className="t-test-result"
-                  aria-label={
-                    language === 'sv'
-                      ? 'Subgroupstyrdiagramresultat'
-                      : 'Subgroup control chart result'
-                  }
-                >
-                  <h4>
-                    {session.subgroupControlChart.kind === 'xbar-r' ? 'Xbar-R' : 'Xbar-S'}{' '}
-                    {language === 'sv' ? 'styrdiagram' : 'control chart'}
-                  </h4>
-                  <div className="stat-grid t-test-grid">
-                    <div className="stat-cell">
-                      <span>{language === 'sv' ? 'Subgrupper' : 'Subgroups'}</span>
-                      <strong>{session.subgroupControlChart.subgroupCount}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>{language === 'sv' ? 'n / subgrupp' : 'n / subgroup'}</span>
-                      <strong>{session.subgroupControlChart.subgroupSize}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>Xbar center</span>
-                      <strong>{formatValue(session.subgroupControlChart.xbar.centerLine)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>Xbar LCL / UCL</span>
-                      <strong>
-                        {formatValue(session.subgroupControlChart.xbar.lowerControlLimit)} /{' '}
-                        {formatValue(session.subgroupControlChart.xbar.upperControlLimit)}
-                      </strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>
-                        {session.subgroupControlChart.variabilityChart.toUpperCase()} center
-                      </span>
-                      <strong>
-                        {formatValue(session.subgroupControlChart.variability.centerLine)}
-                      </strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>
-                        {session.subgroupControlChart.variabilityChart.toUpperCase()} LCL / UCL
-                      </span>
-                      <strong>
-                        {formatValue(session.subgroupControlChart.variability.lowerControlLimit)} /{' '}
-                        {formatValue(session.subgroupControlChart.variability.upperControlLimit)}
-                      </strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>{language === 'sv' ? 'Signaler' : 'Signals'}</span>
-                      <strong>{session.subgroupControlChart.signals.length}</strong>
-                    </div>
-                  </div>
-                  <SubgroupControlCharts
-                    result={session.subgroupControlChart}
-                    language={language}
-                    theme={theme}
-                  />
-                  {session.subgroupControlChart.signals.length > 0 && (
-                    <ul
-                      className="imr-signal-list"
-                      aria-label={language === 'sv' ? 'Styrsignaler' : 'Control signals'}
-                    >
-                      {session.subgroupControlChart.signals.map((signal) => (
-                        <li key={`${signal.chart}-${signal.index}`}>
-                          <strong>{signal.chart.toUpperCase()}</strong>{' '}
-                          {language === 'sv'
-                            ? 'utanför styrgräns i subgrupp'
-                            : 'beyond control limit in subgroup'}{' '}
-                          {signal.subgroup} ({formatValue(signal.value)})
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                  <p className="session-caption">
-                    {language === 'sv'
-                      ? 'Standardgränser för balanserade subgrupper, storlek 2–10. Normalitet, oberoende och tidsstabilitet kontrolleras inte.'
-                      : 'Standard limits for balanced subgroups, size 2–10. Normality, independence, and time stability are not checked.'}
-                  </p>
-                </section>
-              )}
-              {session.type1Gage && (
-                <section
-                  className="t-test-result"
-                  aria-label={language === 'sv' ? 'Type 1 Gage-resultat' : 'Type 1 Gage result'}
-                >
-                  <h4>Type 1 Gage Study</h4>
-                  <div className="stat-grid t-test-grid">
-                    <div className="stat-cell">
-                      <span>n</span>
-                      <strong>{session.type1Gage.count}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>{language === 'sv' ? 'Referens' : 'Reference'}</span>
-                      <strong>{formatValue(session.type1Gage.referenceValue)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>{language === 'sv' ? 'Mean' : 'Mean'}</span>
-                      <strong>{formatValue(session.type1Gage.mean)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>{language === 'sv' ? 'Repeterbarhet s' : 'Repeatability s'}</span>
-                      <strong>{formatValue(session.type1Gage.standardDeviation)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>{language === 'sv' ? 'Bias' : 'Bias'}</span>
-                      <strong>{formatValue(session.type1Gage.bias)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>p (bias = 0)</span>
-                      <strong>{formatPValue(session.type1Gage.biasPValue, language)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>Cg</span>
-                      <strong>{formatValue(session.type1Gage.cg)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>Cgk</span>
-                      <strong>{formatValue(session.type1Gage.cgk)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>% tolerans (6s)</span>
-                      <strong>{formatValue(session.type1Gage.percentTolerance)}%</strong>
-                    </div>
-                  </div>
-                  <p className="session-caption">
-                    {100 * (1 - session.type1Gage.alpha)} % KI för bias: [
-                    {formatValue(session.type1Gage.biasConfidenceInterval[0])},{' '}
-                    {formatValue(session.type1Gage.biasConfidenceInterval[1])}]. Cg använder 20 %
-                    och Cgk 10 % av toleransen; gränsvärden beror på kundstandard och användning.
-                    Normalitet och stabilitet har inte testats.
-                  </p>
-                </section>
-              )}
-              {session.gageLinearity && (
-                <section
-                  className="t-test-result"
-                  aria-label={
-                    language === 'sv' ? 'Bias/Linearity-resultat' : 'Bias/Linearity result'
-                  }
-                >
-                  <h4>Bias / Linearity</h4>
-                  <div className="stat-grid t-test-grid">
-                    <div className="stat-cell">
-                      <span>{language === 'sv' ? 'Kompletta par' : 'Complete pairs'}</span>
-                      <strong>{session.gageLinearity.count}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>{language === 'sv' ? 'Referensnivåer' : 'Reference levels'}</span>
-                      <strong>{session.gageLinearity.levelCount}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>{language === 'sv' ? 'Medelbias' : 'Mean bias'}</span>
-                      <strong>{formatValue(session.gageLinearity.meanBias)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>
-                        {language === 'sv' ? 'Bias vid referens 0' : 'Bias at reference 0'}
-                      </span>
-                      <strong>{formatValue(session.gageLinearity.intercept)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>{language === 'sv' ? 'Lutning' : 'Slope'}</span>
-                      <strong>{formatValue(session.gageLinearity.slope)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>R²</span>
-                      <strong>{formatValue(session.gageLinearity.rSquared)}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>{language === 'sv' ? 'Lutning p-value' : 'Slope p-value'}</span>
-                      <strong>{formatPValue(session.gageLinearity.slopePValue, language)}</strong>
-                    </div>
-                  </div>
-                  <GraphPlot
-                    graph={{
-                      stableKey: session.gageLinearity,
-                      kind: 'scatter',
-                      title: language === 'sv' ? 'Bias mot referensnivå' : 'Bias versus reference',
-                      xTitle: language === 'sv' ? 'Referensnivå' : 'Reference level',
-                      yTitle:
-                        language === 'sv'
-                          ? 'Bias (mätning − referens)'
-                          : 'Bias (measurement − reference)',
-                      sampleCount: session.gageLinearity.count,
-                      cumulativeAxis: false,
-                      data: [
-                        {
-                          type: 'scatter',
-                          mode: 'markers',
-                          name: language === 'sv' ? 'Observerad bias' : 'Observed bias',
-                          x: session.gageLinearity.points.map((point) => point.reference),
-                          y: session.gageLinearity.points.map((point) => point.bias),
-                        },
-                        {
-                          type: 'scatter',
-                          mode: 'lines',
-                          name: language === 'sv' ? 'Anpassad linje' : 'Fitted line',
-                          x: [
-                            session.gageLinearity.minimumReference,
-                            session.gageLinearity.maximumReference,
-                          ],
-                          y: [
-                            session.gageLinearity.fittedBiasAtMinimum,
-                            session.gageLinearity.fittedBiasAtMaximum,
-                          ],
-                        },
-                        {
-                          type: 'scatter',
-                          mode: 'lines',
-                          name: language === 'sv' ? 'Nollbias' : 'Zero bias',
-                          x: [
-                            session.gageLinearity.minimumReference,
-                            session.gageLinearity.maximumReference,
-                          ],
-                          y: [0, 0],
-                          lineDash: 'dash',
-                          color: '#78837d',
-                        },
-                      ],
-                    }}
-                    language={language}
-                    theme={theme}
-                    onRendered={revealSessionGraph}
-                  />
-                  <p className="session-caption">
-                    {100 * (1 - session.gageLinearity.alpha)} % KI för lutning: [
-                    {formatValue(session.gageLinearity.slopeConfidenceInterval[0])},{' '}
-                    {formatValue(session.gageLinearity.slopeConfidenceInterval[1])}].
-                    Referensintervall: [{formatValue(session.gageLinearity.minimumReference)},{' '}
-                    {formatValue(session.gageLinearity.maximumReference)}]. Bias = mätning −
-                    referens. OLS-lutningen testar linjäritet; normalitet och stabilitet har inte
-                    testats.
-                  </p>
-                </section>
-              )}
-              {session.nestedGageRr && (
-                <section
-                  className="t-test-result"
-                  aria-label={
-                    language === 'sv' ? 'Nested Gage R&R-resultat' : 'Nested Gage R&R result'
-                  }
-                >
-                  <h4>Nested Gage R&amp;R</h4>
-                  <div className="stat-grid t-test-grid">
-                    <div className="stat-cell">
-                      <span>{language === 'sv' ? 'Operatörer' : 'Operators'}</span>
-                      <strong>{session.nestedGageRr.operatorCount}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>{language === 'sv' ? 'Delar / operatör' : 'Parts / operator'}</span>
-                      <strong>{session.nestedGageRr.partsPerOperator}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>{language === 'sv' ? 'Replikat / del' : 'Replicates / part'}</span>
-                      <strong>{session.nestedGageRr.replicatesPerPart}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>
-                        % Gage R&amp;R {language === 'sv' ? 'studievariation' : 'study variation'}
-                      </span>
-                      <strong>
-                        {formatValue(session.nestedGageRr.percentStudyVariation.gageRr)}%
-                      </strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>% contribution</span>
-                      <strong>
-                        {formatValue(session.nestedGageRr.percentContribution.gageRr)}%
-                      </strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>ndc</span>
-                      <strong>
-                        {session.nestedGageRr.numberOfDistinctCategories ===
-                        Number.POSITIVE_INFINITY
-                          ? '∞'
-                          : session.nestedGageRr.numberOfDistinctCategories}
-                      </strong>
-                    </div>
-                    {session.nestedGageRr.percentTolerance !== null && (
-                      <div className="stat-cell">
-                        <span>% tolerance</span>
-                        <strong>{formatValue(session.nestedGageRr.percentTolerance)}%</strong>
-                      </div>
-                    )}
-                  </div>
-                  <div className="quality-table-wrap">
-                    <table className="quality-table gage-table">
-                      <thead>
-                        <tr>
-                          <th>{language === 'sv' ? 'Källa' : 'Source'}</th>
-                          <th>DF</th>
-                          <th>SS</th>
-                          <th>MS</th>
-                          <th>F</th>
-                          <th>p</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {session.nestedGageRr.anova.map((row) => (
-                          <tr key={row.source}>
-                            <th scope="row">
-                              {row.source === 'operator'
-                                ? language === 'sv'
-                                  ? 'Operatör'
-                                  : 'Operator'
-                                : row.source === 'partWithinOperator'
-                                  ? language === 'sv'
-                                    ? 'Del (operatör)'
-                                    : 'Part (operator)'
-                                  : language === 'sv'
-                                    ? 'Repeterbarhet'
-                                    : 'Repeatability'}
-                            </th>
-                            <td>{row.degreesOfFreedom}</td>
-                            <td>{formatValue(row.sumSquares)}</td>
-                            <td>{formatValue(row.meanSquare)}</td>
-                            <td>{row.fStatistic === null ? '—' : formatValue(row.fStatistic)}</td>
-                            <td>
-                              {row.pValue === null ? '—' : formatPValue(row.pValue, language)}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                  <p className="session-caption">
-                    {language === 'sv'
-                      ? 'Delar är nestade inom operatör och kan inte separeras från operatör. Balanserad design antas; normalitet och oberoende har inte testats. Resultatet är inte oberoende referensverifierat.'
-                      : 'Parts are nested within operators and cannot be separated from operator. A balanced design is assumed; normality and independence were not tested. Results are not independently reference-verified.'}
-                  </p>
-                </section>
-              )}
-              {session.gageRunChart && (
-                <section
-                  className="t-test-result"
-                  aria-label={
-                    language === 'sv' ? 'Gage Run Chart-resultat' : 'Gage Run Chart result'
-                  }
-                >
-                  <h4>Gage Run Chart</h4>
-                  <div className="stat-grid t-test-grid">
-                    <div className="stat-cell">
-                      <span>{language === 'sv' ? 'Delar' : 'Parts'}</span>
-                      <strong>{session.gageRunChart.partCount}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>{language === 'sv' ? 'Operatörer' : 'Operators'}</span>
-                      <strong>{session.gageRunChart.operatorCount}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>{language === 'sv' ? 'Replikat / cell' : 'Replicates / cell'}</span>
-                      <strong>{session.gageRunChart.replicatesPerCell}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>{language === 'sv' ? 'Mätningar' : 'Measurements'}</span>
-                      <strong>{session.gageRunChart.measurementCount}</strong>
-                    </div>
-                  </div>
-                </section>
-              )}
-              {session.attributeAgreement && (
-                <section
-                  className="t-test-result"
-                  aria-label={
-                    language === 'sv' ? 'Attributöverensstämmelse' : 'Attribute agreement'
-                  }
-                >
-                  <h4>
-                    {language === 'sv'
-                      ? 'Attributöverensstämmelse'
-                      : 'Attribute Agreement Analysis'}
-                  </h4>
-                  <div className="stat-grid t-test-grid">
-                    <div className="stat-cell">
-                      <span>{language === 'sv' ? 'Items' : 'Items'}</span>
-                      <strong>{session.attributeAgreement.itemCount}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>{language === 'sv' ? 'Försök / rader' : 'Trials / rows'}</span>
-                      <strong>{session.attributeAgreement.trialCount}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>{language === 'sv' ? 'Kompletta bedömningar' : 'Complete rows'}</span>
-                      <strong>{session.attributeAgreement.completeRows}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>
-                        {language === 'sv'
-                          ? 'Total parvis överensstämmelse'
-                          : 'Overall pairwise agreement'}
-                      </span>
-                      <strong>
-                        {session.attributeAgreement.overallAgreementPercent === null
-                          ? '—'
-                          : `${formatValue(session.attributeAgreement.overallAgreementPercent)}%`}
-                      </strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>Fleiss kappa</span>
-                      <strong>
-                        {session.attributeAgreement.fleissKappa === null
-                          ? '—'
-                          : formatValue(session.attributeAgreement.fleissKappa)}
-                      </strong>
-                    </div>
-                    {session.attributeAgreement.referenceAgreementPercent !== null && (
-                      <div className="stat-cell">
-                        <span>{language === 'sv' ? 'Mot standard' : 'Against standard'}</span>
-                        <strong>
-                          {formatValue(session.attributeAgreement.referenceAgreementPercent)}%
-                        </strong>
-                      </div>
-                    )}
-                    {session.attributeAgreement.raterResults.some(
-                      (rater) => rater.referenceWeightedKappa !== null,
-                    ) && (
-                      <div className="stat-cell">
-                        <span>
-                          {language === 'sv' ? 'Viktad κ mot standard' : 'Weighted κ vs standard'}
-                        </span>
-                        <strong>
-                          {formatValue(
-                            session.attributeAgreement.raterResults.reduce(
-                              (sum, rater) => sum + (rater.referenceWeightedKappa ?? 0),
-                              0,
-                            ) /
-                              session.attributeAgreement.raterResults.filter(
-                                (rater) => rater.referenceWeightedKappa !== null,
-                              ).length,
-                          )}
-                        </strong>
-                      </div>
-                    )}
-                  </div>
-                  <h5 className="quality-table-title">
-                    {language === 'sv' ? 'Bedömare' : 'Appraisers'}
-                  </h5>
-                  <div className="quality-table-wrap">
-                    <table className="quality-table gage-table">
-                      <thead>
-                        <tr>
-                          <th>{language === 'sv' ? 'Bedömare' : 'Appraiser'}</th>
-                          <th>{language === 'sv' ? 'Repeterbarhet' : 'Repeatability'}</th>
-                          <th>{language === 'sv' ? 'Mot standard' : 'Against standard'}</th>
-                          {session.attributeAgreement.weighting !== 'none' && (
-                            <th>
-                              {language === 'sv'
-                                ? 'Viktad κ mot standard'
-                                : 'Weighted κ vs standard'}
-                            </th>
-                          )}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {session.attributeAgreement.raterResults.map((rater) => (
-                          <tr key={rater.name}>
-                            <th scope="row">{rater.name}</th>
-                            <td>
-                              {rater.repeatabilityPercent === null
-                                ? '—'
-                                : `${formatValue(rater.repeatabilityPercent)}%`}
-                            </td>
-                            <td>
-                              {rater.referenceAgreementPercent === null
-                                ? '—'
-                                : `${formatValue(rater.referenceAgreementPercent)}%`}
-                            </td>
-                            {session.attributeAgreement.weighting !== 'none' && (
-                              <td>
-                                {rater.referenceWeightedKappa === null
-                                  ? '—'
-                                  : formatValue(rater.referenceWeightedKappa)}
-                              </td>
-                            )}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                  <h5 className="quality-table-title">
-                    {language === 'sv' ? 'Par mellan bedömare' : 'Between-appraiser pairs'}
-                  </h5>
-                  <div className="quality-table-wrap">
-                    <table className="quality-table gage-table">
-                      <thead>
-                        <tr>
-                          <th>{language === 'sv' ? 'Bedömarpar' : 'Appraiser pair'}</th>
-                          <th>{language === 'sv' ? 'Överensstämmelse' : 'Agreement'}</th>
-                          <th>Cohen kappa</th>
-                          {session.attributeAgreement.weighting !== 'none' && (
-                            <th>
-                              {language === 'sv' ? 'Viktad kappa' : 'Weighted kappa'} (
-                              {session.attributeAgreement.weighting})
-                            </th>
-                          )}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {session.attributeAgreement.pairResults.map((pair) => (
-                          <tr key={`${pair.rater1}-${pair.rater2}`}>
-                            <th scope="row">
-                              {pair.rater1} · {pair.rater2}
-                            </th>
-                            <td>
-                              {pair.agreementPercent === null
-                                ? '—'
-                                : `${formatValue(pair.agreementPercent)}%`}
-                            </td>
-                            <td>{pair.kappa === null ? '—' : formatValue(pair.kappa)}</td>
-                            {session.attributeAgreement.weighting !== 'none' && (
-                              <td>
-                                {pair.weightedKappa === null
-                                  ? '—'
-                                  : formatValue(pair.weightedKappa)}
-                              </td>
-                            )}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                  {session.attributeAgreement.referenceCategoryResults.length > 0 && (
-                    <>
-                      <h5 className="quality-table-title">
-                        {language === 'sv'
-                          ? 'Överensstämmelse per standardkategori'
-                          : 'Agreement by reference category'}
-                      </h5>
-                      <div className="quality-table-wrap">
-                        <table className="quality-table gage-table">
+                      <div className="contingency-scroll">
+                        <table className="contingency-table">
                           <thead>
                             <tr>
-                              <th>
-                                {language === 'sv' ? 'Standardkategori' : 'Reference category'}
+                              <th scope="col">{language === 'sv' ? 'Jämförelse' : 'Comparison'}</th>
+                              <th scope="col">
+                                {language === 'sv' ? 'Mean difference' : 'Mean difference'}
                               </th>
-                              <th>{language === 'sv' ? 'Jämförelser' : 'Comparisons'}</th>
-                              <th>{language === 'sv' ? 'Korrekta' : 'Correct'}</th>
-                              <th>{language === 'sv' ? 'Överensstämmelse' : 'Agreement'}</th>
+                              <th scope="col">q</th>
+                              <th scope="col">{language === 'sv' ? 'Justerat p' : 'Adjusted p'}</th>
+                              <th scope="col">{language === 'sv' ? 'KI' : 'CI'}</th>
                             </tr>
                           </thead>
                           <tbody>
-                            {session.attributeAgreement.referenceCategoryResults.map((row) => (
-                              <tr key={row.category}>
-                                <th scope="row">{row.category}</th>
-                                <td>{row.comparisonCount}</td>
-                                <td>{row.correctCount}</td>
+                            {session.oneWayAnova.pairwise.map((pair) => (
+                              <tr key={`${pair.group1}-${pair.group2}`}>
+                                <th scope="row">
+                                  {pair.group1} − {pair.group2}
+                                </th>
+                                <td>{formatValue(pair.meanDifference)}</td>
+                                <td>{formatValue(pair.qStatistic)}</td>
+                                <td>{formatPValue(pair.adjustedPValue, language)}</td>
                                 <td>
-                                  {row.agreementPercent === null
-                                    ? '—'
-                                    : `${formatValue(row.agreementPercent)}%`}
+                                  {formatValue(pair.confidenceInterval[0])} to{' '}
+                                  {formatValue(pair.confidenceInterval[1])}
                                 </td>
                               </tr>
                             ))}
                           </tbody>
                         </table>
                       </div>
+                      <p className="session-caption">
+                        {language === 'sv'
+                          ? 'Tukey-Kramer använder numerisk integrering av studentized-range-fördelningen. Normalitet, oberoende och lika varians har inte testats; kontrollera särskilt små grupper och extrema residualer.'
+                          : 'Tukey-Kramer uses numerical integration of the studentized-range distribution. Normality, independence, and equal variance were not tested; inspect small groups and extreme residuals.'}
+                      </p>
+                    </section>
+                  )}
+                  {session.twoLevelFactorial && (
+                    <section
+                      className="t-test-result"
+                      aria-label={language === 'sv' ? 'DOE-resultat' : 'DOE result'}
+                    >
+                      <h4>
+                        {language === 'sv' ? '2-nivåers faktorförsök' : 'Two-level factorial DOE'}
+                      </h4>
+                      <div className="stat-grid t-test-grid">
+                        <div className="stat-cell">
+                          <span>{language === 'sv' ? 'Körningar' : 'Runs'}</span>
+                          <strong>{session.twoLevelFactorial.count}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>{language === 'sv' ? 'Faktorer' : 'Factors'}</span>
+                          <strong>{session.twoLevelFactorial.factorCount}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>R²</span>
+                          <strong>{formatValue(session.twoLevelFactorial.rSquared)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>{language === 'sv' ? 'Fel-df' : 'Error df'}</span>
+                          <strong>{session.twoLevelFactorial.errorDegreesOfFreedom}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>α</span>
+                          <strong>{formatValue(session.twoLevelFactorial.alpha)}</strong>
+                        </div>
+                      </div>
+                      <div className="contingency-scroll">
+                        <table className="contingency-table">
+                          <thead>
+                            <tr>
+                              <th scope="col">Term</th>
+                              <th scope="col">
+                                {language === 'sv' ? 'Koefficient' : 'Coefficient'}
+                              </th>
+                              <th scope="col">{language === 'sv' ? 'Effekt' : 'Effect'}</th>
+                              <th scope="col">SS</th>
+                              <th scope="col">F</th>
+                              <th scope="col">p</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {session.twoLevelFactorial.effects.map((effect) => (
+                              <tr key={effect.term}>
+                                <th scope="row">{effect.term}</th>
+                                <td>{formatValue(effect.coefficient)}</td>
+                                <td>{formatValue(effect.effect)}</td>
+                                <td>{formatValue(effect.sumSquares)}</td>
+                                <td>{formatValue(effect.fStatistic)}</td>
+                                <td>{formatPValue(effect.pValue, language)}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                      <p className="session-caption">
+                        {language === 'sv'
+                          ? `Fullfaktoriell ortogonal modell; fel-MS ${formatValue(session.twoLevelFactorial.errorMeanSquare)}. Resultaten är inte oberoende referensverifierade.`
+                          : `Orthogonal full-factorial model; error MS ${formatValue(session.twoLevelFactorial.errorMeanSquare)}. Results are not independently reference-verified.`}
+                      </p>
+                    </section>
+                  )}
+                  {session.twoWayAnova && (
+                    <section
+                      className="t-test-result"
+                      aria-label={
+                        language === 'sv' ? 'Tvåvägs-ANOVA-resultat' : 'Two-way ANOVA result'
+                      }
+                    >
+                      <h4>{language === 'sv' ? 'Tvåvägs-ANOVA' : 'Two-way ANOVA'}</h4>
+                      <div className="stat-grid t-test-grid">
+                        <div className="stat-cell">
+                          <span>{language === 'sv' ? 'Observationer' : 'Observations'}</span>
+                          <strong>{session.twoWayAnova.count}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>{session.twoWayAnova.factor1Name}</span>
+                          <strong>{session.twoWayAnova.factor1Levels.length}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>{session.twoWayAnova.factor2Name}</span>
+                          <strong>{session.twoWayAnova.factor2Levels.length}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>{language === 'sv' ? 'Replikat/cell' : 'Replicates/cell'}</span>
+                          <strong>{session.twoWayAnova.replicateCount}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>{language === 'sv' ? 'Fel-MS' : 'Error MS'}</span>
+                          <strong>{formatValue(session.twoWayAnova.errorMeanSquare)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>α</span>
+                          <strong>{formatValue(session.twoWayAnova.alpha)}</strong>
+                        </div>
+                      </div>
+                      <div className="contingency-scroll">
+                        <table className="contingency-table">
+                          <thead>
+                            <tr>
+                              <th scope="col">
+                                {language === 'sv' ? 'Variationskälla' : 'Source'}
+                              </th>
+                              <th scope="col">SS</th>
+                              <th scope="col">df</th>
+                              <th scope="col">MS</th>
+                              <th scope="col">F</th>
+                              <th scope="col">p</th>
+                              <th scope="col">
+                                {language === 'sv' ? 'η² partiell' : 'Partial η²'}
+                              </th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {session.twoWayAnova.table.map((row) => {
+                              const source = {
+                                factor1: session.twoWayAnova!.factor1Name,
+                                factor2: session.twoWayAnova!.factor2Name,
+                                interaction: `${session.twoWayAnova!.factor1Name} × ${session.twoWayAnova!.factor2Name}`,
+                                error: language === 'sv' ? 'Fel' : 'Error',
+                                total: language === 'sv' ? 'Totalt' : 'Total',
+                              }[row.source]
+                              return (
+                                <tr key={row.source}>
+                                  <th scope="row">{source}</th>
+                                  <td>{formatValue(row.sumSquares)}</td>
+                                  <td>{row.degreesOfFreedom}</td>
+                                  <td>
+                                    {row.meanSquare === null ? '' : formatValue(row.meanSquare)}
+                                  </td>
+                                  <td>
+                                    {row.fStatistic === null ? '' : formatValue(row.fStatistic)}
+                                  </td>
+                                  <td>
+                                    {row.pValue === null ? '' : formatPValue(row.pValue, language)}
+                                  </td>
+                                  <td>
+                                    {row.partialEtaSquared === null
+                                      ? ''
+                                      : formatValue(row.partialEtaSquared)}
+                                  </td>
+                                </tr>
+                              )
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+                      <div className="contingency-scroll">
+                        <table className="contingency-table">
+                          <thead>
+                            <tr>
+                              <th scope="col">{session.twoWayAnova.factor1Name}</th>
+                              <th scope="col">{session.twoWayAnova.factor2Name}</th>
+                              <th scope="col">n</th>
+                              <th scope="col">{language === 'sv' ? 'Medel' : 'Mean'}</th>
+                              <th scope="col">s</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {session.twoWayAnova.cellMeans.map((cell) => (
+                              <tr key={`${cell.factor1}-${cell.factor2}`}>
+                                <th scope="row">{cell.factor1}</th>
+                                <td>{cell.factor2}</td>
+                                <td>{cell.count}</td>
+                                <td>{formatValue(cell.mean)}</td>
+                                <td>{formatValue(cell.standardDeviation)}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                      <p className="session-caption">
+                        {language === 'sv'
+                          ? 'Balanserad modell med interaktion. Normalitet, oberoende och homogen varians har inte testats; obalanserade data stöds inte.'
+                          : 'Balanced model with interaction. Normality, independence, and equal variance were not tested; unbalanced data are not supported.'}
+                      </p>
+                    </section>
+                  )}
+                  {session.generalLinearModel && (
+                    <section className="t-test-result" aria-label="General linear model result">
+                      <h4>General linear model</h4>
+                      <div className="stat-grid t-test-grid">
+                        <div className="stat-cell">
+                          <span>n</span>
+                          <strong>{session.generalLinearModel.count}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>{language === 'sv' ? 'Borttagna' : 'Excluded'}</span>
+                          <strong>{session.generalLinearModel.droppedCount}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>R²</span>
+                          <strong>{formatValue(session.generalLinearModel.rSquared)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Adjusted R²</span>
+                          <strong>
+                            {formatValue(session.generalLinearModel.adjustedRSquared)}
+                          </strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>{language === 'sv' ? 'Residual-MS' : 'Residual MS'}</span>
+                          <strong>
+                            {formatValue(session.generalLinearModel.residualMeanSquare)}
+                          </strong>
+                        </div>
+                      </div>
+                      <div className="contingency-scroll">
+                        <table className="contingency-table">
+                          <thead>
+                            <tr>
+                              <th>Term</th>
+                              <th>SS</th>
+                              <th>df</th>
+                              <th>MS</th>
+                              <th>F</th>
+                              <th>p</th>
+                              <th>Partial η²</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {session.generalLinearModel.table.map((row) => (
+                              <tr key={row.source}>
+                                <th scope="row">{row.source}</th>
+                                <td>{formatValue(row.sumSquares)}</td>
+                                <td>{row.degreesOfFreedom}</td>
+                                <td>
+                                  {row.meanSquare === null ? '' : formatValue(row.meanSquare)}
+                                </td>
+                                <td>
+                                  {row.fStatistic === null ? '' : formatValue(row.fStatistic)}
+                                </td>
+                                <td>
+                                  {row.pValue === null ? '' : formatPValue(row.pValue, language)}
+                                </td>
+                                <td>
+                                  {row.partialEtaSquared === null
+                                    ? ''
+                                    : formatValue(row.partialEtaSquared)}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </section>
+                  )}
+                  {session.linearRegression && (
+                    <section
+                      className="t-test-result"
+                      aria-label={language === 'sv' ? 'Regressionsresultat' : 'Regression result'}
+                    >
+                      <h4>
+                        {language === 'sv'
+                          ? 'Multipel linjär regression'
+                          : 'Multiple linear regression'}
+                      </h4>
+                      <div className="stat-grid t-test-grid">
+                        <div className="stat-cell">
+                          <span>n</span>
+                          <strong>{session.linearRegression.count}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>{language === 'sv' ? 'Borttagna rader' : 'Rows excluded'}</span>
+                          <strong>{session.linearRegression.droppedCount}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>R²</span>
+                          <strong>{formatValue(session.linearRegression.rSquared)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>{language === 'sv' ? 'Justerat R²' : 'Adjusted R²'}</span>
+                          <strong>{formatValue(session.linearRegression.adjustedRSquared)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>
+                            F ({session.linearRegression.predictorNames.length},
+                            {session.linearRegression.degreesOfFreedom})
+                          </span>
+                          <strong>{formatValue(session.linearRegression.fStatistic)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>{language === 'sv' ? 'Modell-p' : 'Model p'}</span>
+                          <strong>
+                            {formatPValue(session.linearRegression.modelPValue, language)}
+                          </strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>{language === 'sv' ? 'Durbin–Watson' : 'Durbin–Watson'}</span>
+                          <strong>{formatValue(session.linearRegression.durbinWatson)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>α</span>
+                          <strong>{formatValue(session.linearRegression.alpha)}</strong>
+                        </div>
+                      </div>
+                      <h4>{language === 'sv' ? 'Koefficienter' : 'Coefficients'}</h4>
+                      <div className="contingency-scroll">
+                        <table className="contingency-table">
+                          <thead>
+                            <tr>
+                              <th scope="col">{language === 'sv' ? 'Term' : 'Term'}</th>
+                              <th scope="col">{language === 'sv' ? 'Skattning' : 'Estimate'}</th>
+                              <th scope="col">SE</th>
+                              <th scope="col">t</th>
+                              <th scope="col">p</th>
+                              <th scope="col">{language === 'sv' ? 'KI' : 'CI'}</th>
+                              <th scope="col">VIF</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {session.linearRegression.coefficients.map((coefficient) => (
+                              <tr key={coefficient.term}>
+                                <th scope="row">{coefficient.term}</th>
+                                <td>{formatValue(coefficient.estimate)}</td>
+                                <td>{formatValue(coefficient.standardError)}</td>
+                                <td>{formatValue(coefficient.tStatistic)}</td>
+                                <td>{formatPValue(coefficient.pValue, language)}</td>
+                                <td>
+                                  {formatValue(coefficient.confidenceInterval[0])} to{' '}
+                                  {formatValue(coefficient.confidenceInterval[1])}
+                                </td>
+                                <td>
+                                  {coefficient.vif === null ? '' : formatValue(coefficient.vif)}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                      <h4>{language === 'sv' ? 'Variansanalys' : 'Analysis of variance'}</h4>
+                      <div className="contingency-scroll">
+                        <table className="contingency-table">
+                          <thead>
+                            <tr>
+                              <th scope="col">{language === 'sv' ? 'Källa' : 'Source'}</th>
+                              <th scope="col">SS</th>
+                              <th scope="col">df</th>
+                              <th scope="col">MS</th>
+                              <th scope="col">F</th>
+                              <th scope="col">p</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {session.linearRegression.anova.map((row) => (
+                              <tr key={row.source}>
+                                <th scope="row">
+                                  {row.source === 'regression'
+                                    ? language === 'sv'
+                                      ? 'Regression'
+                                      : 'Regression'
+                                    : row.source === 'error'
+                                      ? language === 'sv'
+                                        ? 'Fel'
+                                        : 'Error'
+                                      : language === 'sv'
+                                        ? 'Totalt'
+                                        : 'Total'}
+                                </th>
+                                <td>{formatValue(row.sumSquares)}</td>
+                                <td>{row.degreesOfFreedom}</td>
+                                <td>
+                                  {row.meanSquare === null ? '' : formatValue(row.meanSquare)}
+                                </td>
+                                <td>
+                                  {row.fStatistic === null ? '' : formatValue(row.fStatistic)}
+                                </td>
+                                <td>
+                                  {row.pValue === null ? '' : formatPValue(row.pValue, language)}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                      <div className="regression-diagnostics-heading">
+                        <h4>{language === 'sv' ? 'Residualdiagnostik' : 'Residual diagnostics'}</h4>
+                        <button
+                          className="toolbar-button"
+                          type="button"
+                          onClick={exportLinearRegressionDiagnostics}
+                        >
+                          <Download size={14} />
+                          {language === 'sv' ? 'Exportera alla' : 'Export all'}
+                        </button>
+                      </div>
+                      <div className="contingency-scroll">
+                        <table className="contingency-table">
+                          <thead>
+                            <tr>
+                              <th scope="col">{language === 'sv' ? 'Rad' : 'Row'}</th>
+                              <th scope="col">{language === 'sv' ? 'Observerat' : 'Observed'}</th>
+                              <th scope="col">{language === 'sv' ? 'Skattat' : 'Fitted'}</th>
+                              <th scope="col">{language === 'sv' ? 'Residual' : 'Residual'}</th>
+                              <th scope="col">{language === 'sv' ? 'Hävstång' : 'Leverage'}</th>
+                              <th scope="col">Studentized residual</th>
+                              <th scope="col">DFITS</th>
+                              <th scope="col">Cook's D</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {session.linearRegression.observations
+                              .slice(0, 50)
+                              .map((observation) => (
+                                <tr key={observation.sourceRow}>
+                                  <th scope="row">{observation.sourceRow}</th>
+                                  <td>{formatValue(observation.observed)}</td>
+                                  <td>{formatValue(observation.fitted)}</td>
+                                  <td>{formatValue(observation.residual)}</td>
+                                  <td>{formatValue(observation.leverage)}</td>
+                                  <td>{formatValue(observation.studentizedResidual)}</td>
+                                  <td>{formatValue(observation.dfits)}</td>
+                                  <td>{formatValue(observation.cooksDistance)}</td>
+                                </tr>
+                              ))}
+                          </tbody>
+                        </table>
+                      </div>
+                      {session.regressionDiagnostics && (
+                        <div className="regression-diagnostics-grid">
+                          <GraphPlot
+                            graph={{
+                              kind: 'scatter',
+                              title:
+                                language === 'sv'
+                                  ? 'Residual mot skattat värde'
+                                  : 'Residual versus fitted',
+                              xTitle: language === 'sv' ? 'Skattat' : 'Fitted',
+                              yTitle: 'Residual',
+                              sampleCount: session.regressionDiagnostics.residualVsFitted.length,
+                              cumulativeAxis: false,
+                              data: [
+                                {
+                                  type: 'scatter',
+                                  mode: 'markers',
+                                  name: 'Residual',
+                                  x: session.regressionDiagnostics.residualVsFitted.map(
+                                    (point) => point.x,
+                                  ),
+                                  y: session.regressionDiagnostics.residualVsFitted.map(
+                                    (point) => point.y,
+                                  ),
+                                },
+                              ],
+                            }}
+                            language={language}
+                            theme={theme}
+                          />
+                          <GraphPlot
+                            graph={{
+                              kind: 'scatter',
+                              title:
+                                language === 'sv'
+                                  ? 'Normal sannolikhetsplot'
+                                  : 'Normal probability plot',
+                              xTitle: 'Theoretical quantile',
+                              yTitle: 'Standardized residual',
+                              sampleCount: session.regressionDiagnostics.normalProbability.length,
+                              cumulativeAxis: false,
+                              data: [
+                                {
+                                  type: 'scatter',
+                                  mode: 'markers',
+                                  name: 'Residual',
+                                  x: session.regressionDiagnostics.normalProbability.map(
+                                    (point) => point.x,
+                                  ),
+                                  y: session.regressionDiagnostics.normalProbability.map(
+                                    (point) => point.y,
+                                  ),
+                                },
+                              ],
+                            }}
+                            language={language}
+                            theme={theme}
+                          />
+                          <GraphPlot
+                            graph={{
+                              kind: 'histogram',
+                              title: language === 'sv' ? 'Residualhistogram' : 'Residual histogram',
+                              xTitle: 'Residual',
+                              yTitle: 'Frequency',
+                              sampleCount: session.regressionDiagnostics.residualHistogram.reduce(
+                                (sum, bin) => sum + bin.count,
+                                0,
+                              ),
+                              cumulativeAxis: false,
+                              data: [
+                                {
+                                  type: 'bar',
+                                  name: 'Count',
+                                  x: session.regressionDiagnostics.residualHistogram.map(
+                                    (bin) => (bin.binStart + bin.binEnd) / 2,
+                                  ),
+                                  y: session.regressionDiagnostics.residualHistogram.map(
+                                    (bin) => bin.count,
+                                  ),
+                                },
+                              ],
+                            }}
+                            language={language}
+                            theme={theme}
+                          />
+                          <GraphPlot
+                            graph={{
+                              kind: 'scatter',
+                              title:
+                                language === 'sv'
+                                  ? 'Residual mot observationsordning'
+                                  : 'Residual versus order',
+                              xTitle: 'Observation',
+                              yTitle: 'Residual',
+                              sampleCount: session.regressionDiagnostics.residualVsOrder.length,
+                              cumulativeAxis: false,
+                              data: [
+                                {
+                                  type: 'scatter',
+                                  mode: 'lines+markers',
+                                  name: 'Residual',
+                                  x: session.regressionDiagnostics.residualVsOrder.map(
+                                    (point) => point.x,
+                                  ),
+                                  y: session.regressionDiagnostics.residualVsOrder.map(
+                                    (point) => point.y,
+                                  ),
+                                },
+                              ],
+                            }}
+                            language={language}
+                            theme={theme}
+                          />
+                        </div>
+                      )}
+                      {session.regressionCandidates && (
+                        <section className="t-test-result" aria-label="Best subset regression">
+                          <h4>{language === 'sv' ? 'Bästa delmängder' : 'Best subsets'}</h4>
+                          <div className="contingency-scroll">
+                            <table className="contingency-table">
+                              <thead>
+                                <tr>
+                                  <th>{language === 'sv' ? 'Prediktorer' : 'Predictors'}</th>
+                                  <th>R²</th>
+                                  <th>Adjusted R²</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {session.regressionCandidates.slice(0, 12).map((candidate) => (
+                                  <tr key={candidate.predictorNames.join('|')}>
+                                    <td>{candidate.predictorNames.join(', ')}</td>
+                                    <td>{formatValue(candidate.rSquared)}</td>
+                                    <td>{formatValue(candidate.adjustedRSquared)}</td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        </section>
+                      )}
+                      <p className="session-caption">
+                        {language === 'sv'
+                          ? `QR-regression med intercept; visar högst 50 av ${session.linearRegression.count} residualrader. Inkompletta rader har uteslutits. Normalitet, oberoende och konstant varians har inte testats.`
+                          : `QR regression with intercept; showing up to 50 of ${session.linearRegression.count} residual rows. Incomplete rows were excluded. Normality, independence, and constant variance were not tested.`}
+                      </p>
+                    </section>
+                  )}
+                  {session.nonparametric && (
+                    <section
+                      className="t-test-result"
+                      aria-label={
+                        language === 'sv'
+                          ? 'Icke-parametriskt testresultat'
+                          : 'Nonparametric test result'
+                      }
+                    >
+                      <h4>
+                        {session.nonparametric.kind === 'mannWhitney'
+                          ? 'Mann–Whitney'
+                          : session.nonparametric.kind === 'kruskalWallis'
+                            ? 'Kruskal–Wallis'
+                            : session.nonparametric.kind === 'sign'
+                              ? language === 'sv'
+                                ? 'Teckentest'
+                                : 'Sign test'
+                              : session.nonparametric.kind === 'runs'
+                                ? language === 'sv'
+                                  ? 'Runs-test'
+                                  : 'Runs test'
+                                : session.nonparametric.kind === 'wilcoxon'
+                                  ? 'Wilcoxon signed-rank'
+                                  : session.nonparametric.kind === 'moodMedian'
+                                    ? 'Mood-median'
+                                    : 'Friedman'}
+                      </h4>
+                      {session.nonparametric.kind === 'mannWhitney' && (
+                        <div className="stat-grid t-test-grid">
+                          <div className="stat-cell">
+                            <span>U</span>
+                            <strong>{formatValue(session.nonparametric.result.uStatistic)}</strong>
+                          </div>
+                          <div className="stat-cell">
+                            <span>Z</span>
+                            <strong>{formatValue(session.nonparametric.result.zStatistic)}</strong>
+                          </div>
+                          <div className="stat-cell">
+                            <span>p-value</span>
+                            <strong>
+                              {formatPValue(session.nonparametric.result.pValue, language)}
+                            </strong>
+                          </div>
+                          <div className="stat-cell">
+                            <span>n₁ / n₂</span>
+                            <strong>
+                              {session.nonparametric.result.count1} /{' '}
+                              {session.nonparametric.result.count2}
+                            </strong>
+                          </div>
+                          <div className="stat-cell">
+                            <span>Rank-biserial r</span>
+                            <strong>
+                              {formatValue(session.nonparametric.result.rankBiserialCorrelation)}
+                            </strong>
+                          </div>
+                        </div>
+                      )}
+                      {session.nonparametric.kind === 'kruskalWallis' && (
+                        <>
+                          <div className="stat-grid t-test-grid">
+                            <div className="stat-cell">
+                              <span>H</span>
+                              <strong>{formatValue(session.nonparametric.result.statistic)}</strong>
+                            </div>
+                            <div className="stat-cell">
+                              <span>df</span>
+                              <strong>{session.nonparametric.result.degreesOfFreedom}</strong>
+                            </div>
+                            <div className="stat-cell">
+                              <span>p-value</span>
+                              <strong>
+                                {formatPValue(session.nonparametric.result.pValue, language)}
+                              </strong>
+                            </div>
+                            <div className="stat-cell">
+                              <span>
+                                {language === 'sv' ? 'Tie-korrigering' : 'Tie correction'}
+                              </span>
+                              <strong>
+                                {formatValue(session.nonparametric.result.tieCorrection)}
+                              </strong>
+                            </div>
+                          </div>
+                          <div className="contingency-scroll">
+                            <table className="contingency-table">
+                              <thead>
+                                <tr>
+                                  <th>{language === 'sv' ? 'Grupp' : 'Group'}</th>
+                                  <th>n</th>
+                                  <th>{language === 'sv' ? 'Median' : 'Median'}</th>
+                                  <th>{language === 'sv' ? 'Medelrang' : 'Mean rank'}</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {session.nonparametric.result.groups.map((group) => (
+                                  <tr key={group.group}>
+                                    <th scope="row">{group.group}</th>
+                                    <td>{group.count}</td>
+                                    <td>{formatValue(group.median)}</td>
+                                    <td>{formatValue(group.meanRank)}</td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        </>
+                      )}
+                      {session.nonparametric.kind === 'sign' && (
+                        <div className="stat-grid t-test-grid">
+                          <div className="stat-cell">
+                            <span>{language === 'sv' ? 'Median under H₀' : 'Median under H₀'}</span>
+                            <strong>
+                              {formatValue(session.nonparametric.result.hypothesizedMedian)}
+                            </strong>
+                          </div>
+                          <div className="stat-cell">
+                            <span>{language === 'sv' ? 'Positiva' : 'Positive'}</span>
+                            <strong>{session.nonparametric.result.positive}</strong>
+                          </div>
+                          <div className="stat-cell">
+                            <span>{language === 'sv' ? 'Negativa' : 'Negative'}</span>
+                            <strong>{session.nonparametric.result.negative}</strong>
+                          </div>
+                          <div className="stat-cell">
+                            <span>{language === 'sv' ? 'Ties exkluderade' : 'Ties excluded'}</span>
+                            <strong>{session.nonparametric.result.ties}</strong>
+                          </div>
+                          <div className="stat-cell">
+                            <span>p-value</span>
+                            <strong>
+                              {formatPValue(session.nonparametric.result.pValue, language)}
+                            </strong>
+                          </div>
+                        </div>
+                      )}
+                      {session.nonparametric.kind === 'runs' && (
+                        <div className="stat-grid t-test-grid">
+                          <div className="stat-cell">
+                            <span>{language === 'sv' ? 'Median' : 'Median'}</span>
+                            <strong>{formatValue(session.nonparametric.result.median)}</strong>
+                          </div>
+                          <div className="stat-cell">
+                            <span>{language === 'sv' ? 'Observerade runs' : 'Observed runs'}</span>
+                            <strong>{session.nonparametric.result.runs}</strong>
+                          </div>
+                          <div className="stat-cell">
+                            <span>{language === 'sv' ? 'Förväntade runs' : 'Expected runs'}</span>
+                            <strong>
+                              {formatValue(session.nonparametric.result.expectedRuns)}
+                            </strong>
+                          </div>
+                          <div className="stat-cell">
+                            <span>Z</span>
+                            <strong>{formatValue(session.nonparametric.result.zStatistic)}</strong>
+                          </div>
+                          <div className="stat-cell">
+                            <span>p-value</span>
+                            <strong>
+                              {formatPValue(session.nonparametric.result.pValue, language)}
+                            </strong>
+                          </div>
+                          <div className="stat-cell">
+                            <span>{language === 'sv' ? 'Ties exkluderade' : 'Ties excluded'}</span>
+                            <strong>{session.nonparametric.result.ties}</strong>
+                          </div>
+                        </div>
+                      )}
+                      {session.nonparametric.kind === 'wilcoxon' && (
+                        <div className="stat-grid t-test-grid">
+                          <div className="stat-cell">
+                            <span>W</span>
+                            <strong>{formatValue(session.nonparametric.result.statistic)}</strong>
+                          </div>
+                          <div className="stat-cell">
+                            <span>Z</span>
+                            <strong>{formatValue(session.nonparametric.result.zStatistic)}</strong>
+                          </div>
+                          <div className="stat-cell">
+                            <span>p-value</span>
+                            <strong>
+                              {formatPValue(session.nonparametric.result.pValue, language)}
+                            </strong>
+                          </div>
+                          <div className="stat-cell">
+                            <span>Hodges–Lehmann</span>
+                            <strong>
+                              {formatValue(session.nonparametric.result.hodgesLehmannEstimate)}
+                            </strong>
+                          </div>
+                          <div className="stat-cell">
+                            <span>{language === 'sv' ? 'Nollskillnader' : 'Zero differences'}</span>
+                            <strong>{session.nonparametric.result.zeroDifferences}</strong>
+                          </div>
+                          <div className="stat-cell">
+                            <span>n</span>
+                            <strong>{session.nonparametric.result.count}</strong>
+                          </div>
+                        </div>
+                      )}
+                      {session.nonparametric.kind === 'moodMedian' && (
+                        <>
+                          <div className="stat-grid t-test-grid">
+                            <div className="stat-cell">
+                              <span>{language === 'sv' ? 'Poolad median' : 'Pooled median'}</span>
+                              <strong>{formatValue(session.nonparametric.result.median)}</strong>
+                            </div>
+                            <div className="stat-cell">
+                              <span>χ²</span>
+                              <strong>{formatValue(session.nonparametric.result.statistic)}</strong>
+                            </div>
+                            <div className="stat-cell">
+                              <span>df</span>
+                              <strong>{session.nonparametric.result.degreesOfFreedom}</strong>
+                            </div>
+                            <div className="stat-cell">
+                              <span>p-value</span>
+                              <strong>
+                                {formatPValue(session.nonparametric.result.pValue, language)}
+                              </strong>
+                            </div>
+                            <div className="stat-cell">
+                              <span>
+                                {language === 'sv' ? 'Ties exkluderade' : 'Ties excluded'}
+                              </span>
+                              <strong>{session.nonparametric.result.tiesExcluded}</strong>
+                            </div>
+                          </div>
+                          <div className="contingency-scroll">
+                            <table className="contingency-table">
+                              <thead>
+                                <tr>
+                                  <th>{language === 'sv' ? 'Grupp' : 'Group'}</th>
+                                  <th>{language === 'sv' ? 'Under median' : 'Below median'}</th>
+                                  <th>{language === 'sv' ? 'Över median' : 'Above median'}</th>
+                                  <th>{language === 'sv' ? 'Ties' : 'Ties'}</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {session.nonparametric.result.groups.map((group) => (
+                                  <tr key={group.group}>
+                                    <th scope="row">{group.group}</th>
+                                    <td>{group.below}</td>
+                                    <td>{group.above}</td>
+                                    <td>{group.ties}</td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        </>
+                      )}
+                      {session.nonparametric.kind === 'friedman' && (
+                        <>
+                          <div className="stat-grid t-test-grid">
+                            <div className="stat-cell">
+                              <span>Q</span>
+                              <strong>{formatValue(session.nonparametric.result.statistic)}</strong>
+                            </div>
+                            <div className="stat-cell">
+                              <span>df</span>
+                              <strong>{session.nonparametric.result.degreesOfFreedom}</strong>
+                            </div>
+                            <div className="stat-cell">
+                              <span>p-value</span>
+                              <strong>
+                                {formatPValue(session.nonparametric.result.pValue, language)}
+                              </strong>
+                            </div>
+                            <div className="stat-cell">
+                              <span>
+                                {language === 'sv' ? 'Kompletta block' : 'Complete blocks'}
+                              </span>
+                              <strong>{session.nonparametric.result.blocks}</strong>
+                            </div>
+                            <div className="stat-cell">
+                              <span>
+                                {language === 'sv' ? 'Tie-korrigering' : 'Tie correction'}
+                              </span>
+                              <strong>
+                                {formatValue(session.nonparametric.result.tieCorrection)}
+                              </strong>
+                            </div>
+                          </div>
+                          <div className="contingency-scroll">
+                            <table className="contingency-table">
+                              <thead>
+                                <tr>
+                                  <th>{language === 'sv' ? 'Behandling' : 'Treatment'}</th>
+                                  <th>{language === 'sv' ? 'Medelrang' : 'Mean rank'}</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {session.nonparametric.result.treatments.map((treatment) => (
+                                  <tr key={treatment.treatment}>
+                                    <th scope="row">{treatment.treatment}</th>
+                                    <td>{formatValue(treatment.meanRank)}</td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        </>
+                      )}
+                      <p className="session-caption">
+                        {session.nonparametric.kind === 'sign'
+                          ? language === 'sv'
+                            ? `Exakt binomialtest; ties uteslutna. Beslut jämförs med α = ${formatValue(session.nonparametric.result.alpha)}.`
+                            : `Exact binomial test; ties excluded. Decision uses α = ${formatValue(session.nonparametric.result.alpha)}.`
+                          : session.nonparametric.kind === 'wilcoxon'
+                            ? language === 'sv'
+                              ? `Wilcoxon signed-rank använder normalapproximation med tie- och nollskillnadshantering; Walsh-medelvärden ger Hodges–Lehmann-skattningen. α = ${formatValue(session.nonparametric.result.alpha)}.`
+                              : `Wilcoxon signed-rank uses a normal approximation with tie and zero handling; Walsh averages provide the Hodges–Lehmann estimate. α = ${formatValue(session.nonparametric.result.alpha)}.`
+                            : session.nonparametric.kind === 'moodMedian'
+                              ? language === 'sv'
+                                ? `Mood-median använder chi-tvåapproximation för antal under/över poolad median; median-ties utesluts. α = ${formatValue(session.nonparametric.result.alpha)}.`
+                                : `Mood median uses a chi-square approximation for counts below/above the pooled median; median ties are excluded. α = ${formatValue(session.nonparametric.result.alpha)}.`
+                              : session.nonparametric.kind === 'friedman'
+                                ? language === 'sv'
+                                  ? `Friedman rangordnar behandlingar inom block och använder tie-korrigerad chi-tvåapproximation. Post-hoc-jämförelser ingår inte. α = ${formatValue(session.nonparametric.result.alpha)}.`
+                                  : `Friedman ranks treatments within blocks and uses a tie-corrected chi-square approximation. Post-hoc comparisons are not included. α = ${formatValue(session.nonparametric.result.alpha)}.`
+                                : session.nonparametric.kind === 'mannWhitney'
+                                  ? language === 'sv'
+                                    ? `Normalapproximation med tie- och kontinuitetskorrigering. α = ${formatValue(session.nonparametric.result.alpha)}; formskillnad testas inte separat.`
+                                    : `Normal approximation with tie and continuity corrections. α = ${formatValue(session.nonparametric.result.alpha)}; distribution shape is not tested separately.`
+                                  : session.nonparametric.kind === 'kruskalWallis'
+                                    ? language === 'sv'
+                                      ? `Chi-tvåapproximation med tie-korrigering; signifikant H anger att minst en grupp skiljer sig. Post-hoc-jämförelser ingår inte. α = ${formatValue(session.nonparametric.result.alpha)}.`
+                                      : `Tie-corrected chi-square approximation; significant H indicates at least one group differs. Post-hoc comparisons are not included. α = ${formatValue(session.nonparametric.result.alpha)}.`
+                                    : language === 'sv'
+                                      ? `Runs-test med normalapproximation runt stickprovsmedianen; ties uteslutna och oberoende antas. α = ${formatValue(session.nonparametric.result.alpha)}.`
+                                      : `Runs test uses a normal approximation around the sample median; ties excluded and independence assumed. α = ${formatValue(session.nonparametric.result.alpha)}.`}
+                      </p>
+                    </section>
+                  )}
+                  {session.resampling && (
+                    <section
+                      className="t-test-result"
+                      aria-label={language === 'sv' ? 'Resamplingresultat' : 'Resampling result'}
+                    >
+                      <h4>
+                        {session.resampling.kind === 'bootstrap'
+                          ? language === 'sv'
+                            ? `Bootstrap · ${
+                                session.resampling.result.statistic === 'mean'
+                                  ? 'medelvärde'
+                                  : session.resampling.result.statistic === 'median'
+                                    ? 'median'
+                                    : session.resampling.result.statistic === 'standardDeviation'
+                                      ? 'standardavvikelse'
+                                      : 'varians'
+                              }`
+                            : `Bootstrap · ${
+                                session.resampling.result.statistic === 'standardDeviation'
+                                  ? 'standard deviation'
+                                  : session.resampling.result.statistic
+                              }`
+                          : language === 'sv'
+                            ? `Permutationstest · ${session.resampling.result.statistic === 'mean' ? 'medelskillnad' : 'medianskillnad'}`
+                            : `Permutation test · ${session.resampling.result.statistic} difference`}
+                      </h4>
+                      {session.resampling.kind === 'bootstrap' ? (
+                        <div className="stat-grid t-test-grid">
+                          <div className="stat-cell">
+                            <span>
+                              {language === 'sv' ? 'Kompletta värden' : 'Complete values'}
+                            </span>
+                            <strong>{session.resampling.result.count}</strong>
+                          </div>
+                          <div className="stat-cell">
+                            <span>{language === 'sv' ? 'Skattning' : 'Estimate'}</span>
+                            <strong>{formatValue(session.resampling.result.estimate)}</strong>
+                          </div>
+                          <div className="stat-cell">
+                            <span>{language === 'sv' ? 'Percentil-KI' : 'Percentile CI'}</span>
+                            <strong>
+                              {formatValue(session.resampling.result.confidenceInterval[0])} to{' '}
+                              {formatValue(session.resampling.result.confidenceInterval[1])}
+                            </strong>
+                          </div>
+                          <div className="stat-cell">
+                            <span>{language === 'sv' ? 'Resamplings' : 'Resamples'}</span>
+                            <strong>{session.resampling.result.resamples}</strong>
+                          </div>
+                          <div className="stat-cell">
+                            <span>Seed</span>
+                            <strong>{session.resampling.result.seed}</strong>
+                          </div>
+                          <div className="stat-cell">
+                            <span>α</span>
+                            <strong>{formatValue(session.resampling.result.alpha)}</strong>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="stat-grid t-test-grid">
+                          <div className="stat-cell">
+                            <span>
+                              Δ{' '}
+                              {session.resampling.result.statistic === 'mean'
+                                ? language === 'sv'
+                                  ? 'medel'
+                                  : 'mean'
+                                : language === 'sv'
+                                  ? 'median'
+                                  : 'median'}
+                            </span>
+                            <strong>
+                              {formatValue(session.resampling.result.observedDifference)}
+                            </strong>
+                          </div>
+                          <div className="stat-cell">
+                            <span>p-value</span>
+                            <strong>
+                              {formatPValue(session.resampling.result.pValue, language)}
+                            </strong>
+                          </div>
+                          <div className="stat-cell">
+                            <span>n₁ / n₂</span>
+                            <strong>
+                              {session.resampling.result.count1} /{' '}
+                              {session.resampling.result.count2}
+                            </strong>
+                          </div>
+                          <div className="stat-cell">
+                            <span>{language === 'sv' ? 'Permutationer' : 'Permutations'}</span>
+                            <strong>{session.resampling.result.permutations}</strong>
+                          </div>
+                          <div className="stat-cell">
+                            <span>Seed</span>
+                            <strong>{session.resampling.result.seed}</strong>
+                          </div>
+                          <div className="stat-cell">
+                            <span>α</span>
+                            <strong>{formatValue(session.resampling.result.alpha)}</strong>
+                          </div>
+                        </div>
+                      )}
+                      <p className="session-caption">
+                        {session.resampling.kind === 'bootstrap'
+                          ? language === 'sv'
+                            ? 'Percentilintervall från empirisk bootstrapfördelning med återläggning. Monte Carlo-osäkerhet beror på antal resamplings och seed.'
+                            : 'Percentile interval from the empirical bootstrap distribution with replacement. Monte Carlo uncertainty depends on resample count and seed.'
+                          : language === 'sv'
+                            ? 'Tvåsidigt Monte Carlo-permutationstest under utbytbarhet mellan grupper; p-valuet använder plus-ett-korrigering.'
+                            : 'Two-sided Monte Carlo permutation test under exchangeability between groups; p-value uses the plus-one correction.'}
+                      </p>
+                    </section>
+                  )}
+                  {session.normalKS && (
+                    <section
+                      className="t-test-result"
+                      aria-label={
+                        language === 'sv'
+                          ? 'Kolmogorov-Smirnov-resultat'
+                          : 'Kolmogorov-Smirnov result'
+                      }
+                    >
+                      <h4>
+                        {language === 'sv'
+                          ? 'Kolmogorov-Smirnov mot N(μ, σ)'
+                          : 'Kolmogorov-Smirnov vs N(μ, σ)'}
+                      </h4>
+                      <div className="stat-grid t-test-grid">
+                        <div className="stat-cell">
+                          <span>Complete values</span>
+                          <strong>{session.normalKS.count}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>D</span>
+                          <strong>{formatValue(session.normalKS.statistic)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>D+</span>
+                          <strong>{formatValue(session.normalKS.dPlus)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>D−</span>
+                          <strong>{formatValue(session.normalKS.dMinus)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>p-value</span>
+                          <strong>{formatPValue(session.normalKS.pValue, language)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Specificerad μ / σ</span>
+                          <strong>
+                            {formatValue(session.normalKS.hypothesizedMean)} /{' '}
+                            {formatValue(session.normalKS.hypothesizedStandardDeviation)}
+                          </strong>
+                        </div>
+                      </div>
+                      <p className="session-conclusion">
+                        {language === 'sv'
+                          ? `${session.normalKS.pValue < 0.05 ? 'Förkasta' : 'Förkasta inte'} H₀ att data följer den specificerade normalfördelningen (α = 0,05).`
+                          : `${session.normalKS.pValue < 0.05 ? 'Reject' : 'Do not reject'} H₀ that data follow the specified normal distribution (α = 0.05).`}
+                      </p>
+                      <p className="session-caption">
+                        {language === 'sv'
+                          ? 'P-värdet gäller fullt specificerade μ och σ. Parametrar skattade från samma urval kräver Lilliefors-korrigering och stöds inte här.'
+                          : 'The p-value assumes fully specified μ and σ. Parameters estimated from this sample require a Lilliefors correction, which is not used here.'}
+                      </p>
+                    </section>
+                  )}
+                  {session.ryanJoiner && (
+                    <section className="t-test-result" aria-label="Ryan-Joiner normality result">
+                      <h4>Ryan-Joiner normality test</h4>
+                      <div className="summary-grid">
+                        <div className="stat-cell">
+                          <span>Count</span>
+                          <strong>{session.ryanJoiner.count}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Correlation statistic</span>
+                          <strong>{formatValue(session.ryanJoiner.statistic)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Critical value</span>
+                          <strong>{formatValue(session.ryanJoiner.criticalValue)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Alpha</span>
+                          <strong>{formatValue(session.ryanJoiner.alpha)}</strong>
+                        </div>
+                      </div>
+                      <p className="session-caption">
+                        {session.ryanJoiner.rejectNormality
+                          ? 'Reject normality at the selected alpha level.'
+                          : 'Do not reject normality at the selected alpha level.'}
+                      </p>
+                    </section>
+                  )}
+                  {session.normalAD && (
+                    <section
+                      className="t-test-result"
+                      aria-label={
+                        language === 'sv' ? 'Anderson-Darling-resultat' : 'Anderson-Darling result'
+                      }
+                    >
+                      <h4>
+                        {language === 'sv'
+                          ? 'Anderson-Darling för normalitet'
+                          : 'Anderson-Darling normality test'}
+                      </h4>
+                      <div className="stat-grid t-test-grid">
+                        <div className="stat-cell">
+                          <span>{language === 'sv' ? 'Kompletta värden' : 'Complete values'}</span>
+                          <strong>{session.normalAD.count}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>A²</span>
+                          <strong>{formatValue(session.normalAD.statistic)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>{language === 'sv' ? 'Justerad A²' : 'Adjusted A²'}</span>
+                          <strong>{formatValue(session.normalAD.adjustedStatistic)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>p-value</span>
+                          <strong>{formatPValue(session.normalAD.pValue, language)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>α</span>
+                          <strong>{formatValue(session.normalAD.alpha)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>
+                            {language === 'sv' ? 'Skattat medel / s' : 'Estimated mean / s'}
+                          </span>
+                          <strong>
+                            {formatValue(session.normalAD.mean)} /{' '}
+                            {formatValue(session.normalAD.standardDeviation)}
+                          </strong>
+                        </div>
+                      </div>
+                      <p className="session-conclusion">
+                        {language === 'sv'
+                          ? `${session.normalAD.rejectNormality ? 'Förkasta' : 'Förkasta inte'} H₀ om normalfördelning vid α = ${formatValue(session.normalAD.alpha)}.`
+                          : `${session.normalAD.rejectNormality ? 'Reject' : 'Do not reject'} H₀ of normality at α = ${formatValue(session.normalAD.alpha)}.`}
+                      </p>
+                      <p className="session-caption">
+                        {language === 'sv'
+                          ? 'P-värdet är Stephens approximation med medelvärde och standardavvikelse skattade från urvalet. Minst 8 observationer krävs. Resultatet är inte oberoende referensverifierat.'
+                          : 'The p-value uses the Stephens approximation with mean and standard deviation estimated from the sample. At least 8 observations are required. This result is not independently reference-verified.'}
+                      </p>
+                    </section>
+                  )}
+                  {session.contingencyTable && (
+                    <section className="t-test-result" aria-label="Contingency table result">
+                      <h4>{language === 'sv' ? 'Korstabell' : 'Contingency table'}</h4>
+                      <div className="stat-grid t-test-grid">
+                        <div className="stat-cell">
+                          <span>n</span>
+                          <strong>{session.contingencyTable.grandTotal}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>χ²</span>
+                          <strong>{formatValue(session.contingencyTable.statistic)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>df</span>
+                          <strong>{session.contingencyTable.degreesOfFreedom}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>p-value</span>
+                          <strong>{formatPValue(session.contingencyTable.pValue, language)}</strong>
+                        </div>
+                      </div>
+                      <div className="contingency-scroll">
+                        <table className="contingency-table">
+                          <thead>
+                            <tr>
+                              <th>Row</th>
+                              <th>Column</th>
+                              <th>Observed</th>
+                              <th>Expected</th>
+                              <th>Row %</th>
+                              <th>Column %</th>
+                              <th>Std residual</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {session.contingencyTable.cells.map((cell) => (
+                              <tr key={`${cell.row}-${cell.column}`}>
+                                <td>{cell.row}</td>
+                                <td>{cell.column}</td>
+                                <td>{formatValue(cell.observed)}</td>
+                                <td>{formatValue(cell.expected)}</td>
+                                <td>{formatValue(cell.rowPercent)}</td>
+                                <td>{formatValue(cell.columnPercent)}</td>
+                                <td>{formatValue(cell.standardizedResidual)}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </section>
+                  )}
+                  {session.chiSquare && (
+                    <section
+                      className="t-test-result"
+                      aria-label={
+                        language === 'sv'
+                          ? 'Korstabell och chi-två'
+                          : 'Contingency table and chi-square'
+                      }
+                    >
+                      <h4>
+                        {language === 'sv'
+                          ? 'Chi-två-test för samband'
+                          : 'Chi-square test of independence'}
+                      </h4>
+                      <div className="contingency-scroll">
+                        <table className="contingency-table">
+                          <thead>
+                            <tr>
+                              <th scope="col">{session.columnName.split(' · ')[0]}</th>
+                              {session.chiSquare.columnLabels.map((label) => (
+                                <th scope="col" key={label}>
+                                  {label}
+                                </th>
+                              ))}
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {session.chiSquare.rowLabels.map((label, rowIndex) => (
+                              <tr key={label}>
+                                <th scope="row">{label}</th>
+                                {session.chiSquare.columnLabels.map((columnLabel, columnIndex) => {
+                                  const expected =
+                                    session.chiSquare!.expected[rowIndex][columnIndex]
+                                  return (
+                                    <td key={columnLabel}>
+                                      <strong>
+                                        {session.chiSquare!.observed[rowIndex][columnIndex]}
+                                      </strong>
+                                      <small className={expected < 5 ? 'expected-small' : ''}>
+                                        {language === 'sv' ? 'förv.' : 'exp.'}{' '}
+                                        {formatValue(expected)}
+                                      </small>
+                                    </td>
+                                  )
+                                })}
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                      <div className="stat-grid t-test-grid">
+                        <div className="stat-cell">
+                          <span>χ²</span>
+                          <strong>{formatValue(session.chiSquare.statistic)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Frihetsgrader</span>
+                          <strong>{session.chiSquare.degreesOfFreedom}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>p-value</span>
+                          <strong>{formatPValue(session.chiSquare.pValue, language)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Cramérs V</span>
+                          <strong>{formatValue(session.chiSquare.cramersV)}</strong>
+                        </div>
+                      </div>
+                      <p className="session-conclusion">
+                        {language === 'sv'
+                          ? `Vid α = ${formatValue(session.chiSquare.alpha)} ${session.chiSquare.pValue < session.chiSquare.alpha ? 'förkastas H₀ om oberoende.' : 'kan H₀ om oberoende inte förkastas.'}`
+                          : `At α = ${formatValue(session.chiSquare.alpha)} ${session.chiSquare.pValue < session.chiSquare.alpha ? 'reject the independence null hypothesis.' : 'do not reject the independence null hypothesis.'}`}
+                      </p>
+                      <p className="session-caption">
+                        {session.chiSquare.cellsBelowFive > 0
+                          ? language === 'sv'
+                            ? `${session.chiSquare.cellsBelowFive} celler har Expected antal under 5; chi-två-approximationen kan vara osäker.`
+                            : `${session.chiSquare.cellsBelowFive} cells have expected counts below 5; the chi-square approximation may be unreliable.`
+                          : language === 'sv'
+                            ? 'Alla förväntade cellantal är minst 5. Oberoende mellan observationer har inte testats.'
+                            : 'All expected cell counts are at least 5. Independence of observations was not tested.'}
+                      </p>
+                    </section>
+                  )}
+                  {session.chiSquareGoodnessOfFit && (
+                    <section
+                      className="t-test-result"
+                      aria-label={
+                        language === 'sv' ? 'Goodness-of-fit-resultat' : 'Goodness-of-fit result'
+                      }
+                    >
+                      <h4>
+                        {language === 'sv'
+                          ? session.chiSquareGoodnessOfFit.probabilitySource === 'equal'
+                            ? 'Chi-två goodness-of-fit · lika andelar'
+                            : 'Chi-två goodness-of-fit · angivna sannolikheter'
+                          : session.chiSquareGoodnessOfFit.probabilitySource === 'equal'
+                            ? 'Chi-square goodness-of-fit · equal proportions'
+                            : 'Chi-square goodness-of-fit · specified probabilities'}
+                      </h4>
+                      <div className="contingency-scroll">
+                        <table className="contingency-table">
+                          <thead>
+                            <tr>
+                              <th scope="col">{language === 'sv' ? 'Kategori' : 'Category'}</th>
+                              <th scope="col">
+                                {language === 'sv' ? 'Sannolikhet' : 'Probability'}
+                              </th>
+                              <th scope="col">{language === 'sv' ? 'Observerad' : 'Observed'}</th>
+                              <th scope="col">{language === 'sv' ? 'Förväntad' : 'Expected'}</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {session.chiSquareGoodnessOfFit.categories.map((category, index) => (
+                              <tr key={category}>
+                                <th scope="row">{category}</th>
+                                <td>
+                                  {formatValue(
+                                    session.chiSquareGoodnessOfFit!.probabilities[index],
+                                  )}
+                                </td>
+                                <td>{session.chiSquareGoodnessOfFit!.observed[index]}</td>
+                                <td
+                                  className={
+                                    session.chiSquareGoodnessOfFit.expected[index] < 5
+                                      ? 'expected-small'
+                                      : ''
+                                  }
+                                >
+                                  {formatValue(session.chiSquareGoodnessOfFit.expected[index])}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                      <div className="stat-grid t-test-grid">
+                        <div className="stat-cell">
+                          <span>χ²</span>
+                          <strong>{formatValue(session.chiSquareGoodnessOfFit.statistic)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Frihetsgrader</span>
+                          <strong>{session.chiSquareGoodnessOfFit.degreesOfFreedom}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>p-value</span>
+                          <strong>
+                            {formatPValue(session.chiSquareGoodnessOfFit.pValue, language)}
+                          </strong>
+                        </div>
+                      </div>
+                      <p className="session-conclusion">
+                        {language === 'sv'
+                          ? `${session.chiSquareGoodnessOfFit.pValue < session.chiSquareGoodnessOfFit.alpha ? 'Förkasta' : 'Förkasta inte'} H₀ om ${session.chiSquareGoodnessOfFit.probabilitySource === 'equal' ? 'lika kategorisannolikheter' : 'angivna kategorisannolikheter'} (α = ${formatValue(session.chiSquareGoodnessOfFit.alpha)}).`
+                          : `${session.chiSquareGoodnessOfFit.pValue < session.chiSquareGoodnessOfFit.alpha ? 'Reject' : 'Do not reject'} H₀ of ${session.chiSquareGoodnessOfFit.probabilitySource === 'equal' ? 'equal category probabilities' : 'specified category probabilities'} (α = ${formatValue(session.chiSquareGoodnessOfFit.alpha)}).`}
+                      </p>
+                      <p className="session-caption">
+                        {session.chiSquareGoodnessOfFit.cellsBelowFive > 0
+                          ? language === 'sv'
+                            ? `${session.chiSquareGoodnessOfFit.cellsBelowFive} kategorier har Expected antal under 5; chi-två-approximationen kan vara osäker.`
+                            : `${session.chiSquareGoodnessOfFit.cellsBelowFive} categories have expected counts below 5; the chi-square approximation may be unreliable.`
+                          : language === 'sv'
+                            ? 'Alla förväntade kategorital är minst 5.'
+                            : 'All expected category counts are at least 5.'}
+                      </p>
+                    </section>
+                  )}
+                  {session.poissonGoodnessOfFit && (
+                    <section
+                      className="t-test-result"
+                      aria-label={
+                        language === 'sv'
+                          ? 'Poisson goodness-of-fit-resultat'
+                          : 'Poisson goodness-of-fit result'
+                      }
+                    >
+                      <h4>Poisson goodness-of-fit</h4>
+                      <div className="contingency-scroll">
+                        <table className="contingency-table">
+                          <thead>
+                            <tr>
+                              <th scope="col">
+                                {language === 'sv' ? 'Räkningsklass' : 'Count class'}
+                              </th>
+                              <th scope="col">{language === 'sv' ? 'Observerad' : 'Observed'}</th>
+                              <th scope="col">{language === 'sv' ? 'Förväntad' : 'Expected'}</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {session.poissonGoodnessOfFit.categories.map((category, index) => (
+                              <tr key={category}>
+                                <th scope="row">{category}</th>
+                                <td>{session.poissonGoodnessOfFit!.observed[index]}</td>
+                                <td>{formatValue(session.poissonGoodnessOfFit.expected[index])}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                      <div className="stat-grid t-test-grid">
+                        <div className="stat-cell">
+                          <span>
+                            λ (
+                            {session.poissonGoodnessOfFit.rateSource === 'estimated'
+                              ? language === 'sv'
+                                ? 'skattad'
+                                : 'estimated'
+                              : language === 'sv'
+                                ? 'specificerad'
+                                : 'specified'}
+                            )
+                          </span>
+                          <strong>{formatValue(session.poissonGoodnessOfFit.rate)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>χ²</span>
+                          <strong>{formatValue(session.poissonGoodnessOfFit.statistic)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>{language === 'sv' ? 'Frihetsgrader' : 'Degrees of freedom'}</span>
+                          <strong>{session.poissonGoodnessOfFit.degreesOfFreedom}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>p-value</span>
+                          <strong>
+                            {formatPValue(session.poissonGoodnessOfFit.pValue, language)}
+                          </strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>α</span>
+                          <strong>{formatValue(session.poissonGoodnessOfFit.alpha)}</strong>
+                        </div>
+                      </div>
+                      <p className="session-conclusion">
+                        {language === 'sv'
+                          ? `${session.poissonGoodnessOfFit.pValue < session.poissonGoodnessOfFit.alpha ? 'Förkasta' : 'Förkasta inte'} H₀ att räknedata följer en Poissonfördelning.`
+                          : `${session.poissonGoodnessOfFit.pValue < session.poissonGoodnessOfFit.alpha ? 'Reject' : 'Do not reject'} H₀ that the counts follow a Poisson distribution.`}
+                      </p>
+                      <p className="session-caption">
+                        {language === 'sv'
+                          ? `${session.poissonGoodnessOfFit.rateSource === 'estimated' ? 'λ skattas från medelvärdet och en frihetsgrad dras av.' : 'λ anges under nollhypotesen och inga parametrar skattas.'} Klasser har slagits samman intill varandra till Expected antal ≥ 5; χ²-approximationens giltighet och referensvärden är inte externt verifierade.`
+                          : `${session.poissonGoodnessOfFit.rateSource === 'estimated' ? 'λ is estimated by the mean and one degree of freedom is subtracted.' : 'λ is specified under the null hypothesis; no parameter is estimated.'} Adjacent classes are pooled to expected counts ≥ 5; the chi-square approximation and reference values are not independently verified.`}
+                      </p>
+                    </section>
+                  )}
+                  {session.fisherExact && (
+                    <section
+                      className="t-test-result"
+                      aria-label={
+                        language === 'sv'
+                          ? 'Fishers exakta testresultat'
+                          : "Fisher's exact test result"
+                      }
+                    >
+                      <h4>
+                        {language === 'sv' ? 'Fishers exakta 2×2-test' : "Fisher's exact 2x2 test"}
+                      </h4>
+                      <div className="contingency-scroll">
+                        <table className="contingency-table">
+                          <thead>
+                            <tr>
+                              <th scope="col">{session.columnName.split(' · ')[0]}</th>
+                              {session.fisherExact.columnLabels.map((label) => (
+                                <th scope="col" key={label}>
+                                  {label}
+                                </th>
+                              ))}
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {session.fisherExact.rowLabels.map((label, rowIndex) => (
+                              <tr key={label}>
+                                <th scope="row">{label}</th>
+                                {session.fisherExact!.observed[rowIndex].map(
+                                  (count, columnIndex) => (
+                                    <td key={session.fisherExact!.columnLabels[columnIndex]}>
+                                      {count}
+                                    </td>
+                                  ),
+                                )}
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                      <div className="stat-grid t-test-grid">
+                        <div className="stat-cell">
+                          <span>n</span>
+                          <strong>{session.fisherExact.count}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Exact p-value</span>
+                          <strong>{formatPValue(session.fisherExact.pValue, language)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Oddskvot</span>
+                          <strong>
+                            {session.fisherExact.oddsRatio === null
+                              ? 'odefinierad'
+                              : session.fisherExact.oddsRatio === Number.POSITIVE_INFINITY
+                                ? '∞'
+                                : formatValue(session.fisherExact.oddsRatio)}
+                          </strong>
+                        </div>
+                      </div>
+                      <p className="session-caption">
+                        {language === 'sv'
+                          ? 'Tvåsidigt exakt hypergeometriskt p-value med fasta marginaler; ingen chi-två-approximation används.'
+                          : 'Two-sided exact hypergeometric p-value with fixed margins; no chi-square approximation is used.'}
+                      </p>
+                    </section>
+                  )}
+                  {session.advancedDoe && (
+                    <section className="t-test-result" aria-label="Advanced DOE result">
+                      <h4>Advanced DOE</h4>
+                      <div className="stat-grid t-test-grid">
+                        <div className="stat-cell">
+                          <span>Design</span>
+                          <strong>{session.advancedDoe.name}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Factors</span>
+                          <strong>{session.advancedDoe.factorCount}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Runs</span>
+                          <strong>{session.advancedDoe.runCount}</strong>
+                        </div>
+                      </div>
+                    </section>
+                  )}
+                  {session.processCapability && (
+                    <section className="t-test-result" aria-label="Process capability result">
+                      <h4>
+                        {'model' in session.processCapability
+                          ? `Process capability (${session.processCapability.model})`
+                          : 'distribution' in session.processCapability
+                            ? `Process capability (${session.processCapability.distribution})`
+                            : 'Process capability'}
+                      </h4>
+                      <div className="stat-grid t-test-grid">
+                        <div className="stat-cell">
+                          <span>n</span>
+                          <strong>
+                            {'model' in session.processCapability
+                              ? session.processCapability.units
+                              : session.processCapability.count}
+                          </strong>
+                        </div>
+                        {'model' in session.processCapability ? (
+                          session.processCapability.model === 'binomial' ? (
+                            <>
+                              <div className="stat-cell">
+                                <span>Defect rate</span>
+                                <strong>{formatValue(session.processCapability.defectRate)}</strong>
+                              </div>
+                              <div className="stat-cell">
+                                <span>PPM</span>
+                                <strong>{formatValue(session.processCapability.ppm)}</strong>
+                              </div>
+                              <div className="stat-cell">
+                                <span>Z-bench</span>
+                                <strong>{formatValue(session.processCapability.zBench)}</strong>
+                              </div>
+                            </>
+                          ) : (
+                            <>
+                              <div className="stat-cell">
+                                <span>DPU</span>
+                                <strong>{formatValue(session.processCapability.dpu)}</strong>
+                              </div>
+                              <div className="stat-cell">
+                                <span>PPM</span>
+                                <strong>{formatValue(session.processCapability.ppm)}</strong>
+                              </div>
+                              <div className="stat-cell">
+                                <span>Z-bench</span>
+                                <strong>{formatValue(session.processCapability.zBench)}</strong>
+                              </div>
+                            </>
+                          )
+                        ) : 'distribution' in session.processCapability ? (
+                          <>
+                            <div className="stat-cell">
+                              <span>Mean</span>
+                              <strong>{formatValue(session.processCapability.mean)}</strong>
+                            </div>
+                            <div className="stat-cell">
+                              <span>Ppk</span>
+                              <strong>{formatValue(session.processCapability.ppk)}</strong>
+                            </div>
+                            <div className="stat-cell">
+                              <span>Observed PPM</span>
+                              <strong>{formatValue(session.processCapability.observedPpm)}</strong>
+                            </div>
+                            <div className="stat-cell">
+                              <span>Expected PPM</span>
+                              <strong>{formatValue(session.processCapability.expectedPpm)}</strong>
+                            </div>
+                          </>
+                        ) : (
+                          <>
+                            <div className="stat-cell">
+                              <span>Mean</span>
+                              <strong>{formatValue(session.processCapability.mean)}</strong>
+                            </div>
+                            <div className="stat-cell">
+                              <span>Cp/Cpk</span>
+                              <strong>
+                                {formatValue(session.processCapability.cp)} /{' '}
+                                {formatValue(session.processCapability.cpk)}
+                              </strong>
+                            </div>
+                            <div className="stat-cell">
+                              <span>Pp/Ppk</span>
+                              <strong>
+                                {formatValue(session.processCapability.pp)} /{' '}
+                                {formatValue(session.processCapability.ppk)}
+                              </strong>
+                            </div>
+                            <div className="stat-cell">
+                              <span>Observed PPM</span>
+                              <strong>{formatValue(session.processCapability.observedPpm)}</strong>
+                            </div>
+                          </>
+                        )}
+                      </div>
+                      <p className="session-caption">
+                        Attribute and non-normal capability results remain subject to documented
+                        model assumptions and independent reference verification.
+                      </p>
+                    </section>
+                  )}
+                  {session.imrControlChart && (
+                    <section
+                      className="t-test-result"
+                      aria-label={
+                        language === 'sv' ? 'I-MR-styrdiagramresultat' : 'I-MR control chart result'
+                      }
+                    >
+                      <h4>{language === 'sv' ? 'I-MR-styrdiagram' : 'I-MR control chart'}</h4>
+                      <div className="stat-grid t-test-grid">
+                        <div className="stat-cell">
+                          <span>n</span>
+                          <strong>{session.imrControlChart.count}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>{language === 'sv' ? 'I-centrum' : 'I center'}</span>
+                          <strong>
+                            {formatValue(session.imrControlChart.individuals.centerLine)}
+                          </strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>MR̄</span>
+                          <strong>{formatValue(session.imrControlChart.averageMovingRange)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>{language === 'sv' ? 'Within-s' : 'Within s'}</span>
+                          <strong>
+                            {formatValue(session.imrControlChart.withinStandardDeviation)}
+                          </strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>I-LCL / UCL</span>
+                          <strong>
+                            {formatValue(session.imrControlChart.individuals.lowerControlLimit)} /{' '}
+                            {formatValue(session.imrControlChart.individuals.upperControlLimit)}
+                          </strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>MR-UCL</span>
+                          <strong>
+                            {formatValue(session.imrControlChart.movingRange.upperControlLimit)}
+                          </strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>{language === 'sv' ? 'Regelsignaler' : 'Rule signals'}</span>
+                          <strong>{session.imrControlChart.signals.length}</strong>
+                        </div>
+                      </div>
+                      <ImrControlCharts
+                        result={session.imrControlChart}
+                        language={language}
+                        theme={theme}
+                      />
+                      {session.imrControlChart.signals.length > 0 ? (
+                        <ul
+                          className="imr-signal-list"
+                          aria-label={language === 'sv' ? 'Regelsignaler' : 'Rule signals'}
+                        >
+                          {session.imrControlChart.signals.map((signal) => (
+                            <li key={`${signal.chart}-${signal.rule}-${signal.observations[0]}`}>
+                              <strong>{signal.chart}</strong>{' '}
+                              {imrSignalDescription(signal.rule, language)}:{' '}
+                              {signal.observations.join(', ')}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="session-caption">
+                          {language === 'sv'
+                            ? 'Inga signaler enligt dessa regler. Det bevisar inte att processen är stabil.'
+                            : 'No signals under these rules. This does not prove process stability.'}
+                        </p>
+                      )}
+                      <p className="session-caption">
+                        {session.imrControlChart.ruleSet === 'basic'
+                          ? language === 'sv'
+                            ? 'Individgränser: medelvärde ± 3 × MR̄/1,128. MR-gräns: 3,267 × MR̄. Endast grundreglerna 3σ och åtta på samma sida har kontrollerats.'
+                            : 'Individuals limits: mean ± 3 × MR̄/1.128. MR limit: 3.267 × MR̄. Only the basic 3σ and eight-on-one-side rules were checked.'
+                          : language === 'sv'
+                            ? 'Individgränser: medelvärde ± 3 × MR̄/1,128. MR-gräns: 3,267 × MR̄. Nelson-regler 2–8 kontrollerades på individdiagrammet; saknade observationer bryter regel-fönster.'
+                            : 'Individuals limits: mean ± 3 × MR̄/1.128. MR limit: 3.267 × MR̄. Nelson rules 2–8 were checked on the individuals chart; missing observations break rule windows.'}
+                      </p>
+                    </section>
+                  )}
+                  {session.timeSeries && (
+                    <section
+                      className="t-test-result"
+                      aria-label={
+                        language === 'sv'
+                          ? 'Tidsserieanalysresultat'
+                          : 'Time-series analysis result'
+                      }
+                    >
+                      <h4>{session.title}</h4>
+                      <div className="stat-grid t-test-grid">
+                        <div className="stat-cell">
+                          <span>n</span>
+                          <strong>{session.timeSeries.count}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>{language === 'sv' ? 'Saknade' : 'Omitted'}</span>
+                          <strong>{session.timeSeries.omittedCount}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>{language === 'sv' ? 'Medel' : 'Mean'}</span>
+                          <strong>{formatValue(session.timeSeries.mean)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>s</span>
+                          <strong>{formatValue(session.timeSeries.standardDeviation)}</strong>
+                        </div>
+                        {session.timeSeries.rSquared !== null && (
+                          <div className="stat-cell">
+                            <span>R²</span>
+                            <strong>{formatValue(session.timeSeries.rSquared)}</strong>
+                          </div>
+                        )}
+                        {session.timeSeries.rootMeanSquareError !== null && (
+                          <div className="stat-cell">
+                            <span>RMSE</span>
+                            <strong>{formatValue(session.timeSeries.rootMeanSquareError)}</strong>
+                          </div>
+                        )}
+                      </div>
+                      {session.timeSeries.trendCoefficients && (
+                        <div className="contingency-scroll">
+                          <table className="contingency-table">
+                            <thead>
+                              <tr>
+                                <th scope="col">
+                                  {language === 'sv' ? 'Trendterm' : 'Trend term'}
+                                </th>
+                                <th scope="col">{language === 'sv' ? 'Skattning' : 'Estimate'}</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              <tr>
+                                <th scope="row">{language === 'sv' ? 'Intercept' : 'Intercept'}</th>
+                                <td>
+                                  {formatValue(session.timeSeries.trendCoefficients.intercept)}
+                                </td>
+                              </tr>
+                              <tr>
+                                <th scope="row">{language === 'sv' ? 'Lutning' : 'Slope'}</th>
+                                <td>{formatValue(session.timeSeries.trendCoefficients.slope)}</td>
+                              </tr>
+                              {session.timeSeries.trendCoefficients.quadratic !== null && (
+                                <tr>
+                                  <th scope="row">
+                                    {language === 'sv' ? 'Kvadratisk term' : 'Quadratic term'}
+                                  </th>
+                                  <td>
+                                    {formatValue(session.timeSeries.trendCoefficients.quadratic)}
+                                  </td>
+                                </tr>
+                              )}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                      {session.timeSeries.forecasts.length > 0 && (
+                        <>
+                          <h4>{language === 'sv' ? 'Prognoser' : 'Forecasts'}</h4>
+                          <div className="contingency-scroll">
+                            <table className="contingency-table">
+                              <thead>
+                                <tr>
+                                  <th scope="col">
+                                    {language === 'sv' ? 'Observation' : 'Observation'}
+                                  </th>
+                                  <th scope="col">{language === 'sv' ? 'Prognos' : 'Forecast'}</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {session.timeSeries.forecasts.map((forecast) => (
+                                  <tr key={forecast.observation}>
+                                    <th scope="row">{forecast.observation}</th>
+                                    <td>{formatValue(forecast.value)}</td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        </>
+                      )}
+                      {session.timeSeries.lagCorrelations.length > 0 && (
+                        <div className="contingency-scroll">
+                          <table className="contingency-table">
+                            <thead>
+                              <tr>
+                                <th scope="col">{language === 'sv' ? 'Lagg' : 'Lag'}</th>
+                                <th scope="col">ACF</th>
+                                <th scope="col">PACF</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {session.timeSeries.lagCorrelations.map((lag) => (
+                                <tr key={lag.lag}>
+                                  <th scope="row">{lag.lag}</th>
+                                  <td>{formatValue(lag.acf)}</td>
+                                  <td>{lag.pacf === null ? '' : formatValue(lag.pacf)}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                      <GraphPlot
+                        graph={{
+                          stableKey: session.timeSeries,
+                          kind:
+                            session.timeSeries.method === 'acf' ? 'autocorrelation' : 'timeSeries',
+                          title:
+                            session.timeSeries.method === 'acf'
+                              ? language === 'sv'
+                                ? 'ACF / PACF'
+                                : 'ACF / PACF'
+                              : session.title,
+                          xTitle:
+                            session.timeSeries.method === 'acf'
+                              ? language === 'sv'
+                                ? 'Lagg'
+                                : 'Lag'
+                              : language === 'sv'
+                                ? 'Observation'
+                                : 'Observation',
+                          yTitle:
+                            session.timeSeries.method === 'acf'
+                              ? 'Correlation'
+                              : language === 'sv'
+                                ? 'Mätvärde'
+                                : 'Value',
+                          sampleCount: session.timeSeries.count,
+                          cumulativeAxis: false,
+                          data:
+                            session.timeSeries.method === 'acf'
+                              ? [
+                                  {
+                                    type: 'scatter',
+                                    mode: 'lines+markers',
+                                    name: 'ACF',
+                                    x: session.timeSeries.lagCorrelations.map((lag) => lag.lag),
+                                    y: session.timeSeries.lagCorrelations.map((lag) => lag.acf),
+                                  },
+                                  {
+                                    type: 'scatter',
+                                    mode: 'lines+markers',
+                                    name: 'PACF',
+                                    x: session.timeSeries.lagCorrelations.flatMap((lag) =>
+                                      lag.pacf === null ? [] : [lag.lag],
+                                    ),
+                                    y: session.timeSeries.lagCorrelations.flatMap((lag) =>
+                                      lag.pacf === null ? [] : [lag.pacf],
+                                    ),
+                                  },
+                                ]
+                              : [
+                                  {
+                                    type: 'scatter',
+                                    mode: 'lines+markers',
+                                    name: language === 'sv' ? 'Observerat' : 'Observed',
+                                    x: session.timeSeries.points.map((point) => point.observation),
+                                    y: session.timeSeries.points.map((point) => point.value),
+                                  },
+                                  {
+                                    type: 'scatter',
+                                    mode: 'lines',
+                                    name: language === 'sv' ? 'Anpassat' : 'Fitted',
+                                    x: session.timeSeries.points.flatMap((point) =>
+                                      point.fitted === null ? [] : [point.observation],
+                                    ),
+                                    y: session.timeSeries.points.flatMap((point) =>
+                                      point.fitted === null ? [] : [point.fitted],
+                                    ),
+                                  },
+                                  {
+                                    type: 'scatter',
+                                    mode: 'lines+markers',
+                                    lineDash: 'dash',
+                                    name: language === 'sv' ? 'Prognos' : 'Forecast',
+                                    x: session.timeSeries.forecasts.map(
+                                      (point) => point.observation,
+                                    ),
+                                    y: session.timeSeries.forecasts.map((point) => point.value),
+                                  },
+                                ],
+                        }}
+                        language={language}
+                        theme={theme}
+                        onRendered={revealSessionGraph}
+                      />
+                      <p className="session-caption">
+                        {language === 'sv'
+                          ? 'Tidsseriemodellerna är ej oberoende referensverifierade; prognosintervall, säsongsmodeller och periodiska komponenter återstår.'
+                          : 'Time-series models are not independently reference-verified; prediction intervals, seasonal models, and periodic components remain outstanding.'}
+                      </p>
+                    </section>
+                  )}
+                  {session.power && (
+                    <section
+                      className="t-test-result"
+                      aria-label={language === 'sv' ? 'Powerresultat' : 'Power result'}
+                    >
+                      <h4>
+                        {language === 'sv'
+                          ? 'Power och stickprovsstorlek'
+                          : 'Power and sample size'}
+                      </h4>
+                      <div className="stat-grid t-test-grid">
+                        <div className="stat-cell">
+                          <span>{language === 'sv' ? 'Test' : 'Test'}</span>
+                          <strong>{powerTestLabel(session.power.test, language)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>
+                            {powerUsesTwoGroups(session.power.test)
+                              ? language === 'sv'
+                                ? 'n / grupp'
+                                : 'n / group'
+                              : 'n'}
+                          </span>
+                          <strong>{session.power.sampleSizePerGroup}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>{language === 'sv' ? 'Totalt N' : 'Total N'}</span>
+                          <strong>{session.power.totalSampleSize}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>{language === 'sv' ? 'Uppnådd power' : 'Achieved power'}</span>
+                          <strong>{formatValue(session.power.achievedPower * 100)}%</strong>
+                        </div>
+                        {session.power.targetPower !== null && (
+                          <div className="stat-cell">
+                            <span>{language === 'sv' ? 'Mål-power' : 'Target power'}</span>
+                            <strong>{formatValue(session.power.targetPower * 100)}%</strong>
+                          </div>
+                        )}
+                        <div className="stat-cell">
+                          <span>α</span>
+                          <strong>{formatValue(session.power.alpha)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>{language === 'sv' ? 'Effekt' : 'Effect'}</span>
+                          <strong>{formatValue(session.power.effect)}</strong>
+                        </div>
+                      </div>
+                      <GraphPlot
+                        graph={{
+                          stableKey: session.power,
+                          kind: 'powerCurve',
+                          title: language === 'sv' ? 'Powerkurva' : 'Power curve',
+                          xTitle:
+                            language === 'sv'
+                              ? 'Stickprovsstorlek per grupp'
+                              : 'Sample size per group',
+                          yTitle: 'Power',
+                          sampleCount: session.power.curve.length,
+                          cumulativeAxis: false,
+                          data: [
+                            {
+                              type: 'scatter',
+                              mode: 'lines',
+                              name: language === 'sv' ? 'Uppnådd power' : 'Achieved power',
+                              x: session.power.curve.map((point) => point.sampleSize),
+                              y: session.power.curve.map((point) => point.power),
+                            },
+                          ],
+                        }}
+                        language={language}
+                        theme={theme}
+                        onRendered={revealSessionGraph}
+                      />
+                      <p className="session-caption">
+                        {language === 'sv'
+                          ? 'Tvåsidig normal-/t-/F-approximation. Tvågruppsberäkningar antar lika stora grupper. Exakta icke-central t/F och extern referensverifiering återstår.'
+                          : 'Two-sided normal approximation. Two-group calculations assume equal group sizes; noncentral-t power and ANOVA power remain outstanding. Results are not independently reference-verified.'}
+                      </p>
+                    </section>
+                  )}
+                  {session.coxRegression && (
+                    <section className="t-test-result" aria-label="Cox proportional hazards result">
+                      <h4>Cox proportional hazards</h4>
+                      <div className="summary-grid">
+                        <div className="stat-cell">
+                          <span>Complete rows</span>
+                          <strong>{session.coxRegression.count}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Events</span>
+                          <strong>{session.coxRegression.eventCount}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Concordance</span>
+                          <strong>{formatValue(session.coxRegression.concordance)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Converged</span>
+                          <strong>{session.coxRegression.converged ? 'Yes' : 'No'}</strong>
+                        </div>
+                      </div>
+                      <div className="contingency-scroll">
+                        <table className="contingency-table">
+                          <thead>
+                            <tr>
+                              <th scope="col">Predictor</th>
+                              <th scope="col">Coefficient</th>
+                              <th scope="col">Hazard ratio</th>
+                              <th scope="col">SE</th>
+                              <th scope="col">z</th>
+                              <th scope="col">p-value</th>
+                              <th scope="col">95% CI</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {session.coxRegression.coefficients.map((coefficient) => (
+                              <tr key={coefficient.term}>
+                                <th scope="row">{coefficient.term}</th>
+                                <td>{formatValue(coefficient.estimate)}</td>
+                                <td>{formatValue(coefficient.hazardRatio)}</td>
+                                <td>{formatValue(coefficient.standardError)}</td>
+                                <td>{formatValue(coefficient.zStatistic)}</td>
+                                <td>{formatPValue(coefficient.pValue, language)}</td>
+                                <td>
+                                  {formatValue(coefficient.confidenceInterval[0])}–
+                                  {formatValue(coefficient.confidenceInterval[1])}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                      <p className="session-caption">
+                        Cox regression uses partial likelihood and assumes proportional hazards;
+                        independent reference verification remains outstanding.
+                      </p>
+                    </section>
+                  )}
+                  {session.manova && (
+                    <section className="t-test-result" aria-label="MANOVA result">
+                      <h4>MANOVA</h4>
+                      <div className="summary-grid">
+                        <div className="stat-cell">
+                          <span>Complete rows</span>
+                          <strong>{session.manova.count}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Responses</span>
+                          <strong>{session.manova.responseCount}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Groups</span>
+                          <strong>{session.manova.groupCount}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Wilks lambda</span>
+                          <strong>{formatValue(session.manova.wilksLambda)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Approx. F</span>
+                          <strong>{formatValue(session.manova.approximateF)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>p-value</span>
+                          <strong>{formatPValue(session.manova.pValue, language)}</strong>
+                        </div>
+                      </div>
+                      <p className="session-caption">
+                        Independent reference verification remains outstanding for this MANOVA
+                        approximation.
+                      </p>
+                    </section>
+                  )}
+                  {session.ancova && (
+                    <section className="t-test-result" aria-label="ANCOVA result">
+                      <h4>ANCOVA</h4>
+                      <div className="summary-grid">
+                        <div className="stat-cell">
+                          <span>Complete rows</span>
+                          <strong>{session.ancova.count}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Groups</span>
+                          <strong>{session.ancova.groupCount}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Covariate F</span>
+                          <strong>{formatValue(session.ancova.covariateFStatistic)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Covariate p-value</span>
+                          <strong>{formatPValue(session.ancova.covariatePValue, language)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Group F</span>
+                          <strong>{formatValue(session.ancova.groupFStatistic)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Group p-value</span>
+                          <strong>{formatPValue(session.ancova.groupPValue, language)}</strong>
+                        </div>
+                      </div>
+                      <p className="session-caption">
+                        Adjusted group means:{' '}
+                        {session.ancova.adjustedGroupMeans
+                          .map((item) => `${item.group} = ${formatValue(item.mean)}`)
+                          .join(', ')}
+                        .
+                      </p>
+                    </section>
+                  )}
+                  {session.survival && (
+                    <section
+                      className="t-test-result"
+                      aria-label={language === 'sv' ? 'Överlevnadsresultat' : 'Survival result'}
+                    >
+                      <div className="regression-diagnostics-heading">
+                        <h4>
+                          {language === 'sv' ? 'Kaplan–Meier-analys' : 'Kaplan-Meier analysis'}
+                        </h4>
+                        <button
+                          className="toolbar-button"
+                          type="button"
+                          onClick={exportSurvivalEstimates}
+                        >
+                          <Download size={14} />
+                          {language === 'sv' ? 'Exportera alla' : 'Export all'}
+                        </button>
+                      </div>
+                      <div className="stat-grid t-test-grid">
+                        <div className="stat-cell">
+                          <span>{language === 'sv' ? 'Kompletta rader' : 'Complete rows'}</span>
+                          <strong>{session.survival.count}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>{language === 'sv' ? 'Events' : 'Events'}</span>
+                          <strong>{session.survival.eventCount}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>{language === 'sv' ? 'Censurerade' : 'Censored'}</span>
+                          <strong>{session.survival.censoredCount}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>{language === 'sv' ? 'Uteslutna rader' : 'Rows excluded'}</span>
+                          <strong>{session.survival.droppedCount}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>{language === 'sv' ? 'Grupper' : 'Groups'}</span>
+                          <strong>{session.survival.curves.length}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>α</span>
+                          <strong>{formatValue(session.survival.alpha)}</strong>
+                        </div>
+                      </div>
+                      <div className="contingency-scroll">
+                        <table className="contingency-table">
+                          <thead>
+                            <tr>
+                              <th scope="col">{language === 'sv' ? 'Grupp' : 'Group'}</th>
+                              <th scope="col">n</th>
+                              <th scope="col">{language === 'sv' ? 'Events' : 'Events'}</th>
+                              <th scope="col">{language === 'sv' ? 'Censurerade' : 'Censored'}</th>
+                              <th scope="col">{language === 'sv' ? 'Median' : 'Median'}</th>
+                              <th scope="col">{language === 'sv' ? 'Median-KI' : 'Median CI'}</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {session.survival.curves.map((curve) => (
+                              <tr key={curve.group}>
+                                <th scope="row">{curve.group}</th>
+                                <td>{curve.count}</td>
+                                <td>{curve.eventCount}</td>
+                                <td>{curve.censoredCount}</td>
+                                <td>
+                                  {curve.median === null
+                                    ? language === 'sv'
+                                      ? 'Ej uppnådd'
+                                      : 'Not reached'
+                                    : formatValue(curve.median)}
+                                </td>
+                                <td>
+                                  {curve.medianConfidenceInterval[0] === null
+                                    ? '–'
+                                    : formatValue(curve.medianConfidenceInterval[0])}
+                                  {language === 'sv' ? ' till ' : ' to '}
+                                  {curve.medianConfidenceInterval[1] === null
+                                    ? '–'
+                                    : formatValue(curve.medianConfidenceInterval[1])}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                      <h4>
+                        {language === 'sv'
+                          ? 'Riskmängd och överlevnadsskattningar'
+                          : 'At-risk counts and survival estimates'}
+                      </h4>
+                      <div className="contingency-scroll survival-risk-scroll">
+                        <table className="contingency-table">
+                          <thead>
+                            <tr>
+                              <th scope="col">{language === 'sv' ? 'Grupp' : 'Group'}</th>
+                              <th scope="col">{language === 'sv' ? 'Tid' : 'Time'}</th>
+                              <th scope="col">{language === 'sv' ? 'I risk' : 'At risk'}</th>
+                              <th scope="col">{language === 'sv' ? 'Events' : 'Events'}</th>
+                              <th scope="col">{language === 'sv' ? 'Censurerade' : 'Censored'}</th>
+                              <th scope="col">S(t)</th>
+                              <th scope="col">{language === 'sv' ? 'KI nedre' : 'CI lower'}</th>
+                              <th scope="col">{language === 'sv' ? 'KI övre' : 'CI upper'}</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {session.survival.curves
+                              .flatMap((curve) => curve.points.map((point) => ({ curve, point })))
+                              .slice(0, 100)
+                              .map(({ curve, point }, index) => (
+                                <tr key={`${curve.group}-${index}`}>
+                                  <th scope="row">{curve.group}</th>
+                                  <td>{formatValue(point.time)}</td>
+                                  <td>{point.atRisk}</td>
+                                  <td>{point.events}</td>
+                                  <td>{point.censored}</td>
+                                  <td>{formatValue(point.survival)}</td>
+                                  <td>{formatValue(point.lowerConfidenceLimit)}</td>
+                                  <td>{formatValue(point.upperConfidenceLimit)}</td>
+                                </tr>
+                              ))}
+                          </tbody>
+                        </table>
+                      </div>
+                      {session.parametricSurvival && (
+                        <>
+                          <h4>
+                            {language === 'sv'
+                              ? 'Parametriska livslängdsmodeller'
+                              : 'Parametric lifetime models'}
+                          </h4>
+                          {session.parametricSurvival.groups.map((group) => {
+                            const bestAic =
+                              group.fits.length > 0
+                                ? Math.min(...group.fits.map((fit) => fit.aic))
+                                : null
+                            return (
+                              <div key={group.group}>
+                                <h5>{group.group}</h5>
+                                {group.fits.length > 0 ? (
+                                  <div className="contingency-scroll">
+                                    <table className="contingency-table">
+                                      <thead>
+                                        <tr>
+                                          <th scope="col">
+                                            {language === 'sv' ? 'Fördelning' : 'Distribution'}
+                                          </th>
+                                          <th scope="col">
+                                            {language === 'sv' ? 'Form' : 'Shape'}
+                                          </th>
+                                          <th scope="col">
+                                            {language === 'sv' ? 'Skala' : 'Scale'}
+                                          </th>
+                                          <th scope="col">
+                                            {language === 'sv' ? 'Median' : 'Median'}
+                                          </th>
+                                          <th scope="col">
+                                            {language === 'sv'
+                                              ? 'Log-likelihood'
+                                              : 'Log-likelihood'}
+                                          </th>
+                                          <th scope="col">AIC</th>
+                                          <th scope="col">BIC</th>
+                                        </tr>
+                                      </thead>
+                                      <tbody>
+                                        {group.fits.map((fit) => (
+                                          <tr key={fit.distribution}>
+                                            <th scope="row">
+                                              {fit.distribution === 'weibull'
+                                                ? 'Weibull'
+                                                : 'Exponential'}
+                                              {fit.aic === bestAic && (
+                                                <small>
+                                                  {language === 'sv'
+                                                    ? ' · lägst AIC'
+                                                    : ' · best AIC'}
+                                                </small>
+                                              )}
+                                            </th>
+                                            <td>
+                                              {fit.shape === null ? '—' : formatValue(fit.shape)}
+                                            </td>
+                                            <td>{formatValue(fit.scale)}</td>
+                                            <td>{formatValue(fit.median)}</td>
+                                            <td>{formatValue(fit.logLikelihood)}</td>
+                                            <td>{formatValue(fit.aic)}</td>
+                                            <td>{formatValue(fit.bic)}</td>
+                                          </tr>
+                                        ))}
+                                      </tbody>
+                                    </table>
+                                  </div>
+                                ) : (
+                                  <p className="session-caption">{group.unavailableReason}</p>
+                                )}
+                              </div>
+                            )
+                          })}
+                        </>
+                      )}
+                      {session.survival.logRank && (
+                        <div className="stat-grid t-test-grid">
+                          <div className="stat-cell">
+                            <span>χ² (1)</span>
+                            <strong>{formatValue(session.survival.logRank.chiSquare)}</strong>
+                          </div>
+                          <div className="stat-cell">
+                            <span>{language === 'sv' ? 'Log-rank p' : 'Log-rank p'}</span>
+                            <strong>
+                              {formatPValue(session.survival.logRank.pValue, language)}
+                            </strong>
+                          </div>
+                        </div>
+                      )}
+                      {session.survival.curves.length === 2 && !session.survival.logRank && (
+                        <p className="session-caption">
+                          {language === 'sv'
+                            ? 'Log-rank kunde inte skattas eftersom det saknades informativ variation i riskmängderna.'
+                            : 'The log-rank test was not estimable because the risk sets had no informative variation.'}
+                        </p>
+                      )}
+                      <GraphPlot
+                        graph={{
+                          stableKey: session.survival,
+                          kind: 'survival',
+                          title:
+                            language === 'sv' ? 'Kaplan–Meier-överlevnad' : 'Kaplan-Meier survival',
+                          xTitle: language === 'sv' ? 'Tid' : 'Time',
+                          yTitle:
+                            language === 'sv' ? 'Överlevnadssannolikhet' : 'Survival probability',
+                          sampleCount: session.survival.count,
+                          cumulativeAxis: false,
+                          data: [
+                            ...session.survival.curves.flatMap((curve, curveIndex) => {
+                              const color = curveIndex === 0 ? '#2f7861' : '#e16d4c'
+                              const censoredPoints = curve.points.filter(
+                                (point) => point.censored > 0,
+                              )
+                              const time = curve.points.map((point) => point.time)
+                              return [
+                                {
+                                  type: 'scatter' as const,
+                                  mode: 'lines' as const,
+                                  lineShape: 'hv' as const,
+                                  name: `${curve.group} upper CI`,
+                                  x: time,
+                                  y: curve.points.map((point) => point.upperConfidenceLimit),
+                                  color,
+                                  showLegend: false,
+                                },
+                                {
+                                  type: 'scatter' as const,
+                                  mode: 'lines' as const,
+                                  lineShape: 'hv' as const,
+                                  name: `${curve.group} confidence interval`,
+                                  x: time,
+                                  y: curve.points.map((point) => point.lowerConfidenceLimit),
+                                  color,
+                                  fill: 'tonexty' as const,
+                                  fillColor:
+                                    curveIndex === 0
+                                      ? 'rgba(47, 120, 97, 0.16)'
+                                      : 'rgba(225, 109, 76, 0.16)',
+                                  showLegend: false,
+                                },
+                                {
+                                  type: 'scatter' as const,
+                                  mode: 'lines' as const,
+                                  lineShape: 'hv' as const,
+                                  name: curve.group,
+                                  x: time,
+                                  y: curve.points.map((point) => point.survival),
+                                  color,
+                                },
+                                {
+                                  type: 'scatter' as const,
+                                  mode: 'markers' as const,
+                                  name:
+                                    language === 'sv'
+                                      ? `Censurerad · ${curve.group}`
+                                      : `Censored · ${curve.group}`,
+                                  x: censoredPoints.map((point) => point.time),
+                                  y: censoredPoints.map((point) => point.survival),
+                                  color,
+                                  showLegend: false,
+                                },
+                              ]
+                            }),
+                            ...(session.parametricSurvival?.curves ?? []).map((curve) => {
+                              const groupIndex = session.survival!.curves.findIndex(
+                                (survivalCurve) => survivalCurve.group === curve.group,
+                              )
+                              return {
+                                type: 'scatter' as const,
+                                mode: 'lines' as const,
+                                lineDash: 'dash' as const,
+                                name: `${curve.group} ${curve.distribution === 'weibull' ? 'Weibull' : 'Exponential'}`,
+                                x: curve.times,
+                                y: curve.survival,
+                                color: groupIndex === 0 ? '#2f7861' : '#e16d4c',
+                              }
+                            }),
+                          ],
+                        }}
+                        language={language}
+                        theme={theme}
+                        onRendered={revealSessionGraph}
+                      />
+                      <p className="session-caption">
+                        {language === 'sv'
+                          ? 'Produkt-limit-skattning med Greenwood log–log-konfidensband. Standardflödet visar tvågrupps log-rank; flergrupps log-rank finns som separat extended survival-läge. Oberoende referensverifiering återstår.'
+                          : 'Product-limit estimate with Greenwood log-log confidence bands. Log-rank compares at most two groups. Independent reference validation remains outstanding.'}
+                      </p>
+                    </section>
+                  )}
+                  {session.advancedControlChart && (
+                    <section
+                      className="t-test-result"
+                      aria-label={
+                        language === 'sv'
+                          ? 'Utökat styrdiagramresultat'
+                          : 'Advanced control chart result'
+                      }
+                    >
+                      <h4>
+                        {session.advancedControlChart.kind === 'attribute'
+                          ? (
+                              {
+                                p: 'P',
+                                pPrime: 'P′',
+                                np: 'NP',
+                                c: 'C',
+                                u: 'U',
+                                uPrime: 'U′',
+                              } as const
+                            )[session.advancedControlChart.result.kind]
+                          : session.advancedControlChart.kind === 'zmr'
+                            ? 'Z-MR'
+                            : session.advancedControlChart.kind.toUpperCase()}{' '}
+                        {language === 'sv' ? 'styrdiagram' : 'control chart'}
+                      </h4>
+                      <div className="stat-grid t-test-grid">
+                        <div className="stat-cell">
+                          <span>{language === 'sv' ? 'Subgrupper' : 'Subgroups'}</span>
+                          <strong>{session.advancedControlChart.result.count}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>
+                            {language === 'sv' ? 'Signaler utanför gräns' : 'Signals beyond limits'}
+                          </span>
+                          <strong>{session.advancedControlChart.result.signals.length}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>{language === 'sv' ? 'Centrum / mål' : 'Center / target'}</span>
+                          <strong>
+                            {formatValue(
+                              session.advancedControlChart.kind === 'attribute'
+                                ? session.advancedControlChart.result.centerLine
+                                : session.advancedControlChart.kind === 'zone'
+                                  ? session.advancedControlChart.result.centerLine
+                                  : session.advancedControlChart.result.target,
+                            )}
+                          </strong>
+                        </div>
+                      </div>
+                      <p className="session-caption">
+                        {session.advancedControlChart.kind === 'cusum'
+                          ? `Standardiserad tvåsidig CUSUM; k = ${formatValue(session.advancedControlChart.result.referenceValue)}, h = ${formatValue(session.advancedControlChart.result.decisionInterval)}, σ = ${formatValue(session.advancedControlChart.result.sigma)}. σ och mål är användarangivna.`
+                          : session.advancedControlChart.kind === 'ewma'
+                            ? `EWMA λ = ${formatValue(session.advancedControlChart.result.lambda)}, L = ${formatValue(session.advancedControlChart.result.width)}, σ = ${formatValue(session.advancedControlChart.result.sigma)}. Gränser varierar med tid; σ och mål är användarangivna.`
+                            : session.advancedControlChart.kind === 'zone'
+                              ? `Zone chart: 2 of 3 in Zone A, 4 of 5 beyond 1σ, and 8 points on one side. Center = ${formatValue(session.advancedControlChart.result.centerLine)}, σ = ${formatValue(session.advancedControlChart.result.sigma)}.`
+                              : session.advancedControlChart.kind === 'zmr'
+                                ? language === 'sv'
+                                  ? `Z-MR: z = (x − mål) / σ; Z-gränser är ±3, MR-Z UCL = 3,267 × MR̄z. Mål och σ anges av användaren.`
+                                  : `Z-MR: z = (x − target) / σ; Z limits are ±3, MR-Z UCL = 3.267 × MR̄z. Target and σ are user-specified.`
+                                : session.advancedControlChart.result.kind === 'pPrime' ||
+                                    session.advancedControlChart.result.kind === 'uPrime'
+                                  ? `Laney-justering med σz = ${formatValue(session.advancedControlChart.result.dispersionMultiplier ?? 1)} (MR̄/1,128).`
+                                  : session.advancedControlChart.result.kind === 'p' ||
+                                      session.advancedControlChart.result.kind === 'u'
+                                    ? language === 'sv'
+                                      ? 'Subgruppsspecifika 3σ-gränser använder respektive nämnare.'
+                                      : 'Subgroup-specific 3σ limits use each denominator.'
+                                    : language === 'sv'
+                                      ? '3σ-gränser; variationens tidsstabilitet och modellantaganden har inte testats.'
+                                      : '3σ limits; process stability over time and model assumptions were not tested.'}
+                      </p>
+                    </section>
+                  )}
+                  {session.graph && (
+                    <GraphPlot
+                      graph={session.graph}
+                      language={language}
+                      theme={theme}
+                      onRendered={revealSessionGraph}
+                    />
+                  )}
+                  {session.additionalGraphs?.map((graph, index) => (
+                    <GraphPlot
+                      graph={graph}
+                      language={language}
+                      theme={theme}
+                      onRendered={revealSessionGraph}
+                      key={`${graph.title}-${index}`}
+                    />
+                  ))}
+                  {session.subgroupControlChart && (
+                    <section
+                      className="t-test-result"
+                      aria-label={
+                        language === 'sv'
+                          ? 'Subgroupstyrdiagramresultat'
+                          : 'Subgroup control chart result'
+                      }
+                    >
+                      <h4>
+                        {session.subgroupControlChart.kind === 'xbar-r' ? 'Xbar-R' : 'Xbar-S'}{' '}
+                        {language === 'sv' ? 'styrdiagram' : 'control chart'}
+                      </h4>
+                      <div className="stat-grid t-test-grid">
+                        <div className="stat-cell">
+                          <span>{language === 'sv' ? 'Subgrupper' : 'Subgroups'}</span>
+                          <strong>{session.subgroupControlChart.subgroupCount}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>{language === 'sv' ? 'n / subgrupp' : 'n / subgroup'}</span>
+                          <strong>{session.subgroupControlChart.subgroupSize}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Xbar center</span>
+                          <strong>
+                            {formatValue(session.subgroupControlChart.xbar.centerLine)}
+                          </strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Xbar LCL / UCL</span>
+                          <strong>
+                            {formatValue(session.subgroupControlChart.xbar.lowerControlLimit)} /{' '}
+                            {formatValue(session.subgroupControlChart.xbar.upperControlLimit)}
+                          </strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>
+                            {session.subgroupControlChart.variabilityChart.toUpperCase()} center
+                          </span>
+                          <strong>
+                            {formatValue(session.subgroupControlChart.variability.centerLine)}
+                          </strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>
+                            {session.subgroupControlChart.variabilityChart.toUpperCase()} LCL / UCL
+                          </span>
+                          <strong>
+                            {formatValue(
+                              session.subgroupControlChart.variability.lowerControlLimit,
+                            )}{' '}
+                            /{' '}
+                            {formatValue(
+                              session.subgroupControlChart.variability.upperControlLimit,
+                            )}
+                          </strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>{language === 'sv' ? 'Signaler' : 'Signals'}</span>
+                          <strong>{session.subgroupControlChart.signals.length}</strong>
+                        </div>
+                      </div>
+                      <SubgroupControlCharts
+                        result={session.subgroupControlChart}
+                        language={language}
+                        theme={theme}
+                      />
+                      {session.subgroupControlChart.signals.length > 0 && (
+                        <ul
+                          className="imr-signal-list"
+                          aria-label={language === 'sv' ? 'Styrsignaler' : 'Control signals'}
+                        >
+                          {session.subgroupControlChart.signals.map((signal) => (
+                            <li key={`${signal.chart}-${signal.index}`}>
+                              <strong>{signal.chart.toUpperCase()}</strong>{' '}
+                              {language === 'sv'
+                                ? 'utanför styrgräns i subgrupp'
+                                : 'beyond control limit in subgroup'}{' '}
+                              {signal.subgroup} ({formatValue(signal.value)})
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                      <p className="session-caption">
+                        {language === 'sv'
+                          ? 'Standardgränser för balanserade subgrupper, storlek 2–10. Normalitet, oberoende och tidsstabilitet kontrolleras inte.'
+                          : 'Standard limits for balanced subgroups, size 2–10. Normality, independence, and time stability are not checked.'}
+                      </p>
+                    </section>
+                  )}
+                  {session.type1Gage && (
+                    <section
+                      className="t-test-result"
+                      aria-label={language === 'sv' ? 'Type 1 Gage-resultat' : 'Type 1 Gage result'}
+                    >
+                      <h4>Type 1 Gage Study</h4>
+                      <div className="stat-grid t-test-grid">
+                        <div className="stat-cell">
+                          <span>n</span>
+                          <strong>{session.type1Gage.count}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>{language === 'sv' ? 'Referens' : 'Reference'}</span>
+                          <strong>{formatValue(session.type1Gage.referenceValue)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>{language === 'sv' ? 'Mean' : 'Mean'}</span>
+                          <strong>{formatValue(session.type1Gage.mean)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>{language === 'sv' ? 'Repeterbarhet s' : 'Repeatability s'}</span>
+                          <strong>{formatValue(session.type1Gage.standardDeviation)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>{language === 'sv' ? 'Bias' : 'Bias'}</span>
+                          <strong>{formatValue(session.type1Gage.bias)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>p (bias = 0)</span>
+                          <strong>{formatPValue(session.type1Gage.biasPValue, language)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Cg</span>
+                          <strong>{formatValue(session.type1Gage.cg)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Cgk</span>
+                          <strong>{formatValue(session.type1Gage.cgk)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>% tolerans (6s)</span>
+                          <strong>{formatValue(session.type1Gage.percentTolerance)}%</strong>
+                        </div>
+                      </div>
+                      <p className="session-caption">
+                        {100 * (1 - session.type1Gage.alpha)} % KI för bias: [
+                        {formatValue(session.type1Gage.biasConfidenceInterval[0])},{' '}
+                        {formatValue(session.type1Gage.biasConfidenceInterval[1])}]. Cg använder 20
+                        % och Cgk 10 % av toleransen; gränsvärden beror på kundstandard och
+                        användning. Normalitet och stabilitet har inte testats.
+                      </p>
+                    </section>
+                  )}
+                  {session.gageLinearity && (
+                    <section
+                      className="t-test-result"
+                      aria-label={
+                        language === 'sv' ? 'Bias/Linearity-resultat' : 'Bias/Linearity result'
+                      }
+                    >
+                      <h4>Bias / Linearity</h4>
+                      <div className="stat-grid t-test-grid">
+                        <div className="stat-cell">
+                          <span>{language === 'sv' ? 'Kompletta par' : 'Complete pairs'}</span>
+                          <strong>{session.gageLinearity.count}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>{language === 'sv' ? 'Referensnivåer' : 'Reference levels'}</span>
+                          <strong>{session.gageLinearity.levelCount}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>{language === 'sv' ? 'Medelbias' : 'Mean bias'}</span>
+                          <strong>{formatValue(session.gageLinearity.meanBias)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>
+                            {language === 'sv' ? 'Bias vid referens 0' : 'Bias at reference 0'}
+                          </span>
+                          <strong>{formatValue(session.gageLinearity.intercept)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>{language === 'sv' ? 'Lutning' : 'Slope'}</span>
+                          <strong>{formatValue(session.gageLinearity.slope)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>R²</span>
+                          <strong>{formatValue(session.gageLinearity.rSquared)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>{language === 'sv' ? 'Lutning p-value' : 'Slope p-value'}</span>
+                          <strong>
+                            {formatPValue(session.gageLinearity.slopePValue, language)}
+                          </strong>
+                        </div>
+                      </div>
+                      <GraphPlot
+                        graph={{
+                          stableKey: session.gageLinearity,
+                          kind: 'scatter',
+                          title:
+                            language === 'sv' ? 'Bias mot referensnivå' : 'Bias versus reference',
+                          xTitle: language === 'sv' ? 'Referensnivå' : 'Reference level',
+                          yTitle:
+                            language === 'sv'
+                              ? 'Bias (mätning − referens)'
+                              : 'Bias (measurement − reference)',
+                          sampleCount: session.gageLinearity.count,
+                          cumulativeAxis: false,
+                          data: [
+                            {
+                              type: 'scatter',
+                              mode: 'markers',
+                              name: language === 'sv' ? 'Observerad bias' : 'Observed bias',
+                              x: session.gageLinearity.points.map((point) => point.reference),
+                              y: session.gageLinearity.points.map((point) => point.bias),
+                            },
+                            {
+                              type: 'scatter',
+                              mode: 'lines',
+                              name: language === 'sv' ? 'Anpassad linje' : 'Fitted line',
+                              x: [
+                                session.gageLinearity.minimumReference,
+                                session.gageLinearity.maximumReference,
+                              ],
+                              y: [
+                                session.gageLinearity.fittedBiasAtMinimum,
+                                session.gageLinearity.fittedBiasAtMaximum,
+                              ],
+                            },
+                            {
+                              type: 'scatter',
+                              mode: 'lines',
+                              name: language === 'sv' ? 'Nollbias' : 'Zero bias',
+                              x: [
+                                session.gageLinearity.minimumReference,
+                                session.gageLinearity.maximumReference,
+                              ],
+                              y: [0, 0],
+                              lineDash: 'dash',
+                              color: '#78837d',
+                            },
+                          ],
+                        }}
+                        language={language}
+                        theme={theme}
+                        onRendered={revealSessionGraph}
+                      />
+                      <p className="session-caption">
+                        {100 * (1 - session.gageLinearity.alpha)} % KI för lutning: [
+                        {formatValue(session.gageLinearity.slopeConfidenceInterval[0])},{' '}
+                        {formatValue(session.gageLinearity.slopeConfidenceInterval[1])}].
+                        Referensintervall: [{formatValue(session.gageLinearity.minimumReference)},{' '}
+                        {formatValue(session.gageLinearity.maximumReference)}]. Bias = mätning −
+                        referens. OLS-lutningen testar linjäritet; normalitet och stabilitet har
+                        inte testats.
+                      </p>
+                    </section>
+                  )}
+                  {session.nestedGageRr && (
+                    <section
+                      className="t-test-result"
+                      aria-label={
+                        language === 'sv' ? 'Nested Gage R&R-resultat' : 'Nested Gage R&R result'
+                      }
+                    >
+                      <h4>Nested Gage R&amp;R</h4>
+                      <div className="stat-grid t-test-grid">
+                        <div className="stat-cell">
+                          <span>{language === 'sv' ? 'Operatörer' : 'Operators'}</span>
+                          <strong>{session.nestedGageRr.operatorCount}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>{language === 'sv' ? 'Delar / operatör' : 'Parts / operator'}</span>
+                          <strong>{session.nestedGageRr.partsPerOperator}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>{language === 'sv' ? 'Replikat / del' : 'Replicates / part'}</span>
+                          <strong>{session.nestedGageRr.replicatesPerPart}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>
+                            % Gage R&amp;R{' '}
+                            {language === 'sv' ? 'studievariation' : 'study variation'}
+                          </span>
+                          <strong>
+                            {formatValue(session.nestedGageRr.percentStudyVariation.gageRr)}%
+                          </strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>% contribution</span>
+                          <strong>
+                            {formatValue(session.nestedGageRr.percentContribution.gageRr)}%
+                          </strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>ndc</span>
+                          <strong>
+                            {session.nestedGageRr.numberOfDistinctCategories ===
+                            Number.POSITIVE_INFINITY
+                              ? '∞'
+                              : session.nestedGageRr.numberOfDistinctCategories}
+                          </strong>
+                        </div>
+                        {session.nestedGageRr.percentTolerance !== null && (
+                          <div className="stat-cell">
+                            <span>% tolerance</span>
+                            <strong>{formatValue(session.nestedGageRr.percentTolerance)}%</strong>
+                          </div>
+                        )}
+                      </div>
+                      <div className="quality-table-wrap">
+                        <table className="quality-table gage-table">
+                          <thead>
+                            <tr>
+                              <th>{language === 'sv' ? 'Källa' : 'Source'}</th>
+                              <th>DF</th>
+                              <th>SS</th>
+                              <th>MS</th>
+                              <th>F</th>
+                              <th>p</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {session.nestedGageRr.anova.map((row) => (
+                              <tr key={row.source}>
+                                <th scope="row">
+                                  {row.source === 'operator'
+                                    ? language === 'sv'
+                                      ? 'Operatör'
+                                      : 'Operator'
+                                    : row.source === 'partWithinOperator'
+                                      ? language === 'sv'
+                                        ? 'Del (operatör)'
+                                        : 'Part (operator)'
+                                      : language === 'sv'
+                                        ? 'Repeterbarhet'
+                                        : 'Repeatability'}
+                                </th>
+                                <td>{row.degreesOfFreedom}</td>
+                                <td>{formatValue(row.sumSquares)}</td>
+                                <td>{formatValue(row.meanSquare)}</td>
+                                <td>
+                                  {row.fStatistic === null ? '—' : formatValue(row.fStatistic)}
+                                </td>
+                                <td>
+                                  {row.pValue === null ? '—' : formatPValue(row.pValue, language)}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                      <p className="session-caption">
+                        {language === 'sv'
+                          ? 'Delar är nestade inom operatör och kan inte separeras från operatör. Balanserad design antas; normalitet och oberoende har inte testats. Resultatet är inte oberoende referensverifierat.'
+                          : 'Parts are nested within operators and cannot be separated from operator. A balanced design is assumed; normality and independence were not tested. Results are not independently reference-verified.'}
+                      </p>
+                    </section>
+                  )}
+                  {session.gageRunChart && (
+                    <section
+                      className="t-test-result"
+                      aria-label={
+                        language === 'sv' ? 'Gage Run Chart-resultat' : 'Gage Run Chart result'
+                      }
+                    >
+                      <h4>Gage Run Chart</h4>
+                      <div className="stat-grid t-test-grid">
+                        <div className="stat-cell">
+                          <span>{language === 'sv' ? 'Delar' : 'Parts'}</span>
+                          <strong>{session.gageRunChart.partCount}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>{language === 'sv' ? 'Operatörer' : 'Operators'}</span>
+                          <strong>{session.gageRunChart.operatorCount}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>{language === 'sv' ? 'Replikat / cell' : 'Replicates / cell'}</span>
+                          <strong>{session.gageRunChart.replicatesPerCell}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>{language === 'sv' ? 'Mätningar' : 'Measurements'}</span>
+                          <strong>{session.gageRunChart.measurementCount}</strong>
+                        </div>
+                      </div>
+                    </section>
+                  )}
+                  {session.attributeAgreement && (
+                    <section
+                      className="t-test-result"
+                      aria-label={
+                        language === 'sv' ? 'Attributöverensstämmelse' : 'Attribute agreement'
+                      }
+                    >
+                      <h4>
+                        {language === 'sv'
+                          ? 'Attributöverensstämmelse'
+                          : 'Attribute Agreement Analysis'}
+                      </h4>
+                      <div className="stat-grid t-test-grid">
+                        <div className="stat-cell">
+                          <span>{language === 'sv' ? 'Items' : 'Items'}</span>
+                          <strong>{session.attributeAgreement.itemCount}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>{language === 'sv' ? 'Försök / rader' : 'Trials / rows'}</span>
+                          <strong>{session.attributeAgreement.trialCount}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>
+                            {language === 'sv' ? 'Kompletta bedömningar' : 'Complete rows'}
+                          </span>
+                          <strong>{session.attributeAgreement.completeRows}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>
+                            {language === 'sv'
+                              ? 'Total parvis överensstämmelse'
+                              : 'Overall pairwise agreement'}
+                          </span>
+                          <strong>
+                            {session.attributeAgreement.overallAgreementPercent === null
+                              ? '—'
+                              : `${formatValue(session.attributeAgreement.overallAgreementPercent)}%`}
+                          </strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Fleiss kappa</span>
+                          <strong>
+                            {session.attributeAgreement.fleissKappa === null
+                              ? '—'
+                              : formatValue(session.attributeAgreement.fleissKappa)}
+                          </strong>
+                        </div>
+                        {session.attributeAgreement.referenceAgreementPercent !== null && (
+                          <div className="stat-cell">
+                            <span>{language === 'sv' ? 'Mot standard' : 'Against standard'}</span>
+                            <strong>
+                              {formatValue(session.attributeAgreement.referenceAgreementPercent)}%
+                            </strong>
+                          </div>
+                        )}
+                        {session.attributeAgreement.raterResults.some(
+                          (rater) => rater.referenceWeightedKappa !== null,
+                        ) && (
+                          <div className="stat-cell">
+                            <span>
+                              {language === 'sv'
+                                ? 'Viktad κ mot standard'
+                                : 'Weighted κ vs standard'}
+                            </span>
+                            <strong>
+                              {formatValue(
+                                session.attributeAgreement.raterResults.reduce(
+                                  (sum, rater) => sum + (rater.referenceWeightedKappa ?? 0),
+                                  0,
+                                ) /
+                                  session.attributeAgreement.raterResults.filter(
+                                    (rater) => rater.referenceWeightedKappa !== null,
+                                  ).length,
+                              )}
+                            </strong>
+                          </div>
+                        )}
+                      </div>
+                      <h5 className="quality-table-title">
+                        {language === 'sv' ? 'Bedömare' : 'Appraisers'}
+                      </h5>
+                      <div className="quality-table-wrap">
+                        <table className="quality-table gage-table">
+                          <thead>
+                            <tr>
+                              <th>{language === 'sv' ? 'Bedömare' : 'Appraiser'}</th>
+                              <th>{language === 'sv' ? 'Repeterbarhet' : 'Repeatability'}</th>
+                              <th>{language === 'sv' ? 'Mot standard' : 'Against standard'}</th>
+                              {session.attributeAgreement.weighting !== 'none' && (
+                                <th>
+                                  {language === 'sv'
+                                    ? 'Viktad κ mot standard'
+                                    : 'Weighted κ vs standard'}
+                                </th>
+                              )}
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {session.attributeAgreement.raterResults.map((rater) => (
+                              <tr key={rater.name}>
+                                <th scope="row">{rater.name}</th>
+                                <td>
+                                  {rater.repeatabilityPercent === null
+                                    ? '—'
+                                    : `${formatValue(rater.repeatabilityPercent)}%`}
+                                </td>
+                                <td>
+                                  {rater.referenceAgreementPercent === null
+                                    ? '—'
+                                    : `${formatValue(rater.referenceAgreementPercent)}%`}
+                                </td>
+                                {session.attributeAgreement.weighting !== 'none' && (
+                                  <td>
+                                    {rater.referenceWeightedKappa === null
+                                      ? '—'
+                                      : formatValue(rater.referenceWeightedKappa)}
+                                  </td>
+                                )}
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                      <h5 className="quality-table-title">
+                        {language === 'sv' ? 'Par mellan bedömare' : 'Between-appraiser pairs'}
+                      </h5>
+                      <div className="quality-table-wrap">
+                        <table className="quality-table gage-table">
+                          <thead>
+                            <tr>
+                              <th>{language === 'sv' ? 'Bedömarpar' : 'Appraiser pair'}</th>
+                              <th>{language === 'sv' ? 'Överensstämmelse' : 'Agreement'}</th>
+                              <th>Cohen kappa</th>
+                              {session.attributeAgreement.weighting !== 'none' && (
+                                <th>
+                                  {language === 'sv' ? 'Viktad kappa' : 'Weighted kappa'} (
+                                  {session.attributeAgreement.weighting})
+                                </th>
+                              )}
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {session.attributeAgreement.pairResults.map((pair) => (
+                              <tr key={`${pair.rater1}-${pair.rater2}`}>
+                                <th scope="row">
+                                  {pair.rater1} · {pair.rater2}
+                                </th>
+                                <td>
+                                  {pair.agreementPercent === null
+                                    ? '—'
+                                    : `${formatValue(pair.agreementPercent)}%`}
+                                </td>
+                                <td>{pair.kappa === null ? '—' : formatValue(pair.kappa)}</td>
+                                {session.attributeAgreement.weighting !== 'none' && (
+                                  <td>
+                                    {pair.weightedKappa === null
+                                      ? '—'
+                                      : formatValue(pair.weightedKappa)}
+                                  </td>
+                                )}
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                      {session.attributeAgreement.referenceCategoryResults.length > 0 && (
+                        <>
+                          <h5 className="quality-table-title">
+                            {language === 'sv'
+                              ? 'Överensstämmelse per standardkategori'
+                              : 'Agreement by reference category'}
+                          </h5>
+                          <div className="quality-table-wrap">
+                            <table className="quality-table gage-table">
+                              <thead>
+                                <tr>
+                                  <th>
+                                    {language === 'sv' ? 'Standardkategori' : 'Reference category'}
+                                  </th>
+                                  <th>{language === 'sv' ? 'Jämförelser' : 'Comparisons'}</th>
+                                  <th>{language === 'sv' ? 'Korrekta' : 'Correct'}</th>
+                                  <th>{language === 'sv' ? 'Överensstämmelse' : 'Agreement'}</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {session.attributeAgreement.referenceCategoryResults.map((row) => (
+                                  <tr key={row.category}>
+                                    <th scope="row">{row.category}</th>
+                                    <td>{row.comparisonCount}</td>
+                                    <td>{row.correctCount}</td>
+                                    <td>
+                                      {row.agreementPercent === null
+                                        ? '—'
+                                        : `${formatValue(row.agreementPercent)}%`}
+                                    </td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        </>
+                      )}
+                      <p className="session-caption">
+                        {language === 'sv'
+                          ? 'Rader paras i aktuell ordning inom varje item-ID. Kappa kräver kategorivariation; upprepade försök behövs för repeterbarhet. Detta kompletterar, men ersätter inte, en full MSA-design och standarder kan kräva andra mått.'
+                          : 'Rows are paired in current order within each item ID. Kappa requires category variation; repeated trials are needed for repeatability. This supplements but does not replace a full MSA design, and standards may require other metrics.'}
+                      </p>
+                    </section>
+                  )}
+                  {session.gageRr && (
+                    <section
+                      className="t-test-result"
+                      aria-label={language === 'sv' ? 'Gage R&R-resultat' : 'Gage R&R result'}
+                    >
+                      <h4>
+                        {session.gageRrDesign === 'destructive'
+                          ? 'Gage R&R (destructive ANOVA)'
+                          : 'Gage R&R (crossed ANOVA)'}
+                      </h4>
+                      <div className="stat-grid t-test-grid">
+                        <div className="stat-cell">
+                          <span>
+                            {session.gageRrDesign === 'destructive'
+                              ? language === 'sv'
+                                ? 'Batcher'
+                                : 'Batches'
+                              : language === 'sv'
+                                ? 'Delar'
+                                : 'Parts'}
+                          </span>
+                          <strong>{session.gageRr.partCount}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>{language === 'sv' ? 'Operatörer' : 'Operators'}</span>
+                          <strong>{session.gageRr.operatorCount}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>
+                            {session.gageRrDesign === 'destructive'
+                              ? language === 'sv'
+                                ? 'Prov/cell'
+                                : 'Specimens/cell'
+                              : language === 'sv'
+                                ? 'Replikat/cell'
+                                : 'Replicates/cell'}
+                          </span>
+                          <strong>{session.gageRr.replicatesPerCell}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>
+                            {language === 'sv'
+                              ? '% Gage R&R study variation'
+                              : '% Gage R&R study variation'}
+                          </span>
+                          <strong>
+                            {formatValue(session.gageRr.percentStudyVariation.gageRr)}%
+                          </strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>
+                            {language === 'sv' ? '% Gage R&R bidrag' : '% Gage R&R contribution'}
+                          </span>
+                          <strong>{formatValue(session.gageRr.percentContribution.gageRr)}%</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>ndc</span>
+                          <strong>
+                            {session.gageRr.numberOfDistinctCategories === Number.POSITIVE_INFINITY
+                              ? '∞'
+                              : session.gageRr.numberOfDistinctCategories}
+                          </strong>
+                        </div>
+                        {session.gageRr.percentTolerance !== null && (
+                          <div className="stat-cell">
+                            <span>% tolerance</span>
+                            <strong>{formatValue(session.gageRr.percentTolerance)}%</strong>
+                          </div>
+                        )}
+                      </div>
+                      <h5 className="quality-table-title">
+                        {isSwedish ? 'ANOVA-tabell' : 'ANOVA table'}
+                      </h5>
+                      <div className="quality-table-wrap">
+                        <table className="quality-table gage-table">
+                          <thead>
+                            <tr>
+                              <th>{isSwedish ? 'Källa' : 'Source'}</th>
+                              <th>DF</th>
+                              <th>SS</th>
+                              <th>MS</th>
+                              <th>F</th>
+                              <th>p</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {session.gageRr.anova.map((row) => (
+                              <tr key={row.source}>
+                                <th scope="row">
+                                  {gageAnovaLabel(row.source, isSwedish, session.gageRrDesign)}
+                                </th>
+                                <td>{row.degreesOfFreedom}</td>
+                                <td>{formatValue(row.sumSquares)}</td>
+                                <td>{formatValue(row.meanSquare)}</td>
+                                <td>
+                                  {row.fStatistic === null ? '—' : formatValue(row.fStatistic)}
+                                </td>
+                                <td>
+                                  {row.pValue === null ? '—' : formatPValue(row.pValue, language)}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                      <h5 className="quality-table-title">
+                        {isSwedish ? 'Varianskomponenter' : 'Variance components'}
+                      </h5>
+                      <div className="quality-table-wrap">
+                        <table className="quality-table gage-table">
+                          <thead>
+                            <tr>
+                              <th>{isSwedish ? 'Komponent' : 'Component'}</th>
+                              <th>{isSwedish ? 'Varians' : 'Variance'}</th>
+                              <th>% contribution</th>
+                              <th>% study variation</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {(
+                              [
+                                [
+                                  'repeatability',
+                                  session.gageRr.varianceComponents.repeatability,
+                                  session.gageRr.percentContribution.repeatability,
+                                  session.gageRr.percentStudyVariation.repeatability,
+                                ],
+                                [
+                                  'reproducibility',
+                                  session.gageRr.varianceComponents.reproducibility,
+                                  session.gageRr.percentContribution.reproducibility,
+                                  session.gageRr.percentStudyVariation.reproducibility,
+                                ],
+                                [
+                                  'gageRr',
+                                  session.gageRr.varianceComponents.gageRr,
+                                  session.gageRr.percentContribution.gageRr,
+                                  session.gageRr.percentStudyVariation.gageRr,
+                                ],
+                                [
+                                  'partToPart',
+                                  session.gageRr.varianceComponents.partToPart,
+                                  session.gageRr.percentContribution.partToPart,
+                                  session.gageRr.percentStudyVariation.partToPart,
+                                ],
+                                ['total', session.gageRr.varianceComponents.total, 100, 100],
+                              ] as const
+                            ).map(([component, variance, contribution, studyVariation]) => (
+                              <tr key={component}>
+                                <th scope="row">
+                                  {gageComponentLabel(component, isSwedish, session.gageRrDesign)}
+                                </th>
+                                <td>{formatValue(variance)}</td>
+                                <td>{formatValue(contribution)}%</td>
+                                <td>{formatValue(studyVariation)}%</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                      <p className="session-caption">
+                        {session.gageRrDesign === 'destructive'
+                          ? isSwedish
+                            ? 'Destruktiv design: varje fysisk provdel mäts en gång. Inom-cell-residualen innehåller både provvariation och mätfel och kan inte tolkas som ren repeterbarhet. Negativa komponenter sätts till 0; modellantaganden är inte testade.'
+                            : 'Destructive design: each physical specimen is measured once. The within-cell residual contains both specimen variation and measurement error and cannot be interpreted as pure repeatability. Negative components are set to 0; model assumptions were not tested.'
+                          : isSwedish
+                            ? 'Crossed, balanserad slumpmodell med interaktion kvar i modellen; negativa skattade varianskomponenter sätts till 0. Normalitet, oberoende och stabilitet har inte testats. Tolkningströsklar är vägledande och kontextberoende.'
+                            : 'Crossed, balanced random-effects model with interaction retained; negative variance component estimates are set to 0. Normality, independence, and stability were not tested. Interpretation thresholds are guidance and context-dependent.'}
+                      </p>
+                    </section>
+                  )}
+                  {session.expandedGageRr && (
+                    <section
+                      className="t-test-result"
+                      aria-label={
+                        language === 'sv'
+                          ? 'Expanded Gage R&R-resultat'
+                          : 'Expanded Gage R&R result'
+                      }
+                    >
+                      <h4>Gage R&amp;R (expanded)</h4>
+                      <div className="stat-grid t-test-grid">
+                        <div className="stat-cell">
+                          <span>{language === 'sv' ? 'Delar' : 'Parts'}</span>
+                          <strong>{session.expandedGageRr.partCount}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>{language === 'sv' ? 'Operatörer' : 'Operators'}</span>
+                          <strong>{session.expandedGageRr.operatorCount}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>
+                            {language === 'sv' ? 'Extra faktornivåer' : 'Additional factor levels'}
+                          </span>
+                          <strong>{session.expandedGageRr.conditionCount}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>{language === 'sv' ? 'Replikat/cell' : 'Replicates/cell'}</span>
+                          <strong>{session.expandedGageRr.replicatesPerCell}</strong>
+                        </div>
+                        {session.expandedGageRr.percentTolerance !== null && (
+                          <div className="stat-cell">
+                            <span>% {language === 'sv' ? 'tolerans' : 'tolerance'}</span>
+                            <strong>{formatValue(session.expandedGageRr.percentTolerance)}%</strong>
+                          </div>
+                        )}
+                      </div>
+                      <div className="quality-table-wrap">
+                        <table className="quality-table gage-table">
+                          <thead>
+                            <tr>
+                              <th>{language === 'sv' ? 'ANOVA-källa' : 'ANOVA source'}</th>
+                              <th>DF</th>
+                              <th>SS</th>
+                              <th>MS</th>
+                              <th>
+                                {language === 'sv' ? 'Varianskomponent' : 'Variance component'}
+                              </th>
+                              <th>% contribution</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {session.expandedGageRr.anova.map((row) => (
+                              <tr key={row.source}>
+                                <th scope="row">{row.source}</th>
+                                <td>{row.degreesOfFreedom}</td>
+                                <td>{formatValue(row.sumSquares)}</td>
+                                <td>{formatValue(row.meanSquare)}</td>
+                                <td>
+                                  {formatValue(
+                                    session.expandedGageRr!.varianceComponents[row.source],
+                                  )}
+                                </td>
+                                <td>
+                                  {formatValue(
+                                    session.expandedGageRr!.percentContribution[row.source],
+                                  )}
+                                  %
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                      <p className="session-caption">
+                        {language === 'sv'
+                          ? 'Balanserad tre-faktors slumpmodell med alla interaktioner. Varianskomponenter klipps vid 0. Extra faktornivån och interaktionerna ingår i mätvariationen; oberoende referensverifiering återstår.'
+                          : 'Balanced three-factor random-effects model with all interactions. Variance components are truncated at 0. The additional factor and interactions are included in measurement variation; independent reference validation remains outstanding.'}
+                      </p>
+                    </section>
+                  )}
+                  {session.summary && (
+                    <>
+                      <p className="session-caption">
+                        {language === 'sv'
+                          ? 'Stickprovsstandardavvikelse med Welford. Kvartiler med R-7-interpolation. Saknade värden uteslöts.'
+                          : 'Sample standard deviation uses Welford. Quartiles use R-7 interpolation. Missing values were omitted.'}
+                      </p>
+                      <p className="session-caption">
+                        {language === 'sv'
+                          ? 'Den deskriptiva sammanfattningen visas som stöd till analysresultatet.'
+                          : 'The descriptive summary is shown as supporting context for the analysis result.'}
+                      </p>
                     </>
                   )}
-                  <p className="session-caption">
-                    {language === 'sv'
-                      ? 'Rader paras i aktuell ordning inom varje item-ID. Kappa kräver kategorivariation; upprepade försök behövs för repeterbarhet. Detta kompletterar, men ersätter inte, en full MSA-design och standarder kan kräva andra mått.'
-                      : 'Rows are paired in current order within each item ID. Kappa requires category variation; repeated trials are needed for repeatability. This supplements but does not replace a full MSA design, and standards may require other metrics.'}
-                  </p>
-                </section>
+                </article>
+              ) : (
+                comparisonEntries.map((entry) => (
+                  <article className="session-entry session-entry-compare" key={entry.id}>
+                    <div className="session-time">
+                      {new Date(entry.createdAt).toLocaleTimeString(
+                        language === 'sv' ? 'sv-SE' : 'en-US',
+                      )}
+                    </div>
+                    <h3>{entry.title}</h3>
+                    <small>{entry.columnName}</small>
+                    <div className="stat-grid">
+                      {Object.entries(comparisonMetrics(entry.result as SessionResult)).map(
+                        ([label, value]) => (
+                          <div className="stat-cell" key={label}>
+                            <span>{label}</span>
+                            <strong>{value || '—'}</strong>
+                          </div>
+                        ),
+                      )}
+                    </div>
+                  </article>
+                ))
               )}
-              {session.gageRr && (
-                <section
-                  className="t-test-result"
-                  aria-label={language === 'sv' ? 'Gage R&R-resultat' : 'Gage R&R result'}
-                >
-                  <h4>
-                    {session.gageRrDesign === 'destructive'
-                      ? 'Gage R&R (destructive ANOVA)'
-                      : 'Gage R&R (crossed ANOVA)'}
-                  </h4>
-                  <div className="stat-grid t-test-grid">
-                    <div className="stat-cell">
-                      <span>
-                        {session.gageRrDesign === 'destructive'
-                          ? language === 'sv'
-                            ? 'Batcher'
-                            : 'Batches'
-                          : language === 'sv'
-                            ? 'Delar'
-                            : 'Parts'}
-                      </span>
-                      <strong>{session.gageRr.partCount}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>{language === 'sv' ? 'Operatörer' : 'Operators'}</span>
-                      <strong>{session.gageRr.operatorCount}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>
-                        {session.gageRrDesign === 'destructive'
-                          ? language === 'sv'
-                            ? 'Prov/cell'
-                            : 'Specimens/cell'
-                          : language === 'sv'
-                            ? 'Replikat/cell'
-                            : 'Replicates/cell'}
-                      </span>
-                      <strong>{session.gageRr.replicatesPerCell}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>
-                        {language === 'sv'
-                          ? '% Gage R&R study variation'
-                          : '% Gage R&R study variation'}
-                      </span>
-                      <strong>{formatValue(session.gageRr.percentStudyVariation.gageRr)}%</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>
-                        {language === 'sv' ? '% Gage R&R bidrag' : '% Gage R&R contribution'}
-                      </span>
-                      <strong>{formatValue(session.gageRr.percentContribution.gageRr)}%</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>ndc</span>
-                      <strong>
-                        {session.gageRr.numberOfDistinctCategories === Number.POSITIVE_INFINITY
-                          ? '∞'
-                          : session.gageRr.numberOfDistinctCategories}
-                      </strong>
-                    </div>
-                    {session.gageRr.percentTolerance !== null && (
-                      <div className="stat-cell">
-                        <span>% tolerance</span>
-                        <strong>{formatValue(session.gageRr.percentTolerance)}%</strong>
-                      </div>
-                    )}
-                  </div>
-                  <h5 className="quality-table-title">
-                    {isSwedish ? 'ANOVA-tabell' : 'ANOVA table'}
-                  </h5>
-                  <div className="quality-table-wrap">
-                    <table className="quality-table gage-table">
-                      <thead>
-                        <tr>
-                          <th>{isSwedish ? 'Källa' : 'Source'}</th>
-                          <th>DF</th>
-                          <th>SS</th>
-                          <th>MS</th>
-                          <th>F</th>
-                          <th>p</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {session.gageRr.anova.map((row) => (
-                          <tr key={row.source}>
-                            <th scope="row">
-                              {gageAnovaLabel(row.source, isSwedish, session.gageRrDesign)}
-                            </th>
-                            <td>{row.degreesOfFreedom}</td>
-                            <td>{formatValue(row.sumSquares)}</td>
-                            <td>{formatValue(row.meanSquare)}</td>
-                            <td>{row.fStatistic === null ? '—' : formatValue(row.fStatistic)}</td>
-                            <td>
-                              {row.pValue === null ? '—' : formatPValue(row.pValue, language)}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                  <h5 className="quality-table-title">
-                    {isSwedish ? 'Varianskomponenter' : 'Variance components'}
-                  </h5>
-                  <div className="quality-table-wrap">
-                    <table className="quality-table gage-table">
-                      <thead>
-                        <tr>
-                          <th>{isSwedish ? 'Komponent' : 'Component'}</th>
-                          <th>{isSwedish ? 'Varians' : 'Variance'}</th>
-                          <th>% contribution</th>
-                          <th>% study variation</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {(
-                          [
-                            [
-                              'repeatability',
-                              session.gageRr.varianceComponents.repeatability,
-                              session.gageRr.percentContribution.repeatability,
-                              session.gageRr.percentStudyVariation.repeatability,
-                            ],
-                            [
-                              'reproducibility',
-                              session.gageRr.varianceComponents.reproducibility,
-                              session.gageRr.percentContribution.reproducibility,
-                              session.gageRr.percentStudyVariation.reproducibility,
-                            ],
-                            [
-                              'gageRr',
-                              session.gageRr.varianceComponents.gageRr,
-                              session.gageRr.percentContribution.gageRr,
-                              session.gageRr.percentStudyVariation.gageRr,
-                            ],
-                            [
-                              'partToPart',
-                              session.gageRr.varianceComponents.partToPart,
-                              session.gageRr.percentContribution.partToPart,
-                              session.gageRr.percentStudyVariation.partToPart,
-                            ],
-                            ['total', session.gageRr.varianceComponents.total, 100, 100],
-                          ] as const
-                        ).map(([component, variance, contribution, studyVariation]) => (
-                          <tr key={component}>
-                            <th scope="row">
-                              {gageComponentLabel(component, isSwedish, session.gageRrDesign)}
-                            </th>
-                            <td>{formatValue(variance)}</td>
-                            <td>{formatValue(contribution)}%</td>
-                            <td>{formatValue(studyVariation)}%</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                  <p className="session-caption">
-                    {session.gageRrDesign === 'destructive'
-                      ? isSwedish
-                        ? 'Destruktiv design: varje fysisk provdel mäts en gång. Inom-cell-residualen innehåller både provvariation och mätfel och kan inte tolkas som ren repeterbarhet. Negativa komponenter sätts till 0; modellantaganden är inte testade.'
-                        : 'Destructive design: each physical specimen is measured once. The within-cell residual contains both specimen variation and measurement error and cannot be interpreted as pure repeatability. Negative components are set to 0; model assumptions were not tested.'
-                      : isSwedish
-                        ? 'Crossed, balanserad slumpmodell med interaktion kvar i modellen; negativa skattade varianskomponenter sätts till 0. Normalitet, oberoende och stabilitet har inte testats. Tolkningströsklar är vägledande och kontextberoende.'
-                        : 'Crossed, balanced random-effects model with interaction retained; negative variance component estimates are set to 0. Normality, independence, and stability were not tested. Interpretation thresholds are guidance and context-dependent.'}
-                  </p>
-                </section>
-              )}
-              {session.expandedGageRr && (
-                <section
-                  className="t-test-result"
-                  aria-label={
-                    language === 'sv' ? 'Expanded Gage R&R-resultat' : 'Expanded Gage R&R result'
-                  }
-                >
-                  <h4>Gage R&amp;R (expanded)</h4>
-                  <div className="stat-grid t-test-grid">
-                    <div className="stat-cell">
-                      <span>{language === 'sv' ? 'Delar' : 'Parts'}</span>
-                      <strong>{session.expandedGageRr.partCount}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>{language === 'sv' ? 'Operatörer' : 'Operators'}</span>
-                      <strong>{session.expandedGageRr.operatorCount}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>
-                        {language === 'sv' ? 'Extra faktornivåer' : 'Additional factor levels'}
-                      </span>
-                      <strong>{session.expandedGageRr.conditionCount}</strong>
-                    </div>
-                    <div className="stat-cell">
-                      <span>{language === 'sv' ? 'Replikat/cell' : 'Replicates/cell'}</span>
-                      <strong>{session.expandedGageRr.replicatesPerCell}</strong>
-                    </div>
-                    {session.expandedGageRr.percentTolerance !== null && (
-                      <div className="stat-cell">
-                        <span>% {language === 'sv' ? 'tolerans' : 'tolerance'}</span>
-                        <strong>{formatValue(session.expandedGageRr.percentTolerance)}%</strong>
-                      </div>
-                    )}
-                  </div>
-                  <div className="quality-table-wrap">
-                    <table className="quality-table gage-table">
-                      <thead>
-                        <tr>
-                          <th>{language === 'sv' ? 'ANOVA-källa' : 'ANOVA source'}</th>
-                          <th>DF</th>
-                          <th>SS</th>
-                          <th>MS</th>
-                          <th>{language === 'sv' ? 'Varianskomponent' : 'Variance component'}</th>
-                          <th>% contribution</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {session.expandedGageRr.anova.map((row) => (
-                          <tr key={row.source}>
-                            <th scope="row">{row.source}</th>
-                            <td>{row.degreesOfFreedom}</td>
-                            <td>{formatValue(row.sumSquares)}</td>
-                            <td>{formatValue(row.meanSquare)}</td>
-                            <td>
-                              {formatValue(session.expandedGageRr!.varianceComponents[row.source])}
-                            </td>
-                            <td>
-                              {formatValue(session.expandedGageRr!.percentContribution[row.source])}
-                              %
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                  <p className="session-caption">
-                    {language === 'sv'
-                      ? 'Balanserad tre-faktors slumpmodell med alla interaktioner. Varianskomponenter klipps vid 0. Extra faktornivån och interaktionerna ingår i mätvariationen; oberoende referensverifiering återstår.'
-                      : 'Balanced three-factor random-effects model with all interactions. Variance components are truncated at 0. The additional factor and interactions are included in measurement variation; independent reference validation remains outstanding.'}
-                  </p>
-                </section>
-              )}
-              {session.summary && (
-                <>
-                  <p className="session-caption">
-                    {language === 'sv'
-                      ? 'Stickprovsstandardavvikelse med Welford. Kvartiler med R-7-interpolation. Saknade värden uteslöts.'
-                      : 'Sample standard deviation uses Welford. Quartiles use R-7 interpolation. Missing values were omitted.'}
-                  </p>
-                  <p className="session-caption">
-                    {language === 'sv'
-                      ? 'Den deskriptiva sammanfattningen visas som stöd till analysresultatet.'
-                      : 'The descriptive summary is shown as supporting context for the analysis result.'}
-                  </p>
-                </>
-              )}
-            </article>
+            </div>
           ) : (
-            <div className="session-entry">
-              <p className="session-message">
-                Run an analysis to add results here. Each result keeps its settings and can be
-                copied.
+            <div className="session-empty-state">
+              <span className="session-empty-mark">
+                <BarChart3 size={20} />
+              </span>
+              <h3>Start with a result</h3>
+              <p>
+                Run an analysis or create a graph. Your latest work remains available in this panel.
               </p>
+              <div className="session-empty-actions">
+                <button type="button" onClick={() => setDecisionGuideOpen(true)}>
+                  <CircleHelp size={14} /> Help me choose an analysis
+                </button>
+                <button type="button" onClick={() => setCommandPaletteOpen(true)}>
+                  <Search size={14} /> Search tools
+                </button>
+                <button type="button" onClick={() => setGraphDialogOpen(true)}>
+                  <BarChart3 size={14} /> Create graph
+                </button>
+                <button type="button" onClick={() => setDashboardOpen(true)}>
+                  <LayoutDashboard size={14} /> Open dashboard
+                </button>
+              </div>
             </div>
           )}
           <div className="session-actions">
@@ -9165,6 +10687,31 @@ function App() {
             >
               <Clipboard size={13} />
               Copy
+            </button>
+            <button
+              className="session-action"
+              type="button"
+              onClick={() =>
+                sessionHistory.length > 0 &&
+                downloadFile(
+                  JSON.stringify(
+                    sessionHistory.map((entry) => ({
+                      id: entry.id,
+                      createdAt: entry.result.createdAt,
+                      result: entry.result,
+                      source: entry.source,
+                    })),
+                    null,
+                    2,
+                  ),
+                  'meanstat-session-history.json',
+                  'application/json',
+                )
+              }
+              disabled={sessionHistory.length === 0}
+            >
+              <Download size={13} />
+              Export all
             </button>
             <button
               className="session-action"
@@ -9265,23 +10812,53 @@ function App() {
               <kbd>ESC</kbd>
             </label>
             <div
+              className="command-topics"
+              aria-label={language === 'sv' ? 'Populära ämnen' : 'Popular topics'}
+            >
+              <span className="command-topics-label">
+                {language === 'sv' ? 'Populära ämnen' : 'Popular topics'}
+              </span>
+              <div className="command-topics-list">
+                {commandTopics.map((topic) => (
+                  <button
+                    type="button"
+                    key={topic.query}
+                    onClick={() => {
+                      setCommandQuery(topic.query)
+                      setCommandIndex(0)
+                    }}
+                  >
+                    {topic.labels[language === 'sv' ? 0 : 1]}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div
               className="command-palette-results"
               role="listbox"
               aria-label={language === 'sv' ? 'Kommandon' : 'Commands'}
             >
-              {filteredCommands.map((command, index) => (
-                <button
-                  type="button"
-                  role="option"
-                  aria-selected={index === commandIndex}
-                  key={`${command.group}:${command.action}`}
-                  disabled={command.disabled}
-                  onMouseEnter={() => setCommandIndex(index)}
-                  onClick={() => runCommand(command.action)}
-                >
-                  <span>{command.label}</span>
-                  <small>{command.group}</small>
-                </button>
+              {groupedFilteredCommands.map(({ group, commands: groupCommands }) => (
+                <div className="command-result-group" role="presentation" key={group}>
+                  <h3>{group}</h3>
+                  {groupCommands.map((command) => {
+                    const index = filteredCommands.indexOf(command)
+                    return (
+                      <button
+                        type="button"
+                        role="option"
+                        aria-selected={index === commandIndex}
+                        key={`${command.group}:${command.action}`}
+                        disabled={command.disabled}
+                        onMouseEnter={() => setCommandIndex(index)}
+                        onClick={() => runCommand(command.action)}
+                      >
+                        <span>{command.label}</span>
+                        <small>{command.group}</small>
+                      </button>
+                    )
+                  })}
+                </div>
               ))}
               {filteredCommands.length === 0 && (
                 <p className="command-palette-empty">
@@ -9417,8 +10994,8 @@ function App() {
           columns={columns}
           language={language}
           onOpenChange={setChiSquareDialogOpen}
-          onSubmit={(columnId1, columnId2, alpha) => {
-            void runChiSquareAnalysis(columnId1, columnId2, alpha)
+          onSubmit={(columnId1, columnId2, alpha, mode) => {
+            void runChiSquareAnalysis(columnId1, columnId2, alpha, mode)
           }}
         />
         <FisherExactDialog
@@ -9512,13 +11089,21 @@ function App() {
           columns={numericColumns}
           language={language}
           onOpenChange={setProcessCapabilityDialogOpen}
-          onSubmit={(columnId, lowerSpecLimit, upperSpecLimit, target, subgroupSize) => {
+          onSubmit={(
+            columnId,
+            lowerSpecLimit,
+            upperSpecLimit,
+            target,
+            subgroupSize,
+            distribution,
+          ) => {
             void runProcessCapability(
               columnId,
               lowerSpecLimit,
               upperSpecLimit,
               target,
               subgroupSize,
+              distribution,
             )
           }}
         />
@@ -9539,8 +11124,20 @@ function App() {
           categoryColumns={categoryColumns}
           language={language}
           onOpenChange={setGraphDialogOpen}
-          onSubmit={(selection) => {
-            void runGraphAnalysis(selection)
+          onSubmit={(selection, addToDashboard) => {
+            void runGraphAnalysis(selection, addToDashboard)
+          }}
+        />
+        <SampleDataDialog
+          open={sampleDataDialogOpen}
+          datasets={sampleDatasets()}
+          language={language}
+          onOpenChange={setSampleDataDialogOpen}
+          onLoad={(dataset) => {
+            replaceData(dataset.columns, dataset.rows)
+            setProjectName(dataset.name)
+            setSession(null)
+            setToast(`Loaded sample dataset: ${dataset.name}`)
           }}
         />
         <DecisionGuideDialog open={decisionGuideOpen} onOpenChange={setDecisionGuideOpen} />
@@ -9579,6 +11176,9 @@ function App() {
           theme={theme}
           onBlocksChange={setDashboardBlocks}
           onOpenChange={setDashboardOpen}
+          onCreateGraph={() => setGraphDialogOpen(true)}
+          columns={columns}
+          rows={rows}
         />
         <QualityStudioDialog
           open={qualityStudioOpen}
@@ -9674,6 +11274,15 @@ function App() {
             void runOneWayAnova(measurementColumnId, groupColumnId, alpha)
           }}
         />
+        <GeneralLinearModelDialog
+          open={generalLinearModelDialogOpen}
+          columns={columns}
+          language={language}
+          onOpenChange={setGeneralLinearModelDialogOpen}
+          onSubmit={(responseId, factor1Id, factor2Id, covariateId, alpha) =>
+            void runGeneralLinearModel(responseId, factor1Id, factor2Id, covariateId, alpha)
+          }
+        />
         <TwoWayAnovaDialog
           open={twoWayAnovaDialogOpen}
           numericColumns={numericColumns}
@@ -9718,8 +11327,8 @@ function App() {
           initialGroupColumn={columns.find((column) => column.type === 'text')?.id ?? ''}
           language={language}
           onOpenChange={setSurvivalDialogOpen}
-          onSubmit={(timeColumnId, statusColumnId, groupColumnId, alpha) => {
-            void runSurvivalAnalysis(timeColumnId, statusColumnId, groupColumnId, alpha)
+          onSubmit={(timeColumnId, statusColumnId, groupColumnId, alpha, mode) => {
+            void runSurvivalAnalysis(timeColumnId, statusColumnId, groupColumnId, alpha, mode)
           }}
         />
         <TimeSeriesDialog
@@ -9736,10 +11345,15 @@ function App() {
           onOpenChange={setPowerDialogOpen}
           onSubmit={(request) => void runPowerAnalysis(request)}
         />
+        <InnovationWorkbenchDialog
+          open={innovationWorkbenchOpen}
+          onOpenChange={setInnovationWorkbenchOpen}
+        />
         <FlowchartEditor
           open={flowchartEditorOpen}
           language={language}
           onOpenChange={setFlowchartEditorOpen}
+          initialTemplate={flowchartInitialTemplate}
         />
         <ResponseSurfaceDialog
           open={responseSurfaceDialogOpen}
@@ -9869,18 +11483,44 @@ function App() {
                   <legend>{language === 'sv' ? 'Utseende' : 'Appearance'}</legend>
                   <div className="app-setting-options" role="group">
                     <button
+                      className="app-setting-option"
                       type="button"
                       aria-pressed={theme === 'light'}
                       onClick={() => setTheme('light')}
                     >
-                      {language === 'sv' ? 'Ljust' : 'Light'}
+                      <span
+                        className="app-setting-preview app-setting-preview-light"
+                        aria-hidden="true"
+                      >
+                        <span />
+                        <span />
+                        <span />
+                      </span>
+                      <span className="app-setting-label">
+                        <Sun size={16} />
+                        <strong>{language === 'sv' ? 'Ljust' : 'Light'}</strong>
+                        {theme === 'light' && <Check size={14} />}
+                      </span>
                     </button>
                     <button
+                      className="app-setting-option"
                       type="button"
                       aria-pressed={theme === 'dark'}
                       onClick={() => setTheme('dark')}
                     >
-                      {language === 'sv' ? 'Mörkt' : 'Dark'}
+                      <span
+                        className="app-setting-preview app-setting-preview-dark"
+                        aria-hidden="true"
+                      >
+                        <span />
+                        <span />
+                        <span />
+                      </span>
+                      <span className="app-setting-label">
+                        <Moon size={16} />
+                        <strong>{language === 'sv' ? 'Mörkt' : 'Dark'}</strong>
+                        {theme === 'dark' && <Check size={14} />}
+                      </span>
                     </button>
                   </div>
                 </fieldset>

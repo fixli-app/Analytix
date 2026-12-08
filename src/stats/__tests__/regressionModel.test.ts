@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { multipleLinearRegression } from '../regressionModel'
+import { bestSubsetRegression, multipleLinearRegression } from '../regressionModel'
 
 describe('multipleLinearRegression model terms', () => {
   it('uses the first sorted category as the treatment reference level', () => {
@@ -76,6 +76,19 @@ describe('multipleLinearRegression model terms', () => {
       expect.closeTo(3, 12),
       expect.closeTo(2, 12),
     ])
+  })
+
+  it('ranks deterministic best subsets by adjusted R-squared', () => {
+    const response = [3, 5.2, 6.8, 9.1, 10.9, 13.2]
+    const variables = [
+      { name: 'X1', type: 'numeric' as const, values: [1, 2, 3, 4, 5, 6] },
+      { name: 'X2', type: 'numeric' as const, values: [1, 1, 2, 3, 5, 8] },
+    ]
+    const candidates = bestSubsetRegression(response, variables, 2)
+    expect(candidates.length).toBeGreaterThanOrEqual(3)
+    expect(candidates[0].adjustedRSquared).toBeGreaterThanOrEqual(
+      candidates.at(-1)!.adjustedRSquared,
+    )
   })
 
   it('preserves complete-case behavior and rejects unsupported quadratic terms', () => {

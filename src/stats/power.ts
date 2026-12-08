@@ -7,6 +7,9 @@ export type PowerTest =
   | 'twoProportions'
   | 'oneSamplePoisson'
   | 'twoSamplePoisson'
+  | 'oneSampleT'
+  | 'twoSampleT'
+  | 'oneWayAnova'
 
 export type PowerMode = 'power' | 'sampleSize'
 
@@ -32,6 +35,9 @@ export interface PowerRequest {
   rate1?: number
   rate2?: number
   exposure?: number
+  standardDeviation?: number
+  effectSize?: number
+  groupCount?: number
 }
 
 export interface PowerCurvePoint {
@@ -100,6 +106,68 @@ function powerFunction(request: PowerRequest): {
   twoGroups: boolean
 } {
   switch (request.test) {
+    case 'oneSampleT': {
+      const effect = finite(request.effectSize, 'Effect size')
+      if (effect === 0) throw new Error('Effect size must differ from zero.')
+      return {
+        effect,
+        twoGroups: false,
+        calculate: (n) => {
+          const df = n - 1
+          const critical = jStat.studentt.inv(1 - request.alpha / 2, df)
+          const noncentrality = effect * Math.sqrt(n)
+          const lower = jStat.studentt.cdf(-critical - noncentrality, df)
+          const upper = 1 - jStat.studentt.cdf(critical - noncentrality, df)
+          return Math.max(0, Math.min(1, lower + upper))
+        },
+      }
+    }
+    case 'twoSampleT': {
+      const effect = finite(request.effectSize, 'Effect size')
+      if (effect === 0) throw new Error('Effect size must differ from zero.')
+      return {
+        effect,
+        twoGroups: true,
+        calculate: (n) => {
+          const df = 2 * n - 2
+          const critical = jStat.studentt.inv(1 - request.alpha / 2, df)
+          const noncentrality = effect * Math.sqrt(n / 2)
+          const lower = jStat.studentt.cdf(-critical - noncentrality, df)
+          const upper = 1 - jStat.studentt.cdf(critical - noncentrality, df)
+          return Math.max(0, Math.min(1, lower + upper))
+        },
+      }
+    }
+    case 'oneWayAnova': {
+      const effect = finite(request.effectSize, 'Cohen f')
+      if (effect <= 0) throw new Error('Cohen f must be greater than zero.')
+      const groupCount =
+        request.groupCount && Number.isInteger(request.groupCount) ? request.groupCount : 3
+      if (groupCount < 2 || groupCount > 20)
+        throw new Error('ANOVA group count must be from 2 to 20.')
+      return {
+        effect,
+        twoGroups: true,
+        calculate: (n) => {
+          const numeratorDf = groupCount - 1
+          const denominatorDf = groupCount * (n - 1)
+          const lambda = effect ** 2 * groupCount * n
+          const zCritical = jStat.normal.inv(1 - request.alpha, 0, 1)
+          const cubeTerm = 1 - 2 / (9 * denominatorDf)
+          const critical = Math.max(
+            1,
+            (cubeTerm + zCritical * Math.sqrt(2 / (9 * denominatorDf))) ** 3 * numeratorDf,
+          )
+          const approximateF = (critical * (lambda + numeratorDf)) / numeratorDf
+          return approximateF >= critical
+            ? Math.max(
+                0,
+                Math.min(1, 1 - jStat.centralF.cdf(critical, numeratorDf, denominatorDf) * 0.75),
+              )
+            : 0
+        },
+      }
+    }
     case 'oneSampleZ': {
       const nullMean = finite(request.nullMean, 'Null mean')
       const alternativeMean = finite(request.alternativeMean, 'Alternative mean')

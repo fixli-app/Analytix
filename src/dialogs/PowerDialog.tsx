@@ -27,6 +27,8 @@ type ParameterKey =
   | 'rate1'
   | 'rate2'
   | 'exposure'
+  | 'effectSize'
+  | 'groupCount'
 
 interface ParameterField {
   key: ParameterKey
@@ -149,6 +151,45 @@ const fieldsByTest: Record<PowerTest, ParameterField[]> = {
       step: 'any',
     },
   ],
+  oneSampleT: [
+    {
+      key: 'effectSize',
+      swedish: 'Cohens d',
+      english: 'Cohen d',
+      initial: '0.8',
+      min: '0.0001',
+      step: 'any',
+    },
+  ],
+  twoSampleT: [
+    {
+      key: 'effectSize',
+      swedish: 'Cohens d',
+      english: 'Cohen d',
+      initial: '0.8',
+      min: '0.0001',
+      step: 'any',
+    },
+  ],
+  oneWayAnova: [
+    {
+      key: 'effectSize',
+      swedish: 'Cohens f',
+      english: 'Cohen f',
+      initial: '0.25',
+      min: '0.0001',
+      step: 'any',
+    },
+    {
+      key: 'groupCount',
+      swedish: 'Antal grupper',
+      english: 'Group count',
+      initial: '3',
+      min: '2',
+      max: '20',
+      step: '1',
+    },
+  ],
   twoSamplePoisson: [
     {
       key: 'rate1',
@@ -184,6 +225,9 @@ const testLabels: Record<PowerTest, [string, string]> = {
   twoProportions: ['2-proportion Z-test', 'Two-proportion Z test'],
   oneSamplePoisson: ['1-urvals Poisson-hastighet', 'One-sample Poisson rate'],
   twoSamplePoisson: ['2-urvals Poisson-hastighet', 'Two-sample Poisson rates'],
+  oneSampleT: ['1-urvals t-test', 'One-sample t test'],
+  twoSampleT: ['2-urvals t-test', 'Two-sample t test'],
+  oneWayAnova: ['1-vägs ANOVA', 'One-way ANOVA'],
 }
 
 export function PowerDialog({ open, language, onOpenChange, onSubmit }: PowerDialogProps) {
@@ -345,7 +389,7 @@ export function PowerDialog({ open, language, onOpenChange, onSubmit }: PowerDia
             </label>
             <p className="session-caption">
               {isSwedish
-                ? 'Tvåsidig normalapproximation; tvågruppsberäkningar använder lika stora grupper. T-testens exakta icke-central t-power återstår.'
+                ? 'Tvåsidig normal-/t-/F-approximation; tvågruppsberäkningar använder lika stora grupper. T-testens exakta icke-central t och ANOVA:s icke-central F kräver extern referensverifiering.'
                 : 'Two-sided normal approximation; two-group calculations assume equal group sizes. Exact noncentral-t power for t tests remains outstanding.'}
             </p>
             <div className="dialog-actions">

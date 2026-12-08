@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { normalProcessCapability, subgroupProcessCapability } from '../processCapability'
+import {
+  normalProcessCapability,
+  subgroupProcessCapability,
+  nonNormalProcessCapability,
+} from '../processCapability'
 
 describe('subgroupProcessCapability', () => {
   it('uses pooled within-subgroup variation for within capability', () => {
@@ -17,6 +21,39 @@ describe('subgroupProcessCapability', () => {
     expect(() => subgroupProcessCapability([1, 2, 3], 2, 0, 4)).toThrow(
       'Subgroup capability requires at least two complete, equal-sized subgroups.',
     )
+  })
+})
+
+describe('nonNormalProcessCapability', () => {
+  it('calculates lognormal and Weibull capability summaries', () => {
+    const lognormal = nonNormalProcessCapability([1, 1.2, 1.5, 2, 2.5], 'lognormal', 0.5, 3)
+    const weibull = nonNormalProcessCapability([1, 1.2, 1.5, 2, 2.5], 'weibull', 0.5, 3)
+    const exponential = nonNormalProcessCapability([1, 1.2, 1.5, 2, 2.5], 'exponential', 0.5, 3)
+    const gamma = nonNormalProcessCapability([1, 1.2, 1.5, 2, 2.5], 'gamma', 0.5, 3)
+
+    expect(lognormal.count).toBe(5)
+    expect(lognormal.expectedPpm).toBeGreaterThanOrEqual(0)
+    expect(lognormal.ppk).toBeGreaterThanOrEqual(0)
+    expect(weibull.distribution).toBe('weibull')
+    expect(weibull.expectedPpm).toBeGreaterThanOrEqual(0)
+    expect(weibull.shape).not.toBeNull()
+    expect(weibull.shape as number).toBeGreaterThan(0)
+    expect(weibull.scale).toBeGreaterThan(0)
+
+    const fitted = nonNormalProcessCapability([1, 2, 3, 4, 5], 'weibull', 0, 6)
+    expect(fitted.shape).toBeCloseTo(2.293806670712317, 12)
+    expect(fitted.scale).toBeCloseTo(3.394290718109487, 12)
+    expect(exponential.distribution).toBe('exponential')
+    expect(exponential.shape).toBe(1)
+    expect(exponential.expectedPpm).toBeGreaterThanOrEqual(0)
+    expect(gamma.distribution).toBe('gamma')
+    expect(gamma.shape).toBeGreaterThan(0)
+    expect(gamma.expectedPpm).toBeGreaterThanOrEqual(0)
+  })
+
+  it('rejects nonpositive data for non-normal distributions and undersized samples', () => {
+    expect(() => nonNormalProcessCapability([1, 0, 2], 'lognormal', 0.5, 3)).toThrow('positive')
+    expect(() => nonNormalProcessCapability([1, 2], 'weibull', 0.5, 3)).toThrow('at least three')
   })
 })
 

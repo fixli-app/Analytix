@@ -13,6 +13,8 @@ export type TwoLevelFactorialRequest =
       randomize: boolean
       seed: number
       fractionLevel?: number
+      advancedDesign?: 'box-behnken' | 'central-composite' | 'simplex-lattice' | 'taguchi'
+      simplexDegree?: number
     }
   | {
       kind: 'analyze'
@@ -37,7 +39,10 @@ export function TwoLevelFactorialDialog({
   onSubmit,
 }: TwoLevelFactorialDialogProps) {
   const [tab, setTab] = useState<'create' | 'analyze'>('create')
-  const [designType, setDesignType] = useState<'full' | 'fractional'>('full')
+  const [designType, setDesignType] = useState<
+    'full' | 'fractional' | 'box-behnken' | 'central-composite' | 'simplex-lattice' | 'taguchi'
+  >('full')
+  const [simplexDegree, setSimplexDegree] = useState('2')
   const [fractionLevel, setFractionLevel] = useState('2')
   const [factors, setFactors] = useState<FactorDefinition[]>([
     { name: 'A', low: -1, high: 1 },
@@ -134,6 +139,14 @@ export function TwoLevelFactorialDialog({
         randomize,
         seed: randomSeed,
         fractionLevel: designType === 'fractional' ? Number(fractionLevel) : undefined,
+        advancedDesign:
+          designType === 'box-behnken' ||
+          designType === 'central-composite' ||
+          designType === 'simplex-lattice' ||
+          designType === 'taguchi'
+            ? designType
+            : undefined,
+        simplexDegree: designType === 'simplex-lattice' ? Number(simplexDegree) : undefined,
       })
     } else {
       const significance = Number(alpha)
@@ -222,13 +235,39 @@ export function TwoLevelFactorialDialog({
                     <select
                       value={designType}
                       onChange={(event) =>
-                        setDesignType(event.target.value as 'full' | 'fractional')
+                        setDesignType(
+                          event.target.value as
+                            | 'full'
+                            | 'fractional'
+                            | 'box-behnken'
+                            | 'central-composite'
+                            | 'simplex-lattice'
+                            | 'taguchi',
+                        )
                       }
                     >
                       <option value="full">Full factorial</option>
                       <option value="fractional">Fractional factorial</option>
+                      <option value="box-behnken">Box-Behnken</option>
+                      <option value="central-composite">Central composite</option>
+                      <option value="simplex-lattice">Simplex lattice mixture</option>
+                      <option value="taguchi">Taguchi L arrays</option>
                     </select>
                   </label>
+                  {designType === 'simplex-lattice' && (
+                    <label className="dialog-field">
+                      <span>Simplex degree</span>
+                      <input
+                        type="number"
+                        min="1"
+                        max="10"
+                        step="1"
+                        value={simplexDegree}
+                        onChange={(event) => setSimplexDegree(event.target.value)}
+                        required
+                      />
+                    </label>
+                  )}
                   {designType === 'fractional' && (
                     <label className="dialog-field">
                       <span>Fraction level</span>

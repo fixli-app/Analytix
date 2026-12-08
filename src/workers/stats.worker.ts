@@ -19,7 +19,12 @@ import { standardize } from '../stats/transform'
 import { twoSampleT } from '../stats/twoSampleT'
 import { twoProportions } from '../stats/twoProportions'
 import { twoSamplePoissonRate } from '../stats/twoSamplePoissonRate'
-import { normalProcessCapability, subgroupProcessCapability } from '../stats/processCapability'
+import {
+  normalProcessCapability,
+  subgroupProcessCapability,
+  nonNormalProcessCapability,
+} from '../stats/processCapability'
+import { binomialProcessCapability, poissonProcessCapability } from '../stats/attributeCapability'
 import { imrControlChart } from '../stats/imrControlChart'
 import { buildGraph } from '../charts/graphData'
 import { crossedGageRr, destructiveGageRr } from '../quality/gageRr'
@@ -41,12 +46,27 @@ import {
 import { bootstrapInterval, permutationDifference } from '../stats/resampling'
 import { analyzeTwoLevelFactorial } from '../doe/twoLevelFactorial'
 import { createFractionalFactorial } from '../doe/fractionalFactorial'
+import {
+  createBoxBehnken,
+  createCentralComposite,
+  createSimplexLattice,
+  createTaguchiArray,
+} from '../doe/advancedDesigns'
+import { multiResponseDesirability, taguchiSignalToNoise } from '../doe/taguchiResponse'
 import { twoWayAnova } from '../stats/twoWayAnova'
 import { linearRegression } from '../stats/linearRegression'
-import { multipleLinearRegression } from '../stats/regressionModel'
+import { generalLinearModel } from '../stats/generalLinearModel'
+import { bestSubsetRegression, multipleLinearRegression } from '../stats/regressionModel'
+import { boxCoxTransform } from '../stats/transform'
+import { regressionDiagnostics } from '../stats/regressionDiagnostics'
 import { kaplanMeier } from '../stats/survival'
 import { parametricSurvival } from '../stats/parametricSurvival'
 import { analyzeTimeSeries } from '../stats/timeSeries'
+import {
+  crossCorrelation,
+  generalizedArimaForecast,
+  seasonalDecomposition,
+} from '../stats/advancedTimeSeries'
 import { powerAndSampleSize } from '../stats/power'
 import {
   gageLinearityAndBias,
@@ -67,7 +87,19 @@ import { oneSampleEquivalence, twoSampleEquivalence, pairedEquivalence } from '.
 import { logisticRegression } from '../stats/logisticRegression'
 import { poissonRegression } from '../stats/poissonRegression'
 import { principalComponentAnalysis, kMeans } from '../stats/multivariate'
+import { contingencyTable } from '../stats/contingencyTables'
+import {
+  cronbachAlpha,
+  factorAnalysis,
+  hierarchicalClustering,
+  linearDiscriminantAnalysis,
+} from '../stats/multivariateExtended'
 import { coxProportionalHazards } from '../stats/coxRegression'
+import {
+  acceleratedLognormalLife,
+  censoringSummary,
+  multiGroupLogRank,
+} from '../stats/survivalExtended'
 import { fitSecondOrderResponseSurface } from '../doe/responseSurface'
 import { ordinalLogisticRegression } from '../stats/ordinalRegression'
 import { manova } from '../stats/manova'
@@ -95,6 +127,9 @@ const api = {
   twoSamplePoissonRate,
   normalProcessCapability,
   subgroupProcessCapability,
+  nonNormalProcessCapability,
+  binomialProcessCapability,
+  poissonProcessCapability,
   imrControlChart,
   buildGraph,
   crossedGageRr,
@@ -115,11 +150,24 @@ const api = {
   permutationDifference,
   analyzeTwoLevelFactorial,
   createFractionalFactorial,
+  createBoxBehnken,
+  createCentralComposite,
+  createSimplexLattice,
+  createTaguchiArray,
+  multiResponseDesirability,
+  taguchiSignalToNoise,
   twoWayAnova,
+  generalLinearModel,
   linearRegression,
+  bestSubsetRegression,
+  boxCoxTransform,
+  regressionDiagnostics,
   multipleLinearRegression,
   kaplanMeier,
   parametricSurvival,
+  crossCorrelation,
+  generalizedArimaForecast,
+  seasonalDecomposition,
   analyzeTimeSeries,
   powerAndSampleSize,
   type1GageStudy,
@@ -139,7 +187,15 @@ const api = {
   poissonRegression,
   principalComponentAnalysis,
   kMeans,
+  contingencyTable,
+  cronbachAlpha,
+  factorAnalysis,
+  hierarchicalClustering,
+  linearDiscriminantAnalysis,
   coxProportionalHazards,
+  acceleratedLognormalLife,
+  censoringSummary,
+  multiGroupLogRank,
   fitSecondOrderResponseSurface,
   ordinalLogisticRegression,
   ancova,

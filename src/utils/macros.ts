@@ -1,7 +1,7 @@
 export type MacroAction =
   | { type: 'set-cell'; row: number; columnId: string; value: string }
   | { type: 'rename-column'; columnId: string; name: string }
-  | { type: 'add-row' }
+  | { type: 'add-row'; rowIndex?: number }
   | { type: 'add-column'; name: string }
   | { type: 'create-worksheet'; name: string }
 

@@ -8,7 +8,7 @@ interface MultivariateDialogProps {
   columns: SheetColumn[]
   onOpenChange: (open: boolean) => void
   onSubmit: (
-    mode: 'pca' | 'kmeans',
+    mode: 'pca' | 'kmeans' | 'factor' | 'hierarchical' | 'lda' | 'cronbach',
     selectedIds: string[],
     componentCount: number,
     clusterCount: number,
@@ -21,7 +21,9 @@ export function MultivariateDialog({
   onOpenChange,
   onSubmit,
 }: MultivariateDialogProps) {
-  const [mode, setMode] = useState<'pca' | 'kmeans'>('pca')
+  const [mode, setMode] = useState<
+    'pca' | 'kmeans' | 'factor' | 'hierarchical' | 'lda' | 'cronbach'
+  >('pca')
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [componentCount, setComponentCount] = useState('2')
   const [clusterCount, setClusterCount] = useState('3')
@@ -63,10 +65,19 @@ export function MultivariateDialog({
               <span>Method</span>
               <select
                 value={mode}
-                onChange={(event) => setMode(event.target.value as 'pca' | 'kmeans')}
+                onChange={(event) =>
+                  setMode(
+                    event.target.value as
+                      'pca' | 'kmeans' | 'factor' | 'hierarchical' | 'lda' | 'cronbach',
+                  )
+                }
               >
                 <option value="pca">Principal components</option>
                 <option value="kmeans">K-means clustering</option>
+                <option value="factor">Factor analysis</option>
+                <option value="hierarchical">Hierarchical clustering</option>
+                <option value="lda">Linear discriminant analysis</option>
+                <option value="cronbach">Cronbach alpha</option>
               </select>
             </label>
             <fieldset className="dialog-field">
@@ -84,9 +95,9 @@ export function MultivariateDialog({
                 ))}
               </div>
             </fieldset>
-            {mode === 'pca' ? (
+            {mode === 'pca' || mode === 'factor' ? (
               <label className="dialog-field">
-                <span>Component count</span>
+                <span>{mode === 'factor' ? 'Factor count' : 'Component count'}</span>
                 <input
                   type="number"
                   min="1"
@@ -96,7 +107,7 @@ export function MultivariateDialog({
                   onChange={(event) => setComponentCount(event.target.value)}
                 />
               </label>
-            ) : (
+            ) : mode === 'kmeans' || mode === 'hierarchical' ? (
               <label className="dialog-field">
                 <span>Cluster count</span>
                 <input
@@ -108,7 +119,7 @@ export function MultivariateDialog({
                   onChange={(event) => setClusterCount(event.target.value)}
                 />
               </label>
-            )}
+            ) : null}
             <div className="dialog-actions">
               <Dialog.Close asChild>
                 <button className="dialog-button secondary" type="button">
