@@ -2,7 +2,9 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <meta name="format-detection" content="telephone=no" />
     <meta name="theme-color" content="#203d35" />
     <meta name="application-name" content="MeanStat" />
     <meta name="author" content="Haris Hasanbegovic" />
@@ -25,7 +27,7 @@
     <meta property="og:locale" content="en_US" />
     <meta property="og:url" content="/" />
     <meta property="og:site_name" content="MeanStat" />
-    <meta property="og:title" content="MeanStat - Statistical Analysis &amp; Quality Tools" />
+    <meta property="og:title" content="MeanStat: Statistical Analysis &amp; Quality Software" />
     <meta
       property="og:description"
       content="Build analyses from a familiar worksheet. Analyze data, improve quality and turn ideas into testable innovations in a local-first workspace."
@@ -34,11 +36,12 @@
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="MeanStat statistical worksheet workspace" />
+    <meta property="og:image:url" content="/meanstat-og.png" />
     <meta property="og:image:secure_url" content="/meanstat-og.png" />
     <meta property="og:image:type" content="image/png" />
 
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="MeanStat - Statistical Analysis &amp; Quality Tools" />
+    <meta name="twitter:title" content="MeanStat: Statistical Analysis &amp; Quality Software" />
     <meta
       name="twitter:description"
       content="Local-first statistical analysis, quality engineering and Innovation Studio."
@@ -47,13 +50,14 @@
     <meta name="twitter:image:alt" content="MeanStat statistical worksheet workspace" />
 
     <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="preload" href="/meanstat-og.png" as="image" type="image/png" />
     <link rel="icon" href="/meanstat-icon.svg" type="image/svg+xml" />
     <link rel="icon" href="/meanstat-icon-192.png" type="image/png" sizes="192x192" />
     <link rel="apple-touch-icon" href="/meanstat-icon-192.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="MeanStat" />
-    <title>MeanStat - Statistical Analysis &amp; Quality Tools</title>
+    <title>MeanStat: Statistical Analysis &amp; Quality Software</title>
 
     <script type="application/ld+json">
       {
@@ -65,6 +69,8 @@
         "operatingSystem": "Web",
         "description": "A local-first spreadsheet workspace for statistical analysis, quality engineering, process capability, control charts, design of experiments and innovation planning.",
         "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "softwareVersion": "1.0",
+        "creator": { "@type": "Person", "name": "Haris Hasanbegovic" },
         "featureList": [
           "Hypothesis tests and ANOVA",
           "Regression and multivariate analysis",
@@ -72,6 +78,47 @@
           "Measurement system analysis",
           "Design of experiments and time series",
           "Innovation Studio with 937 reference illustrations"
+        ]
+      }
+    </script>
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "What statistical analyses does MeanStat provide?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "MeanStat provides hypothesis tests, ANOVA, regression, correlation, survival analysis, time series, multivariate analysis, resampling and power or sample-size tools."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Does MeanStat store workbook data locally?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "MeanStat uses local browser storage and IndexedDB for workbook persistence. Project data is only shared when the user exports or explicitly opens a project."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "What quality and MSA tools are included?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "The quality toolkit includes process capability, control charts, Gage R&R, gage studies, attribute agreement, acceptance sampling, DMAIC documents and root-cause tools."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Are MeanStat results independently verified?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "MeanStat clearly identifies fixture-tested and unverified methods. Selected statistical functions are checked against hand-calculated and SciPy fixtures, while external NIST, R or Minitab verification remains documented by method."
+            }
+          }
         ]
       }
     </script>
@@ -85,7 +132,13 @@
         document.head.appendChild(canonical)
 
         const absoluteImage = new URL('/meanstat-og.png', window.location.origin).href
-        for (const property of ['og:url', 'og:image', 'og:image:secure_url', 'twitter:image']) {
+        for (const property of [
+          'og:url',
+          'og:image',
+          'og:image:url',
+          'og:image:secure_url',
+          'twitter:image',
+        ]) {
           const isUrl = property !== 'og:url'
           const selector = isUrl
             ? `meta[property="${property}"], meta[name="${property}"]`
@@ -139,17 +192,24 @@
           familiar spreadsheet workflow. Explore tests and models, improve processes, visualize
           results and document decisions in one workspace.
         </p>
-        <h2>Statistical analysis</h2>
+        <nav aria-label="MeanStat feature sections">
+          <a href="#statistical-analysis">Statistical analysis</a> ·
+          <a href="#quality-engineering">Quality engineering</a> ·
+          <a href="#innovation-studio">Innovation Studio</a> ·
+          <a href="#frequently-asked-questions">Frequently asked questions</a>
+        </nav>
+
+        <h2 id="statistical-analysis">Statistical analysis</h2>
         <p>
           Use hypothesis tests, ANOVA, regression, correlation, survival analysis, time series,
           multivariate analysis, resampling and power or sample-size tools.
         </p>
-        <h2>Quality engineering</h2>
+        <h2 id="quality-engineering">Quality engineering</h2>
         <p>
           Work with measurement system analysis, process capability, control charts, acceptance
           sampling, attribute agreement, control plans and structured root-cause tools.
         </p>
-        <h2>Design of experiments and innovation</h2>
+        <h2 id="innovation-studio">Design of experiments and innovation</h2>
         <p>
           Plan factorial experiments and response-surface studies. Innovation Studio connects
           contradictions, resources, principles and experiments through a guided local workflow with
@@ -159,6 +219,29 @@
         <p>
           Create graphs and dashboards, export project data and reports, and keep workbook data in
           the browser unless you explicitly export or share it.
+        </p>
+
+        <h2 id="frequently-asked-questions">Frequently asked questions</h2>
+        <h3>What statistical analyses does MeanStat provide?</h3>
+        <p>
+          MeanStat provides hypothesis tests, ANOVA, regression, correlation, survival analysis,
+          time series, multivariate analysis, resampling and power or sample-size tools.
+        </p>
+        <h3>Does MeanStat store workbook data locally?</h3>
+        <p>
+          MeanStat uses local browser storage and IndexedDB for workbook persistence. Project data
+          is only shared when you export or explicitly open a project.
+        </p>
+        <h3>What quality and MSA tools are included?</h3>
+        <p>
+          The quality toolkit includes process capability, control charts, Gage R&amp;R, gage
+          studies, attribute agreement, acceptance sampling, DMAIC documents and root-cause tools.
+        </p>
+        <h3>Are MeanStat results independently verified?</h3>
+        <p>
+          MeanStat clearly identifies fixture-tested and unverified methods. Selected functions are
+          checked against hand-calculated and SciPy fixtures, while external reference verification
+          remains documented by method.
         </p>
       </main>
     </div>

@@ -11,6 +11,8 @@ self.addEventListener('install', (event) => {
           '/meanstat-icon.svg',
           '/meanstat-icon-192.png',
           '/meanstat-icon-512.png',
+          '/meanstat-og.png',
+          '/robots.txt',
         ]),
       ),
   )

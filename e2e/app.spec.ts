@@ -260,6 +260,10 @@ test('serves SEO fallback and social metadata without JavaScript', async ({ brow
     '/meanstat-og.png',
   )
   await expect(page.locator('meta[property="og:title"]')).toHaveAttribute('content', /MeanStat/)
+  await expect(page).toHaveTitle(/MeanStat: Statistical Analysis.*Quality Software/)
+  await expect(page.getByRole('heading', { name: 'Frequently asked questions' })).toBeVisible()
+  await expect(page.getByText(/What statistical analyses does MeanStat provide\?/i)).toBeVisible()
+  await expect(page.locator('script[type="application/ld+json"]')).toHaveCount(2)
   await context.close()
 })
 

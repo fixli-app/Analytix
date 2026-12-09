@@ -27,6 +27,14 @@ npm run release:preflight
 npm run e2e
 ```
 
+Production SEO sitemap:
+
+Set the public HTTPS deployment URL once and build. This prevents a fake or broken sitemap:
+
+```sh
+MEANSTAT_SITE_URL=https://your-domain.example npm run build
+```
+
 Production preview:
 
 ```sh
