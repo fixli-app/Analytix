@@ -5820,7 +5820,11 @@ function App() {
                 <tr>
                   <th className="corner">#</th>
                   {columns.map((column, columnIndex) => (
-                    <th key={column.id} style={{ width: column.type === 'text' ? 138 : 112 }}>
+                    <th
+                      className="data-column-header"
+                      key={column.id}
+                      style={{ width: column.type === 'text' ? 138 : 112 }}
+                    >
                       {renamingColumnId === column.id ? (
                         <form
                           className="column-label-editing"
@@ -5880,8 +5884,8 @@ function App() {
                           }}
                         >
                           <span className="column-id">{column.id}</span>
-                          {column.name}
-                          <Pencil size={10} />
+                          <span className="column-name">{column.name}</span>
+                          <Pencil className="column-edit-icon" size={10} />
                         </button>
                       )}
                       <span className="column-type">

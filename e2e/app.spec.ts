@@ -274,6 +274,21 @@ test('uses formula bar and selects worksheet rows and columns', async ({ page })
 
   await expect(page.locator('.data-table input.cell-input').first()).toHaveValue('5')
 
+  const header = page.locator('.data-column-header').first()
+  const name = page.locator('.column-name').first()
+  const type = page.locator('.column-type').first()
+  await expect(header).toBeVisible()
+  await expect(name).toBeVisible()
+  await expect(type).toBeVisible()
+  const headerBox = await header.boundingBox()
+  const nameBox = await name.boundingBox()
+  const typeBox = await type.boundingBox()
+  if (headerBox && nameBox && typeBox) {
+    expect(nameBox.x).toBeGreaterThanOrEqual(headerBox.x)
+    expect(nameBox.x + nameBox.width).toBeLessThanOrEqual(headerBox.x + headerBox.width)
+    expect(typeBox.y).toBeGreaterThanOrEqual(nameBox.y + nameBox.height)
+  }
+
   const rowButton = page.getByRole('button', { name: 'Select row 1' })
   await rowButton.click()
   await expect(page.locator('.data-table td.cell.selected').first()).toBeAttached()

@@ -616,7 +616,7 @@ input:focus-visible {
   position: sticky;
   z-index: 2;
   top: 0;
-  height: 48px;
+  height: 58px;
   padding: 5px 8px;
   border-right: 1px solid var(--line);
   border-bottom: 1px solid var(--line);
@@ -689,15 +689,27 @@ input:focus-visible {
 :root[data-theme='dark'] .data-table td.cell {
   border-color: var(--line);
 }
+.data-column-header {
+  height: 58px;
+  padding: 4px 6px;
+  vertical-align: top;
+}
 .column-id {
   display: block;
-  margin-bottom: 3px;
+  width: 100%;
+  height: 13px;
+  margin: 0;
   color: var(--accent);
   font-size: 8px;
   font-weight: 600;
 }
 .column-label {
-  display: flex;
+  position: relative;
+  display: grid;
+  width: 100%;
+  height: 34px;
+  grid-template-columns: minmax(0, 1fr) 14px;
+  grid-template-rows: 13px 17px;
   align-items: center;
   gap: 4px;
   overflow: hidden;
@@ -707,6 +719,22 @@ input:focus-visible {
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.column-name {
+  grid-column: 1;
+  grid-row: 2;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink);
+  font-size: 10px;
+  line-height: 17px;
+}
+.column-edit-icon {
+  grid-column: 2;
+  grid-row: 2;
+  justify-self: end;
 }
 .column-label-editing {
   display: flex;
@@ -732,7 +760,11 @@ input:focus-visible {
 }
 .column-type {
   display: block;
-  margin-top: 2px;
+  height: 12px;
+  margin: 0;
+  padding-top: 1px;
+  overflow: hidden;
+  border-top: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
   color: var(--muted);
   font-family: 'DM Sans', 'Segoe UI', sans-serif;
   font-size: 8px;
@@ -2846,8 +2878,15 @@ input:focus-visible {
   .formula-bar {
     grid-template-columns: 64px 0 28px minmax(0, 1fr);
   }
+  .column-name {
+    font-size: 9px;
+  }
   .formula-name {
     display: none;
+  }
+  .data-column-header {
+    height: 58px;
+    padding: 4px 5px;
   }
   .formula-address,
   .formula-symbol,
