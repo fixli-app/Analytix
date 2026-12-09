@@ -166,6 +166,7 @@ import { OneSampleTDialog } from './dialogs/OneSampleTDialog'
 import { DataOperationsDialog, type DataOperationResult } from './dialogs/DataOperationsDialog'
 import { ColumnFormulaDialog } from './dialogs/ColumnFormulaDialog'
 import { type CalculatedColumn } from './utils/columnFormula'
+import { getCellAddress, resolveCellFormula } from './utils/cellFormula'
 import { TwoSampleTDialog } from './dialogs/TwoSampleTDialog'
 import { PairedTDialog } from './dialogs/PairedTDialog'
 import { OneProportionDialog } from './dialogs/OneProportionDialog'
@@ -1340,6 +1341,7 @@ function GridCell({
   rowIndex,
   column,
   value,
+  displayValue,
   isActive,
   isSelected,
   isDragging,
@@ -1353,6 +1355,7 @@ function GridCell({
   rowIndex: number
   column: SheetColumn
   value: string
+  displayValue: string
   isActive: boolean
   isSelected: boolean
   isDragging: boolean
@@ -1363,8 +1366,11 @@ function GridCell({
   onDraftChange: (dirty: boolean) => void
   onCommit: (value: string) => void
 }) {
-  const [draft, setDraft] = useState(value)
+  const [draft, setDraft] = useState(displayValue)
   const inputRef = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    setDraft(displayValue)
+  }, [displayValue])
   const pointerActivated = useRef(false)
 
   return (
@@ -1389,6 +1395,7 @@ function GridCell({
         pointerActivated.current = false
       }}
       onFocus={() => {
+        setDraft(value)
         if (pointerActivated.current) {
           pointerActivated.current = false
           return
@@ -1655,6 +1662,8 @@ function App() {
   const [resamplingDialogOpen, setResamplingDialogOpen] = useState(false)
   const [dataOperationsDialogOpen, setDataOperationsDialogOpen] = useState(false)
   const [columnFormulaDialogOpen, setColumnFormulaDialogOpen] = useState(false)
+  const [formulaDraft, setFormulaDraft] = useState('')
+  const [formulaEditing, setFormulaEditing] = useState(false)
   const [hasDraft, setHasDraft] = useState(false)
   const [menuOpen, setMenuOpen] = useState<string | null>(null)
   const [menuPosition, setMenuPosition] = useState({ top: 98, left: 18, maxHeight: 420 })
@@ -2160,6 +2169,10 @@ function App() {
   }, [toast])
 
   const activeColumn = columns[activeCell.column]
+  useEffect(() => {
+    if (formulaEditing) return
+    setFormulaDraft(rows[activeCell.row]?.[activeColumn?.id ?? ''] ?? '')
+  }, [activeCell.row, activeCell.column, activeColumn?.id, rows, formulaEditing])
   const selectedBounds = selectionBounds(selectionAnchor, activeCell)
   const activeWorksheet = worksheets.find((worksheet) => worksheet.id === activeSheetId)
   const graphCount = dashboardGraphSources.length
@@ -5735,6 +5748,66 @@ function App() {
               </div>
             )}
           </div>
+          <div className="formula-bar" role="group" aria-label="Worksheet formula bar">
+            <span className="formula-address">
+              {activeColumn
+                ? getCellAddress({
+                    row: activeCell.row,
+                    columnIndex: activeCell.column,
+                    columns,
+                    rows,
+                  })
+                : 'A1'}
+            </span>
+            <span className="formula-name">{activeColumn?.name ?? 'Column'}</span>
+            <span className="formula-symbol" aria-hidden="true">
+              fx
+            </span>
+            <input
+              className="formula-input"
+              aria-label="Active cell formula"
+              value={formulaDraft}
+              onFocus={() => setFormulaEditing(true)}
+              onChange={(event) => {
+                setFormulaDraft(event.target.value)
+                setFormulaEditing(true)
+              }}
+              onBlur={() => {
+                let columnId = activeColumn?.id
+                if (!columnId) {
+                  columnId = appendColumn(
+                    language === 'sv' ? 'Variabel 1' : 'Variable 1',
+                    'numeric',
+                    [],
+                  )
+                  setActiveCell(0, 0)
+                }
+                if (formulaDraft !== (rows[activeCell.row]?.[columnId] ?? '')) {
+                  setCell(activeCell.row, columnId, formulaDraft)
+                  recordMacroAction({
+                    type: 'set-cell',
+                    row: activeCell.row,
+                    columnId,
+                    value: formulaDraft,
+                  })
+                }
+                setFormulaEditing(false)
+              }}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  event.preventDefault()
+                  event.currentTarget.blur()
+                }
+                if (event.key === 'Escape') {
+                  event.preventDefault()
+                  setFormulaDraft(rows[activeCell.row]?.[activeColumn?.id ?? ''] ?? '')
+                  setFormulaEditing(false)
+                  event.currentTarget.blur()
+                }
+              }}
+              placeholder="Enter text or =SUM(A1:A10)"
+            />
+          </div>
           <div
             className="sheet-scroll"
             ref={scrollRef}
@@ -5746,7 +5819,7 @@ function App() {
               <thead>
                 <tr>
                   <th className="corner">#</th>
-                  {columns.map((column) => (
+                  {columns.map((column, columnIndex) => (
                     <th key={column.id} style={{ width: column.type === 'text' ? 138 : 112 }}>
                       {renamingColumnId === column.id ? (
                         <form
@@ -5797,9 +5870,11 @@ function App() {
                           className="column-label"
                           type="button"
                           onClick={() => {
-                            const index = columns.findIndex((item) => item.id === column.id)
-                            setActiveCell(activeCell.row, index)
+                            setSelectionAnchor({ row: 0, column: columnIndex })
+                            setActiveCell(Math.max(rows.length - 1, 0), columnIndex)
                             if (column.type === 'numeric') setTargetColumn(column.id)
+                          }}
+                          onDoubleClick={() => {
                             setColumnNameDraft(column.name)
                             setRenamingColumnId(column.id)
                           }}
@@ -5845,7 +5920,19 @@ function App() {
                   const row = rows[rowIndex]
                   return (
                     <tr key={rowIndex}>
-                      <td className="row-number">{rowIndex + 1}</td>
+                      <td className="row-number">
+                        <button
+                          type="button"
+                          aria-label={`Select row ${rowIndex + 1}`}
+                          onMouseDown={(event) => {
+                            event.preventDefault()
+                            setSelectionAnchor({ row: rowIndex, column: 0 })
+                            setActiveCell(rowIndex, Math.max(columns.length - 1, 0))
+                          }}
+                        >
+                          {rowIndex + 1}
+                        </button>
+                      </td>
                       {columns.map((column, columnIndex) => (
                         <td
                           className={`cell${
@@ -5868,6 +5955,12 @@ function App() {
                             rowIndex={rowIndex}
                             column={column}
                             value={row[column.id] ?? ''}
+                            displayValue={resolveCellFormula(row[column.id] ?? '', {
+                              row: rowIndex,
+                              columnIndex,
+                              columns,
+                              rows,
+                            })}
                             isActive={
                               activeCell.row === rowIndex && activeCell.column === columnIndex
                             }

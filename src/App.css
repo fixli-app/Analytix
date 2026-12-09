@@ -642,6 +642,22 @@ input:focus-visible {
   color: #99a59e;
   text-align: center;
 }
+.data-table td.row-number button {
+  width: 100%;
+  height: 100%;
+  min-height: 35px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.data-table td.row-number button:hover,
+.data-table td.row-number button:focus-visible {
+  background: color-mix(in srgb, var(--accent) 10%, var(--canvas));
+  color: var(--ink);
+  outline: 0;
+}
 .data-table td.cell {
   position: relative;
   height: 36px;
@@ -2827,6 +2843,23 @@ input:focus-visible {
   }
 }
 @media (max-width: 700px) {
+  .formula-bar {
+    grid-template-columns: 64px 0 28px minmax(0, 1fr);
+  }
+  .formula-name {
+    display: none;
+  }
+  .formula-address,
+  .formula-symbol,
+  .formula-input {
+    height: 40px;
+  }
+  .formula-address {
+    font-size: 9px;
+  }
+  .formula-input {
+    padding: 0 8px;
+  }
   .home-method-grid {
     grid-template-columns: 1fr;
     padding: 12px 16px 16px;
@@ -4383,22 +4416,59 @@ input:focus-visible {
   }
   .innovation-workbench-layout {
     grid-template-columns: 1fr;
-    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-rows: 84px minmax(0, 1fr);
   }
   .innovation-phase-list {
-    grid-template-columns: repeat(6, minmax(118px, 1fr));
+    display: flex;
+    height: 84px;
+    align-items: stretch;
+    gap: 7px;
     overflow-x: auto;
+    overflow-y: hidden;
+    padding: 8px 12px;
     border-right: 0;
     border-bottom: 1px solid var(--line);
+    scroll-padding-inline: 12px;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+  }
+  .innovation-phase-list::-webkit-scrollbar {
+    display: none;
   }
   .innovation-phase-list button {
-    min-height: 58px;
+    flex: 0 0 112px;
+    min-height: 68px;
+    grid-template-columns: 24px minmax(0, 1fr);
+    gap: 5px;
+    scroll-snap-align: start;
+  }
+  .innovation-phase-list button small,
+  .innovation-phase-list button svg {
+    display: none;
+  }
+  .innovation-phase-list button strong {
+    max-width: 72px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 11px;
+  }
+  .innovation-phase-list button.active {
+    border: 1px solid var(--green);
+    background: var(--paper);
   }
   .innovation-workbench-main {
     min-height: 0;
   }
   .innovation-workbench-main section {
-    padding: 14px 12px;
+    height: 100%;
+    max-width: none;
+    min-height: 0;
+    overflow-y: scroll;
+    overscroll-behavior-y: contain;
+    padding: 14px 12px 28px;
+    touch-action: pan-y;
+    -webkit-overflow-scrolling: touch;
   }
   .innovation-phase-actions {
     min-height: 64px;
@@ -4411,6 +4481,13 @@ input:focus-visible {
   .innovation-principle-grid,
   .innovation-decision-grid {
     grid-template-columns: 1fr;
+  }
+  .innovation-principle-grid button {
+    min-height: 136px;
+  }
+  .innovation-principle-search {
+    position: relative;
+    top: 0;
   }
 }
 .flow-editor-dialog {

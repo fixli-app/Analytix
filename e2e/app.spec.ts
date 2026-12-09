@@ -217,6 +217,71 @@ test('opens one-way ANOVA quick guide', async ({ page }, testInfo) => {
   await page.getByRole('button', { name: 'Cancel' }).click()
 })
 
+test('keeps mobile Innovation Studio phases compact and Principles scrollable', async ({
+  page,
+}, testInfo) => {
+  if (!testInfo.project.name.includes('mobile')) test.skip()
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Create a workbook' }).click()
+  await page.getByRole('button', { name: 'Creative solutions' }).click()
+  await page.getByText('Innovation Studio', { exact: true }).click()
+  await page.getByRole('button', { name: /Principles/ }).click()
+
+  const rail = page.locator('.innovation-phase-list')
+  const railBox = await rail.boundingBox()
+  expect(railBox).not.toBeNull()
+  if (railBox) expect(railBox.height).toBeLessThanOrEqual(84)
+
+  const section = page.locator('.innovation-workbench-main > section').first()
+  const dimensions = await section.evaluate((element) => ({
+    scrollHeight: element.scrollHeight,
+    clientHeight: element.clientHeight,
+  }))
+  expect(dimensions.scrollHeight).toBeGreaterThan(dimensions.clientHeight)
+
+  await section.evaluate((element) => {
+    element.scrollTop = element.scrollHeight
+  })
+  await expect(page.locator('.innovation-principle-grid button').last()).toBeVisible()
+})
+
+test('serves SEO fallback and social metadata without JavaScript', async ({ browser }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false })
+  const page = await context.newPage()
+  await page.goto('/')
+  await expect(
+    page.getByRole('heading', { name: 'Make the next decision with clearer data.' }),
+  ).toBeVisible()
+  await expect(
+    page.getByText(/local-first statistical analysis and quality application/i),
+  ).toBeVisible()
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
+    'content',
+    '/meanstat-og.png',
+  )
+  await expect(page.locator('meta[property="og:title"]')).toHaveAttribute('content', /MeanStat/)
+  await context.close()
+})
+
+test('uses formula bar and selects worksheet rows and columns', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Create a workbook' }).click()
+
+  const formula = page.getByRole('textbox', { name: 'Active cell formula' })
+  await expect(formula).toBeVisible()
+  await formula.fill('=2+3')
+  await formula.press('Enter')
+
+  await expect(page.locator('.data-table input.cell-input').first()).toHaveValue('5')
+
+  const rowButton = page.getByRole('button', { name: 'Select row 1' })
+  await rowButton.click()
+  await expect(page.locator('.data-table td.cell.selected').first()).toBeAttached()
+
+  await page.locator('.column-label').first().click()
+  await expect(page.locator('.data-table td.cell.selected').first()).toBeAttached()
+})
+
 test('browses all 937 Innovation illustrations with load more', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'Create a workbook' }).click()
