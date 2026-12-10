@@ -304,12 +304,28 @@ export function HomePage({
           <div className="home-privacy-note">
             <ShieldCheck size={17} />
             <p>
-              <strong>Your project stays in this browser.</strong>
+              <strong>Your workbook stays in this browser.</strong>
               <br />
-              Workbook data is stored locally unless you export or share it.
+              Analysis runs locally. Your workbook is not uploaded by MeanStat; exports can be
+              shared by you.{' '}
+              <a href="/privacy.html" style={{ color: '#d8efe0' }}>
+                Data privacy
+              </a>
             </p>
           </div>
           <footer className="home-footer">
+            <a href="/guides/local-statistical-analysis.html" style={{ color: '#d8efe0' }}>
+              Statistical analysis
+            </a>{' '}
+            ·{' '}
+            <a href="/guides/process-capability.html" style={{ color: '#d8efe0' }}>
+              Process capability
+            </a>{' '}
+            ·{' '}
+            <a href="/guides/meanstat-and-spss.html" style={{ color: '#d8efe0' }}>
+              MeanStat and SPSS
+            </a>
+            <br />
             Independent statistical software · Swedish-rooted, English interface
             <br />
             By Haris Hasanbegovic, Höganäs

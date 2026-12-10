@@ -68,8 +68,6 @@
         "applicationSubCategory": "Statistical analysis and quality engineering",
         "operatingSystem": "Web",
         "description": "A local-first spreadsheet workspace for statistical analysis, quality engineering, process capability, control charts, design of experiments and innovation planning.",
-        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
-        "softwareVersion": "1.0",
         "creator": { "@type": "Person", "name": "Haris Hasanbegovic" },
         "featureList": [
           "Hypothesis tests and ANOVA",
@@ -100,7 +98,7 @@
             "name": "Does MeanStat store workbook data locally?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "MeanStat uses local browser storage and IndexedDB for workbook persistence. Project data is only shared when the user exports or explicitly opens a project."
+              "text": "MeanStat uses local browser storage and IndexedDB for workbook persistence. You control any exported files and decide whether to share them."
             }
           },
           {
@@ -121,36 +119,6 @@
           }
         ]
       }
-    </script>
-
-    <script>
-      ;(() => {
-        const originUrl = `${window.location.origin}${window.location.pathname}`.replace(/\/$/, '')
-        const canonical = document.createElement('link')
-        canonical.rel = 'canonical'
-        canonical.href = originUrl || window.location.origin
-        document.head.appendChild(canonical)
-
-        const absoluteImage = new URL('/meanstat-og.png', window.location.origin).href
-        for (const property of [
-          'og:url',
-          'og:image',
-          'og:image:url',
-          'og:image:secure_url',
-          'twitter:image',
-        ]) {
-          const isUrl = property !== 'og:url'
-          const selector = isUrl
-            ? `meta[property="${property}"], meta[name="${property}"]`
-            : `meta[property="${property}"]`
-          const meta = document.querySelector(selector)
-          if (meta)
-            meta.setAttribute(
-              meta.hasAttribute('property') ? 'content' : 'content',
-              isUrl ? absoluteImage : originUrl,
-            )
-        }
-      })()
     </script>
 
     <style>
@@ -198,6 +166,12 @@
           <a href="#innovation-studio">Innovation Studio</a> ·
           <a href="#frequently-asked-questions">Frequently asked questions</a>
         </nav>
+        <p>
+          <a href="/guides/local-statistical-analysis.html">Local statistical analysis</a> ·
+          <a href="/guides/process-capability.html">Process capability guide</a> ·
+          <a href="/guides/meanstat-and-spss.html">MeanStat and SPSS comparison</a> ·
+          <a href="/privacy.html">Data privacy</a>
+        </p>
 
         <h2 id="statistical-analysis">Statistical analysis</h2>
         <p>
@@ -229,8 +203,8 @@
         </p>
         <h3>Does MeanStat store workbook data locally?</h3>
         <p>
-          MeanStat uses local browser storage and IndexedDB for workbook persistence. Project data
-          is only shared when you export or explicitly open a project.
+          MeanStat uses local browser storage and IndexedDB for workbook persistence. You control
+          any exported files and decide whether to share them.
         </p>
         <h3>What quality and MSA tools are included?</h3>
         <p>

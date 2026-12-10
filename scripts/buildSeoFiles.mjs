@@ -23,15 +23,18 @@ siteUrl.pathname = '/'
 siteUrl.search = ''
 siteUrl.hash = ''
 const baseUrl = siteUrl.href.replace(/\/$/, '')
+const pages = [
+  '/',
+  '/guides/local-statistical-analysis.html',
+  '/guides/process-capability.html',
+  '/guides/meanstat-and-spss.html',
+  '/privacy.html',
+]
 
 const sitemap =
   `<?xml version="1.0" encoding="UTF-8"?>\n` +
   `<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
-  `  <url>\n` +
-  `    <loc>${baseUrl}/</loc>\n` +
-  `    <changefreq>weekly</changefreq>\n` +
-  `    <priority>1.0</priority>\n` +
-  `  </url>\n` +
+  pages.map((page) => `  <url><loc>${baseUrl}${page}</loc></url>\n`).join('') +
   `</urlset>\n`
 
 await writeFile(`${distDir}/sitemap.xml`, sitemap, 'utf8')
@@ -43,10 +46,23 @@ await writeFile(robotsPath, robots, 'utf8')
 
 const indexPath = `${distDir}/index.html`
 let indexHtml = await readFile(indexPath, 'utf8')
+indexHtml = indexHtml
+  .replace(
+    '<meta property="og:url" content="/" />',
+    `<meta property="og:url" content="${baseUrl}/" />`,
+  )
+  .replaceAll('content="/meanstat-og.png"', `content="${baseUrl}/meanstat-og.png"`)
+  .replace('</head>', `    <link rel="canonical" href="${baseUrl}/" />\n  </head>`)
 const sitemapLink = `<link rel="sitemap" type="application/xml" href="${baseUrl}/sitemap.xml" />`
 if (!indexHtml.includes('rel="sitemap"')) {
   indexHtml = indexHtml.replace('</head>', `    ${sitemapLink}\n  </head>`)
 }
 await writeFile(indexPath, indexHtml, 'utf8')
+
+for (const page of pages.slice(1)) {
+  const pagePath = `${distDir}${page}`
+  const pageHtml = await readFile(pagePath, 'utf8')
+  await writeFile(pagePath, pageHtml.replaceAll('https://meanstat.com', baseUrl), 'utf8')
+}
 
 console.log(`SEO build: generated sitemap for ${baseUrl}/`)

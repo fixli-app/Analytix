@@ -29,11 +29,14 @@ npm run e2e
 
 Production SEO sitemap:
 
-Set the public HTTPS deployment URL once and build. This prevents a fake or broken sitemap:
+Set the public HTTPS deployment URL once and build. This generates the sitemap, robots sitemap reference, and static canonical and sharing URLs:
 
 ```sh
 MEANSTAT_SITE_URL=https://your-domain.example npm run build
 ```
+
+On Windows PowerShell, use `$env:MEANSTAT_SITE_URL='https://meanstat.com'; npm run build`.
+Deploy the contents of `dist` to make `/robots.txt`, `/llms.txt`, the guides, and `/sitemap.xml` available at the public domain. The build alone does not publish the site.
 
 Production preview:
 

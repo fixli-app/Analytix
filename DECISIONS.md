@@ -1,5 +1,7 @@
 # Designbeslut
 
+- **SEO och integritet:** Informationssidor levereras som statisk HTML; sitemap och canonical genereras för den konfigurerade produktionsdomänen. Produkt- och jämförelsetexter ska inte påstå oberoende verifiering eller funktionsparitet som inte har visats. Privacy beskriver lokal arbetsboksbearbetning separat från värd-, webbläsar- och exportbeteende.
+
 - **Produktidentitet:** MeanStat är namnet på en fristående app. Inga externa produktvarumärken, logotyper, ikoner eller texter återanvänds.
 - **Startpunkt:** Arbetsytan var tom. Vite + React + TypeScript väljs för den efterfrågade klientappen.
 - **Omfattning:** Den önskade funktionsmängden motsvarar ett stort statistiskt skrivbordsprogram och kan inte sanningsenligt levereras eller verifieras i en enda arbetsinsats. Arbetet ska därför vara inkrementellt, i angiven fasordning, med fungerande vertikala delar och en ärlig status i `PROGRESS.md`.

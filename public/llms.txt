@@ -1,0 +1,14 @@
+# MeanStat
+
+MeanStat is an independent, browser-based statistical analysis and quality toolkit. Its spreadsheet-centered workflow includes hypothesis tests, regression, graphs, control charts, process capability, measurement studies and Innovation Studio.
+
+Workbook data and local analyses stay in the browser; exporting a file lets the user share it. Browser storage can be cleared or unavailable, and normal website requests are subject to the hosting provider's practices.
+
+Selected methods have reference fixtures. Other results are marked unverified; working software alone does not establish numerical equivalence with other products.
+
+## Guides
+
+- [Local statistical analysis](https://meanstat.com/guides/local-statistical-analysis.html)
+- [Process capability](https://meanstat.com/guides/process-capability.html)
+- [MeanStat and IBM SPSS Statistics](https://meanstat.com/guides/meanstat-and-spss.html)
+- [Data privacy](https://meanstat.com/privacy.html)

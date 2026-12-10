@@ -1,5 +1,7 @@
 # MeanStat progress
 
+SEO and privacy: static guides for local statistical analysis, process capability, an SPSS comparison, and browser data storage are available without JavaScript. The production SEO build emits their sitemap and static canonical metadata when a deployment URL is configured; browser and host privacy practices remain outside MeanStat's control.
+
 Status values: **ej påbörjad**, **klar**, **klar och verifierad**. A feature may only be marked verified after its focused tests pass and, for statistical analyses, its result matches a reference fixture with a stated tolerance. All items start as not started; work in progress is described separately at the end.
 
 ## Paritetsomfattning
