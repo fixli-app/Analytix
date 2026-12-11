@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { X } from 'lucide-react'
 import type { SheetColumn } from '../store/workbook'
@@ -30,6 +30,18 @@ export function GeneralizedRegressionDialog({
   const [exposureId, setExposureId] = useState('')
   const [alpha, setAlpha] = useState('0.05')
   const numericColumns = columns.filter((column) => column.type === 'numeric')
+  const responseColumns =
+    mode === 'logistic'
+      ? columns.filter((column) => column.type === 'numeric' || column.type === 'text')
+      : numericColumns
+
+  useEffect(() => {
+    if (mode !== 'logistic') return
+    const binaryTextColumn = columns.find(
+      (column) => column.type === 'text' && column.name.toLowerCase().includes('outcome'),
+    )
+    if (binaryTextColumn) setResponseId(binaryTextColumn.id)
+  }, [columns, mode])
 
   function togglePredictor(id: string) {
     setPredictorIds((current) =>
@@ -86,7 +98,7 @@ export function GeneralizedRegressionDialog({
                 {mode === 'logistic' ? 'Binary response (0/1)' : 'Numeric count response'}
               </span>
               <select value={responseId} onChange={(event) => setResponseId(event.target.value)}>
-                {numericColumns.map((column) => (
+                {responseColumns.map((column) => (
                   <option key={column.id} value={column.id}>
                     {column.id} · {column.name}
                   </option>

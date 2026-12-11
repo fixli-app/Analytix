@@ -131,6 +131,7 @@ void i18n.use(initReactI18next).init({
         edit: 'Edit',
         data: 'Data',
         dataOperations: 'Data operations: subset, rank, code, stack',
+        missingData: 'Missing data',
         calculate: 'Calculate',
         standardizeColumn: 'Standardize selected column',
         columnCalculator: 'Calculate column with formula',

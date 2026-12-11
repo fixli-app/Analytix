@@ -1,13 +1,15 @@
 import { useState, type FormEvent } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { X } from 'lucide-react'
-import type { SheetColumn } from '../store/workbook'
+import type { SheetColumn, SheetRow } from '../store/workbook'
+import { contingencyTable } from '../stats/contingencyTables'
 
 interface ChiSquareDialogProps {
   open: boolean
   initialColumn1: string
   initialColumn2: string
   columns: SheetColumn[]
+  rows: SheetRow[]
   language: string
   onOpenChange: (open: boolean) => void
   onSubmit: (
@@ -23,6 +25,7 @@ export function ChiSquareDialog({
   initialColumn1,
   initialColumn2,
   columns,
+  rows,
   language,
   onOpenChange,
   onSubmit,
@@ -32,6 +35,18 @@ export function ChiSquareDialog({
   const [alpha, setAlpha] = useState('0.05')
   const [mode, setMode] = useState<'independence' | 'contingency'>('independence')
   const isSwedish = language === 'sv'
+
+  const preview = (() => {
+    if (!columnId1 || !columnId2 || columnId1 === columnId2) return null
+    try {
+      return contingencyTable(
+        rows.map((row) => row[columnId1]),
+        rows.map((row) => row[columnId2]),
+      )
+    } catch {
+      return null
+    }
+  })()
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -103,6 +118,36 @@ export function ChiSquareDialog({
                 </select>
               </label>
             ))}
+            {preview && (
+              <div className="chi-square-preview">
+                <div>
+                  <strong>Live preview</strong>
+                  <span>{preview.grandTotal} complete observations</span>
+                </div>
+                <div className="chi-square-preview-grid">
+                  <span />
+                  {preview.columnLabels.map((label) => (
+                    <strong key={label}>{label}</strong>
+                  ))}
+                  {preview.rowLabels.map((rowLabel) => (
+                    <div className="chi-square-preview-row" key={rowLabel}>
+                      <strong>{rowLabel}</strong>
+                      {preview.columnLabels.map((columnLabel) => {
+                        const cell = preview.cells.find(
+                          (item) => item.row === rowLabel && item.column === columnLabel,
+                        )
+                        return (
+                          <span key={columnLabel}>
+                            <strong>{cell?.observed ?? 0}</strong>
+                            <small>{((cell?.rowPercent ?? 0) * 100).toFixed(1)}%</small>
+                          </span>
+                        )
+                      })}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
             <label className="dialog-field">
               <span>{isSwedish ? 'Signifikansnivå (α)' : 'Significance level (α)'}</span>
               <input

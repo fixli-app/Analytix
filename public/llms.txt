@@ -8,7 +8,7 @@ Selected methods have reference fixtures. Other results are marked unverified; w
 
 ## Guides
 
-- [Local statistical analysis](https://meanstat.com/guides/local-statistical-analysis.html)
-- [Process capability](https://meanstat.com/guides/process-capability.html)
-- [MeanStat and IBM SPSS Statistics](https://meanstat.com/guides/meanstat-and-spss.html)
-- [Data privacy](https://meanstat.com/privacy.html)
+- [Local statistical analysis](https://www.meanstat.com/guides/local-statistical-analysis.html)
+- [Process capability](https://www.meanstat.com/guides/process-capability.html)
+- [MeanStat and IBM SPSS Statistics](https://www.meanstat.com/guides/meanstat-and-spss.html)
+- [Data privacy](https://www.meanstat.com/privacy.html)

@@ -267,6 +267,62 @@ test('serves SEO fallback and social metadata without JavaScript', async ({ brow
   await context.close()
 })
 
+test('shows live contingency preview before chi-square run', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: /Browse datasets/ }).click()
+  await page
+    .getByRole('dialog', { name: 'Sample datasets' })
+    .getByLabel('Dataset')
+    .selectOption('chi-square-independence')
+  await page.getByRole('button', { name: 'Load dataset' }).click()
+  await page.keyboard.press('Control+k')
+  await page.locator('.command-palette-search input').fill('Contingency table')
+  await page
+    .locator('.command-palette-results')
+    .getByRole('option', { name: /Contingency table/i })
+    .click()
+  await expect(page.getByText('Live preview')).toBeVisible()
+  await expect(page.getByText(/complete observations/)).toBeVisible()
+})
+
+test('opens binary logistic regression controls', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: /Browse datasets/ }).click()
+  await page
+    .getByRole('dialog', { name: 'Sample datasets' })
+    .getByLabel('Dataset')
+    .selectOption('logistic-regression')
+  await page.getByRole('button', { name: 'Load dataset' }).click()
+  await page.keyboard.press('Control+k')
+  await page.locator('.command-palette-search input').fill('Generalized regression')
+  await page
+    .locator('.command-palette-results')
+    .getByRole('option', { name: /Generalized regression/i })
+    .click()
+
+  await expect(page.getByRole('heading', { name: 'Generalized regression' })).toBeVisible()
+  const dialog = page.getByRole('dialog', { name: 'Generalized regression' })
+  await expect(dialog.getByText('Binary response (0/1)')).toBeVisible()
+  await expect(dialog.getByText('Predictors')).toBeVisible()
+  await expect(dialog.getByRole('button', { name: 'Fit model' })).toBeVisible()
+})
+
+test('diagnoses and imputes missing data', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Create a workbook' }).click()
+  await page.getByRole('button', { name: 'Data', exact: true }).click()
+  await page.getByRole('menuitem', { name: /Missing data/i }).click()
+
+  await expect(page.getByRole('heading', { name: 'Missing data' })).toBeVisible()
+  await expect(page.getByText('Complete cases')).toBeVisible()
+  await expect(page.getByText(/Missing data|Missing columns/i).first()).toBeVisible()
+  await expect(page.locator('.missing-data-table')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'All missing columns' })).toBeVisible()
+  await page.getByRole('button', { name: 'All missing columns' }).click()
+  await expect(page.getByRole('button', { name: /Apply to all columns/i })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Selected column' })).toBeVisible()
+})
+
 test('uses formula bar and selects worksheet rows and columns', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'Create a workbook' }).click()
@@ -328,9 +384,11 @@ test('opens Innovation Studio from Creative solutions', async ({ page }, testInf
   await expect(page.getByRole('button', { name: /Reduce changeover time/ })).toBeVisible()
   await page.getByRole('button', { name: /Reduce changeover time/ }).click()
   await expect(page.getByLabel('Project title')).toHaveValue('Reduce changeover time')
-  await expect(page.getByText('06', { exact: true })).toBeVisible()
+  await expect(
+    page.locator('.innovation-phase-list').getByText('06', { exact: true }),
+  ).toBeVisible()
   await page.getByRole('button', { name: /Contradiction/ }).click()
-  await expect(page.getByText('State the contradiction')).toBeVisible()
+  await expect(page.getByText('Understand the system')).toBeVisible()
   await expect(page.getByLabel('Contradiction diagram')).toBeVisible()
   await page.getByRole('button', { name: 'Next phase' }).click()
   await expect(page.getByText('Explore principles')).toBeVisible()

@@ -51,6 +51,10 @@ interface WorkbookState extends WorkbookSnapshot {
   deleteColumn: (columnId: string) => boolean
   renameColumn: (columnId: string, name: string) => void
   replaceMissing: (columnId: string, replacement: string) => void
+  replaceColumnValues: (columnId: string, values: readonly string[]) => void
+  replaceColumnValuesBatch: (
+    updates: readonly { columnId: string; values: readonly string[] }[],
+  ) => void
   replaceData: (columns: SheetColumn[], rows: SheetRow[]) => void
   createWorksheet: (name: string) => void
   renameWorksheet: (id: string, name: string) => boolean
@@ -239,6 +243,27 @@ export const useWorkbookStore = create<WorkbookState>()(
         state.future = []
         const column = state.columns.find((item) => item.id === columnId)
         if (column) column.name = name
+      }),
+    replaceColumnValuesBatch: (updates) =>
+      set((state) => {
+        if (!updates.length) return
+        state.past.push(snapshot(state))
+        state.future = []
+        updates.forEach((update) => {
+          if (!state.columns.some((column) => column.id === update.columnId)) return
+          state.rows.forEach((row, index) => {
+            row[update.columnId] = update.values[index] ?? ''
+          })
+        })
+      }),
+    replaceColumnValues: (columnId, values) =>
+      set((state) => {
+        if (!state.columns.some((column) => column.id === columnId)) return
+        state.past.push(snapshot(state))
+        state.future = []
+        state.rows.forEach((row, index) => {
+          row[columnId] = values[index] ?? ''
+        })
       }),
     replaceMissing: (columnId, replacement) =>
       set((state) => {

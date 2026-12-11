@@ -62,7 +62,7 @@ await writeFile(indexPath, indexHtml, 'utf8')
 for (const page of pages.slice(1)) {
   const pagePath = `${distDir}${page}`
   const pageHtml = await readFile(pagePath, 'utf8')
-  await writeFile(pagePath, pageHtml.replaceAll('https://meanstat.com', baseUrl), 'utf8')
+  await writeFile(pagePath, pageHtml.replaceAll('https://www.meanstat.com', baseUrl), 'utf8')
 }
 
 console.log(`SEO build: generated sitemap for ${baseUrl}/`)

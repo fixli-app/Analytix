@@ -164,6 +164,7 @@ import type { NonparametricResult, NonparametricRequest } from './dialogs/Nonpar
 import type { ResamplingRequest, ResamplingResult } from './dialogs/ResamplingDialog'
 import { OneSampleTDialog } from './dialogs/OneSampleTDialog'
 import { DataOperationsDialog, type DataOperationResult } from './dialogs/DataOperationsDialog'
+import { MissingDataDialog } from './dialogs/MissingDataDialog'
 import { ColumnFormulaDialog } from './dialogs/ColumnFormulaDialog'
 import { type CalculatedColumn } from './utils/columnFormula'
 import { getCellAddress, resolveCellFormula } from './utils/cellFormula'
@@ -251,6 +252,7 @@ const menuContent: Record<string, string[]> = {
     'deleteActiveRow',
     'deleteActiveColumn',
     'replaceMissing',
+    'missingData',
     'addRow',
     'addColumn',
     'dataOperations',
@@ -345,6 +347,7 @@ const actionLabelKeys: Record<string, string> = {
   deleteActiveRow: 'deleteActiveRow',
   deleteActiveColumn: 'deleteActiveColumn',
   replaceMissing: 'replaceMissing',
+  missingData: 'missingData',
   addRow: 'addRow',
   addColumn: 'addColumn',
   dataOperations: 'dataOperations',
@@ -558,6 +561,8 @@ const commandSearchTerms: Record<string, string> = {
   chartBuilder: 'graph graphing chart plot violin bubble 3d contour heatmap line histogram',
   dashboard: 'dashboard report charts graphs',
   dataOperations: 'data transform subset merge stack unstack rank random sample',
+  missingData:
+    'missing data imput imputation complete cases pattern mean median mode forward backward',
   descriptiveStatistics: 'descriptive summary mean median standard deviation describe',
   standardizeColumn: 'standardize z score normalize transform',
   columnCalculator: 'calculate formula spreadsheet cell expression',
@@ -1554,6 +1559,8 @@ function App() {
   const deleteRow = useWorkbookStore((state) => state.deleteRow)
   const deleteColumn = useWorkbookStore((state) => state.deleteColumn)
   const replaceMissing = useWorkbookStore((state) => state.replaceMissing)
+  const replaceColumnValues = useWorkbookStore((state) => state.replaceColumnValues)
+  const replaceColumnValuesBatch = useWorkbookStore((state) => state.replaceColumnValuesBatch)
   const renameColumn = useWorkbookStore((state) => state.renameColumn)
   const replaceData = useWorkbookStore((state) => state.replaceData)
   const createWorksheet = useWorkbookStore((state) => state.createWorksheet)
@@ -1661,6 +1668,7 @@ function App() {
   const [nonparametricDialogOpen, setNonparametricDialogOpen] = useState(false)
   const [resamplingDialogOpen, setResamplingDialogOpen] = useState(false)
   const [dataOperationsDialogOpen, setDataOperationsDialogOpen] = useState(false)
+  const [missingDataDialogOpen, setMissingDataDialogOpen] = useState(false)
   const [columnFormulaDialogOpen, setColumnFormulaDialogOpen] = useState(false)
   const [formulaDraft, setFormulaDraft] = useState('')
   const [formulaEditing, setFormulaEditing] = useState(false)
@@ -1729,6 +1737,12 @@ function App() {
       else if (action.type === 'add-row') insertRow(action.rowIndex ?? activeCell.row)
       else if (action.type === 'add-column') appendColumn(action.name, 'numeric', [])
       else if (action.type === 'create-worksheet') createWorksheet(action.name)
+      else if (action.type === 'replace-missing')
+        replaceMissing(action.columnId, action.replacement)
+      else if (action.type === 'replace-column-values')
+        replaceColumnValues(action.columnId, action.values)
+      else if (action.type === 'replace-column-values-batch')
+        replaceColumnValuesBatch(action.updates)
     })
     setToast(`Macro ran: ${macro.name}`)
   }
@@ -3958,8 +3972,12 @@ function App() {
       .filter((column): column is SheetColumn => Boolean(column))
     if (
       !responseColumn ||
-      responseColumn.type !== 'numeric' ||
-      predictors.length !== predictorIds.length
+      (mode === 'poisson' && responseColumn.type !== 'numeric') ||
+      (mode === 'logistic' &&
+        responseColumn.type !== 'numeric' &&
+        responseColumn.type !== 'text') ||
+      predictors.length !== predictorIds.length ||
+      predictors.some((column) => column.type !== 'numeric')
     ) {
       setToast('Select a numeric response and at least one numeric predictor.')
       return
@@ -4637,6 +4655,7 @@ function App() {
       const replacement = window.prompt(`Ersätt saknade värden i ${activeColumn.name} med:`, '0')
       if (replacement !== null) replaceMissing(activeColumn.id, replacement)
     } else if (action === 'dataOperations') setDataOperationsDialogOpen(true)
+    else if (action === 'missingData') setMissingDataDialogOpen(true)
     else if (action === 'exportCsv') exportCsv()
     else if (action === 'importData') fileInputRef.current?.click()
     else if (action === 'openProject') projectInputRef.current?.click()
@@ -6352,7 +6371,10 @@ function App() {
                     </section>
                   )}
                   {session.logisticRegression && (
-                    <section className="t-test-result" aria-label="Logistic regression result">
+                    <section
+                      className="t-test-result logistic-result"
+                      aria-label="Logistic regression result"
+                    >
                       <h4>Logistic regression</h4>
                       <div className="summary-grid">
                         <div className="stat-cell">
@@ -6372,8 +6394,88 @@ function App() {
                           <strong>{formatValue(session.logisticRegression.auc)}</strong>
                         </div>
                         <div className="stat-cell">
+                          <span>Best threshold</span>
+                          <strong>
+                            {formatValue(
+                              session.logisticRegression.roc.reduce(
+                                (best, point) =>
+                                  point.sensitivity + point.specificity - 1 >
+                                  best.sensitivity + best.specificity - 1
+                                    ? point
+                                    : best,
+                                session.logisticRegression.roc[0],
+                              ).threshold,
+                            )}
+                          </strong>
+                        </div>
+                        <div className="stat-cell">
                           <span>Converged</span>
                           <strong>{session.logisticRegression.converged ? 'Yes' : 'No'}</strong>
+                        </div>
+                      </div>
+                      <div className="logistic-detail-grid">
+                        <div className="logistic-coefficients">
+                          <h5>Coefficients and odds ratios</h5>
+                          <div className="logistic-table-scroll">
+                            <table>
+                              <thead>
+                                <tr>
+                                  <th>Term</th>
+                                  <th>Estimate</th>
+                                  <th>Odds ratio</th>
+                                  <th>95% CI</th>
+                                  <th>p</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {session.logisticRegression.coefficients.map((coefficient) => (
+                                  <tr key={coefficient.term}>
+                                    <th>{coefficient.term}</th>
+                                    <td>{formatValue(coefficient.estimate)}</td>
+                                    <td>{formatValue(Math.exp(coefficient.estimate))}</td>
+                                    <td>
+                                      {formatValue(Math.exp(coefficient.confidenceInterval[0]))} to{' '}
+                                      {formatValue(Math.exp(coefficient.confidenceInterval[1]))}
+                                    </td>
+                                    <td>{formatPValue(coefficient.pValue, language)}</td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        </div>
+                        <div className="logistic-roc">
+                          <div className="logistic-roc-heading">
+                            <h5>ROC curve</h5>
+                            <span>AUC {formatValue(session.logisticRegression.auc)}</span>
+                          </div>
+                          <svg
+                            viewBox="0 0 200 150"
+                            role="img"
+                            aria-label="Receiver operating characteristic curve"
+                          >
+                            <line x1="10" y1="130" x2="190" y2="130" />
+                            <line x1="10" y1="130" x2="10" y2="10" />
+                            <line
+                              className="logistic-roc-reference"
+                              x1="10"
+                              y1="130"
+                              x2="190"
+                              y2="10"
+                            />
+                            <polyline
+                              points={session.logisticRegression.roc
+                                .map((point) => {
+                                  const falsePositive = 1 - point.specificity
+                                  return `${10 + falsePositive * 180},${130 - point.sensitivity * 120}`
+                                })
+                                .join(' ')}
+                            />
+                          </svg>
+                          <div className="logistic-roc-axis">
+                            <span>1 - specificity</span>
+                            <span>Sensitivity</span>
+                          </div>
                         </div>
                       </div>
                     </section>
@@ -11089,6 +11191,7 @@ function App() {
           initialColumn1={columns[0]?.id ?? ''}
           initialColumn2={columns[1]?.id ?? columns[0]?.id ?? ''}
           columns={columns}
+          rows={rows}
           language={language}
           onOpenChange={setChiSquareDialogOpen}
           onSubmit={(columnId1, columnId2, alpha, mode) => {
@@ -11520,6 +11623,26 @@ function App() {
           language={language}
           onOpenChange={setDataOperationsDialogOpen}
           onSubmit={applyDataOperation}
+        />
+        <MissingDataDialog
+          open={missingDataDialogOpen}
+          columns={columns}
+          rows={rows}
+          onOpenChange={setMissingDataDialogOpen}
+          onImpute={(columnId, values) => {
+            replaceColumnValues(columnId, values)
+            recordMacroAction({ type: 'replace-column-values', columnId, values })
+            setToast('Missing values were imputed and the workbook was updated.')
+          }}
+          onImputeBatch={(updates, skipped) => {
+            replaceColumnValuesBatch(updates)
+            recordMacroAction({ type: 'replace-column-values-batch', updates })
+            setToast(
+              skipped.length
+                ? `${updates.length} columns updated; ${skipped.length} incompatible columns skipped.`
+                : `${updates.length} missing-data columns updated.`,
+            )
+          }}
         />
         <ColumnFormulaDialog
           open={columnFormulaDialogOpen}

@@ -46,6 +46,64 @@ interface InnovationIllustration {
 
 const innovationIllustrations = innovationIllustrationsData as InnovationIllustration[]
 
+const innovationRoutes = [
+  {
+    id: 'improve' as const,
+    index: '01',
+    title: 'Improve',
+    copy: 'Make useful performance better.',
+  },
+  {
+    id: 'harmful' as const,
+    index: '02',
+    title: 'Eliminate harmful',
+    copy: 'Remove a harmful action or effect.',
+  },
+  {
+    id: 'contradiction' as const,
+    index: '03',
+    title: 'Resolve contradiction',
+    copy: 'Improve one parameter without worsening another.',
+  },
+  {
+    id: 'idealize' as const,
+    index: '04',
+    title: 'Idealize',
+    copy: 'Get the benefit with less system effort.',
+  },
+  {
+    id: 'synthesize' as const,
+    index: '05',
+    title: 'Synthesize',
+    copy: 'Combine existing parts into a new system.',
+  },
+  {
+    id: 'next-generation' as const,
+    index: '06',
+    title: 'Next generation',
+    copy: 'Design beyond the current solution.',
+  },
+]
+
+const typicalProblemOptions = [
+  'Improve productivity',
+  'Improve convenience',
+  'Increase reliability',
+  'Improve mechanical strength',
+  'Improve manufacturing accuracy',
+  'Reduce cost',
+  'Reduce complexity',
+  'Reduce weight',
+  'Reduce energy use',
+  'Reduce time wasted',
+  'Improve functional efficiency',
+  'Reduce deformation',
+  'Reduce noise',
+  'Reduce wear',
+  'Reduce contamination',
+  'Reduce overheating',
+]
+
 const workedExamples = [
   {
     title: 'Reduce changeover time',
@@ -227,6 +285,29 @@ export function InnovationWorkbenchDialog({ open, onOpenChange }: InnovationWork
                     </div>
                     <span className="innovation-phase-count">1 / 6</span>
                   </div>
+                  <div className="innovation-route-grid" aria-label="Choose a solution route">
+                    {innovationRoutes.map((route) => (
+                      <button
+                        type="button"
+                        key={route.id}
+                        className={project.route === route.id ? 'active' : ''}
+                        aria-pressed={project.route === route.id}
+                        onClick={() => update('route', route.id)}
+                      >
+                        <span>{route.index}</span>
+                        <strong>{route.title}</strong>
+                        <small>{route.copy}</small>
+                        {project.route === route.id && <Check size={14} />}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="innovation-language-note">
+                    <Lightbulb size={16} />
+                    <span>
+                      <strong>Describe it in everyday language</strong>
+                      <small>Use simple words a person outside the field could understand.</small>
+                    </span>
+                  </div>
                   <div className="innovation-example-strip">
                     {workedExamples.map((example) => (
                       <button
@@ -271,7 +352,7 @@ export function InnovationWorkbenchDialog({ open, onOpenChange }: InnovationWork
                     />
                   </label>
                   <label>
-                    <span>Problem</span>
+                    <span>Situation in everyday language</span>
                     <textarea
                       value={project.problem}
                       onChange={(event) => update('problem', event.target.value)}
@@ -286,6 +367,29 @@ export function InnovationWorkbenchDialog({ open, onOpenChange }: InnovationWork
                       placeholder="What should become better?"
                     />
                   </label>
+                  <fieldset className="innovation-typical-problems">
+                    <legend>Typical problem directions</legend>
+                    <div>
+                      {typicalProblemOptions.map((item) => (
+                        <button
+                          type="button"
+                          key={item}
+                          className={project.typicalProblems.includes(item) ? 'active' : ''}
+                          aria-pressed={project.typicalProblems.includes(item)}
+                          onClick={() =>
+                            setProject((current) => ({
+                              ...current,
+                              typicalProblems: current.typicalProblems.includes(item)
+                                ? current.typicalProblems.filter((value) => value !== item)
+                                : [...current.typicalProblems, item].slice(-6),
+                            }))
+                          }
+                        >
+                          {item}
+                        </button>
+                      ))}
+                    </div>
+                  </fieldset>
                   <label>
                     <span>Harmful effect</span>
                     <textarea
@@ -300,10 +404,65 @@ export function InnovationWorkbenchDialog({ open, onOpenChange }: InnovationWork
                 <section>
                   <div className="innovation-section-heading">
                     <div>
-                      <span>CONTRADICTION MAP</span>
-                      <h2>State the contradiction</h2>
+                      <span>SYSTEM MAP</span>
+                      <h2>Understand the system</h2>
                     </div>
                     <span className="innovation-phase-count">2 / 6</span>
+                  </div>
+                  <div className="innovation-system-map" aria-label="System map">
+                    <div className="innovation-system-level">
+                      <span>Supersystem</span>
+                      <input
+                        value={project.supersystem}
+                        onChange={(event) => update('supersystem', event.target.value)}
+                        placeholder="Environment, customer, factory..."
+                      />
+                    </div>
+                    <div className="innovation-system-flow">
+                      <div>
+                        <span>Inputs</span>
+                        <textarea
+                          value={project.inputs.join('\n')}
+                          onChange={(event) =>
+                            update('inputs', event.target.value.split('\n').filter(Boolean))
+                          }
+                          placeholder="Material\nInformation\nEnergy"
+                        />
+                      </div>
+                      <div className="innovation-system-core">
+                        <span>System</span>
+                        <input
+                          value={project.systemName}
+                          onChange={(event) => update('systemName', event.target.value)}
+                          placeholder="Name the system"
+                        />
+                        <textarea
+                          value={project.processDescription}
+                          onChange={(event) => update('processDescription', event.target.value)}
+                          placeholder="What happens inside?"
+                        />
+                      </div>
+                      <div>
+                        <span>Outputs</span>
+                        <textarea
+                          value={project.outputs.join('\n')}
+                          onChange={(event) =>
+                            update('outputs', event.target.value.split('\n').filter(Boolean))
+                          }
+                          placeholder="Useful result\nWaste\nEffect"
+                        />
+                      </div>
+                    </div>
+                    <div className="innovation-system-level">
+                      <span>Subsystems</span>
+                      <textarea
+                        value={project.subsystems.join('\n')}
+                        onChange={(event) =>
+                          update('subsystems', event.target.value.split('\n').filter(Boolean))
+                        }
+                        placeholder="List the parts or stages"
+                      />
+                    </div>
                   </div>
                   <div
                     className="innovation-contradiction-visual"

@@ -60,6 +60,9 @@ export const innovationApplications: InnovationApplication[] = [
   },
 ]
 
+export type InnovationRoute =
+  'improve' | 'harmful' | 'contradiction' | 'idealize' | 'synthesize' | 'next-generation'
+
 export interface InnovationProject {
   id: string
   title: string
@@ -80,6 +83,17 @@ export interface InnovationProject {
   failureLikelihood: number
   failureRisk: number
   applicationId: string
+  route: InnovationRoute
+  typicalProblems: string[]
+  systemName: string
+  supersystem: string
+  subsystems: string[]
+  inputs: string[]
+  processDescription: string
+  outputs: string[]
+  successCriteria: string[]
+  constraints: string[]
+  ideaNotes: string[]
   decision: 'pending' | 'adopt' | 'adapt' | 'stop'
 }
 
@@ -386,6 +400,17 @@ export function defaultInnovationProject(): InnovationProject {
     experiment: '',
     evidence: '',
     applicationId: 'improve',
+    route: 'improve',
+    typicalProblems: [],
+    systemName: '',
+    supersystem: '',
+    subsystems: [],
+    inputs: [],
+    processDescription: '',
+    outputs: [],
+    successCriteria: [],
+    constraints: [],
+    ideaNotes: [],
     resourceCategories: [],
     failureMode: '',
     failureCause: '',

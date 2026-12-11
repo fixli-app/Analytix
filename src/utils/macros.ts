@@ -4,6 +4,9 @@ export type MacroAction =
   | { type: 'add-row'; rowIndex?: number }
   | { type: 'add-column'; name: string }
   | { type: 'create-worksheet'; name: string }
+  | { type: 'replace-missing'; columnId: string; replacement: string }
+  | { type: 'replace-column-values'; columnId: string; values: string[] }
+  | { type: 'replace-column-values-batch'; updates: { columnId: string; values: string[] }[] }
 
 export interface MacroRecording {
   id: string
