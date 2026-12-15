@@ -154,8 +154,11 @@ export function InnovationWorkbenchDialog({ open, onOpenChange }: InnovationWork
   const [selectedIllustration, setSelectedIllustration] = useState<InnovationIllustration | null>(
     null,
   )
+  const [expressSelectedId, setExpressSelectedId] = useState<string>('')
   const [illustrationPageSize, setIllustrationPageSize] = useState(24)
   const [concepts, setConcepts] = useState<InnovationConcept[]>([])
+  const [entryMode, setEntryMode] = useState<'express' | 'manual'>('express')
+  const [expressStep, setExpressStep] = useState<'route' | 'problem' | 'match'>('route')
   const filteredPrinciples = useMemo(() => {
     const query = principleSearch.trim().toLowerCase()
     if (!query) return trizPrinciples
@@ -167,16 +170,71 @@ export function InnovationWorkbenchDialog({ open, onOpenChange }: InnovationWork
   }, [principleSearch])
   const completion = innovationCompletion(project)
 
-  const rankedIllustrations = useMemo(
-    () =>
-      rankInnovationIllustrations(
-        innovationIllustrations,
-        project,
-        illustrationSearch,
-        illustrationFilter,
-      ).map(({ illustration }) => illustration),
-    [illustrationFilter, illustrationSearch, project],
-  )
+  const rankedIllustrations = useMemo(() => {
+    const expressProject =
+      entryMode === 'express'
+        ? {
+            ...project,
+            problem:
+              project.typicalProblems.length > 0
+                ? `${project.typicalProblems.join(' ')} ${project.problem}`
+                : project.problem,
+            desiredOutcome:
+              project.typicalProblems.length > 0
+                ? `${project.typicalProblems.join(' ')} ${project.desiredOutcome}`
+                : project.desiredOutcome,
+          }
+        : project
+
+    return rankInnovationIllustrations(
+      innovationIllustrations,
+      expressProject,
+      entryMode === 'express' ? '' : illustrationSearch,
+      entryMode === 'express' ? 'relevant' : illustrationFilter,
+    ).map(({ illustration }) => illustration)
+  }, [entryMode, illustrationFilter, illustrationSearch, project])
+
+  const expressAlternatives = useMemo(() => {
+    const diversified: InnovationIllustration[] = []
+    const usedPrinciples = new Set<string>()
+    const usedCategories = new Set<string>()
+
+    for (const illustration of rankedIllustrations) {
+      const primaryPrinciple = illustration.principles[0]
+      if (
+        (primaryPrinciple && !usedPrinciples.has(primaryPrinciple)) ||
+        !usedCategories.has(illustration.category)
+      ) {
+        diversified.push(illustration)
+        if (primaryPrinciple) usedPrinciples.add(primaryPrinciple)
+        usedCategories.add(illustration.category)
+      }
+      if (diversified.length === 4) break
+    }
+
+    if (diversified.length < 4) {
+      for (const illustration of rankedIllustrations) {
+        if (!diversified.includes(illustration)) diversified.push(illustration)
+        if (diversified.length === 4) break
+      }
+    }
+
+    return diversified.slice(0, 4)
+  }, [rankedIllustrations])
+
+  const expressSelected =
+    expressAlternatives.find((illustration) => illustration.id === expressSelectedId) ??
+    expressAlternatives[0]
+
+  useEffect(() => {
+    if (!expressAlternatives.length) {
+      setExpressSelectedId('')
+      return
+    }
+    if (!expressAlternatives.some((illustration) => illustration.id === expressSelectedId)) {
+      setExpressSelectedId(expressAlternatives[0].id)
+    }
+  }, [expressAlternatives, expressSelectedId])
 
   useEffect(() => {
     setIllustrationPageSize(24)
@@ -285,119 +343,317 @@ export function InnovationWorkbenchDialog({ open, onOpenChange }: InnovationWork
                     </div>
                     <span className="innovation-phase-count">1 / 6</span>
                   </div>
-                  <div className="innovation-route-grid" aria-label="Choose a solution route">
-                    {innovationRoutes.map((route) => (
-                      <button
-                        type="button"
-                        key={route.id}
-                        className={project.route === route.id ? 'active' : ''}
-                        aria-pressed={project.route === route.id}
-                        onClick={() => update('route', route.id)}
-                      >
-                        <span>{route.index}</span>
-                        <strong>{route.title}</strong>
-                        <small>{route.copy}</small>
-                        {project.route === route.id && <Check size={14} />}
-                      </button>
-                    ))}
-                  </div>
-                  <div className="innovation-language-note">
-                    <Lightbulb size={16} />
-                    <span>
-                      <strong>Describe it in everyday language</strong>
-                      <small>Use simple words a person outside the field could understand.</small>
-                    </span>
-                  </div>
-                  <div className="innovation-example-strip">
-                    {workedExamples.map((example) => (
-                      <button
-                        type="button"
-                        key={example.title}
-                        onClick={() => {
-                          setProject((current) => ({
-                            ...current,
-                            title: example.title,
-                            problem: example.problem,
-                            desiredOutcome: example.outcome,
-                            harmfulEffect: `The current situation creates delay, risk, or waste: ${example.problem}`,
-                          }))
-                        }}
-                      >
-                        <span>WORKED EXAMPLE</span>
-                        <strong>{example.title}</strong>
-                        <small>
-                          {example.principle} · {example.outcome}
-                        </small>
-                      </button>
-                    ))}
-                  </div>
-                  <label>
-                    <span>Innovation application</span>
-                    <select
-                      value={project.applicationId}
-                      onChange={(event) => update('applicationId', event.target.value)}
+                  <div className="innovation-entry-mode" aria-label="Choose setup style">
+                    <button
+                      type="button"
+                      className={entryMode === 'express' ? 'active' : ''}
+                      aria-pressed={entryMode === 'express'}
+                      onClick={() => setEntryMode('express')}
                     >
-                      {innovationApplications.map((application) => (
-                        <option key={application.id} value={application.id}>
-                          {application.label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label>
-                    <span>Project title</span>
-                    <input
-                      value={project.title}
-                      onChange={(event) => update('title', event.target.value)}
-                    />
-                  </label>
-                  <label>
-                    <span>Situation in everyday language</span>
-                    <textarea
-                      value={project.problem}
-                      onChange={(event) => update('problem', event.target.value)}
-                      placeholder="Describe the unwanted situation clearly."
-                    />
-                  </label>
-                  <label>
-                    <span>Desired outcome</span>
-                    <textarea
-                      value={project.desiredOutcome}
-                      onChange={(event) => update('desiredOutcome', event.target.value)}
-                      placeholder="What should become better?"
-                    />
-                  </label>
-                  <fieldset className="innovation-typical-problems">
-                    <legend>Typical problem directions</legend>
-                    <div>
-                      {typicalProblemOptions.map((item) => (
-                        <button
-                          type="button"
-                          key={item}
-                          className={project.typicalProblems.includes(item) ? 'active' : ''}
-                          aria-pressed={project.typicalProblems.includes(item)}
-                          onClick={() =>
-                            setProject((current) => ({
-                              ...current,
-                              typicalProblems: current.typicalProblems.includes(item)
-                                ? current.typicalProblems.filter((value) => value !== item)
-                                : [...current.typicalProblems, item].slice(-6),
-                            }))
-                          }
-                        >
-                          {item}
-                        </button>
-                      ))}
+                      <span>Express</span>
+                      <strong>Click through</strong>
+                      <small>Find a proven route and matching illustration quickly.</small>
+                    </button>
+                    <button
+                      type="button"
+                      className={entryMode === 'manual' ? 'active' : ''}
+                      aria-pressed={entryMode === 'manual'}
+                      onClick={() => setEntryMode('manual')}
+                    >
+                      <span>Detailed</span>
+                      <strong>Write and refine</strong>
+                      <small>Describe the situation and customize every field.</small>
+                    </button>
+                  </div>
+                  {entryMode === 'express' ? (
+                    <div className="innovation-express-flow">
+                      <div className="innovation-express-progress" aria-label="Express steps">
+                        {(['route', 'problem', 'match'] as const).map((step, index) => (
+                          <button
+                            type="button"
+                            key={step}
+                            className={expressStep === step ? 'active' : ''}
+                            onClick={() => setExpressStep(step)}
+                          >
+                            <span>{index + 1}</span>
+                            <strong>
+                              {step === 'route'
+                                ? 'Goal'
+                                : step === 'problem'
+                                  ? 'Typical problem'
+                                  : 'Matches'}
+                            </strong>
+                          </button>
+                        ))}
+                      </div>
+                      {expressStep === 'route' && (
+                        <div className="innovation-route-grid" aria-label="Choose a solution route">
+                          {innovationRoutes.map((route) => (
+                            <button
+                              type="button"
+                              key={route.id}
+                              className={project.route === route.id ? 'active' : ''}
+                              aria-pressed={project.route === route.id}
+                              onClick={() => update('route', route.id)}
+                            >
+                              <span>{route.index}</span>
+                              <strong>{route.title}</strong>
+                              <small>{route.copy}</small>
+                              {project.route === route.id && <Check size={14} />}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                      {expressStep === 'problem' && (
+                        <fieldset className="innovation-express-problems">
+                          <legend>What do you want to change?</legend>
+                          {typicalProblemOptions.map((item) => (
+                            <button
+                              type="button"
+                              key={item}
+                              className={project.typicalProblems.includes(item) ? 'active' : ''}
+                              aria-pressed={project.typicalProblems.includes(item)}
+                              onClick={() =>
+                                setProject((current) => ({
+                                  ...current,
+                                  typicalProblems: current.typicalProblems.includes(item)
+                                    ? current.typicalProblems.filter((value) => value !== item)
+                                    : [...current.typicalProblems, item].slice(-6),
+                                  problem: current.problem || item,
+                                  desiredOutcome:
+                                    current.desiredOutcome ||
+                                    `Successfully improve or reduce ${item.toLowerCase()}.`,
+                                }))
+                              }
+                            >
+                              <span>
+                                {String(typicalProblemOptions.indexOf(item) + 1).padStart(2, '0')}
+                              </span>
+                              <strong>{item}</strong>
+                              {project.typicalProblems.includes(item) && <Check size={14} />}
+                            </button>
+                          ))}
+                        </fieldset>
+                      )}
+                      {expressStep === 'match' && (
+                        <div className="innovation-express-matches">
+                          <div className="innovation-express-summary">
+                            <span>Recommended route</span>
+                            <strong>
+                              {innovationRoutes.find((route) => route.id === project.route)
+                                ?.title ?? 'Improve'}
+                            </strong>
+                            <small>
+                              {project.typicalProblems.join(' · ') || 'Choose a typical problem'}
+                            </small>
+                          </div>
+                          {expressAlternatives.length > 0 && (
+                            <div className="innovation-express-alternatives">
+                              <div className="innovation-express-alternatives-heading">
+                                <strong>Choose the closest approach</strong>
+                                <span>{expressAlternatives.length} smart alternatives</span>
+                              </div>
+                              <div className="innovation-express-alternatives-grid">
+                                {expressAlternatives.map((illustration, index) => (
+                                  <button
+                                    type="button"
+                                    key={illustration.id}
+                                    className={
+                                      expressSelected?.id === illustration.id ? 'active' : ''
+                                    }
+                                    aria-pressed={expressSelected?.id === illustration.id}
+                                    onClick={() => setExpressSelectedId(illustration.id)}
+                                  >
+                                    <span>{String(index + 1).padStart(2, '0')}</span>
+                                    <img src={illustration.image} alt="" />
+                                    <strong>{illustration.title}</strong>
+                                    {expressSelected?.id === illustration.id && <Check size={14} />}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                          {expressSelected && (
+                            <article className="innovation-express-result-hero">
+                              <div className="innovation-express-result-image">
+                                <img src={expressSelected.image} alt="" />
+                                <span>
+                                  {expressSelected.id === expressAlternatives[0].id
+                                    ? 'Best match'
+                                    : 'Selected alternative'}
+                                </span>
+                              </div>
+                              <div className="innovation-express-result-copy">
+                                <small>{expressSelected.category.replace('_', '–')}</small>
+                                <h3>{expressSelected.title}</h3>
+                                <p>{expressSelected.description}</p>
+                                <div className="innovation-express-reasons">
+                                  {(expressSelected.matchReasons ?? [])
+                                    .slice(0, 3)
+                                    .map((reason) => (
+                                      <span key={reason}>{reason}</span>
+                                    ))}
+                                </div>
+                                <span className="innovation-express-auto-note">
+                                  <Check size={14} /> Selected from {expressAlternatives.length}{' '}
+                                  smart alternatives
+                                </span>
+                              </div>
+                            </article>
+                          )}
+                          {!expressSelected && (
+                            <div className="innovation-smart-empty">
+                              <strong>No illustration match found</strong>
+                              <span>
+                                Choose another typical problem or switch to Detailed mode.
+                              </span>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                      <div className="innovation-express-actions">
+                        {expressStep !== 'route' && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setExpressStep(expressStep === 'match' ? 'problem' : 'route')
+                            }
+                          >
+                            <ChevronLeft size={15} /> Previous
+                          </button>
+                        )}
+                        {expressStep !== 'match' && (
+                          <button
+                            type="button"
+                            className="primary"
+                            onClick={() =>
+                              setExpressStep(expressStep === 'route' ? 'problem' : 'match')
+                            }
+                          >
+                            Next <ChevronRight size={15} />
+                          </button>
+                        )}
+                        {expressStep === 'match' && (
+                          <button
+                            type="button"
+                            className="primary"
+                            disabled={!expressSelected}
+                            onClick={() => {
+                              if (expressSelected) {
+                                applyIllustration(expressSelected)
+                                setSelectedIllustration(expressSelected)
+                              }
+                              setPhase('experiment')
+                            }}
+                          >
+                            Continue to test plan <ChevronRight size={15} />
+                          </button>
+                        )}
+                      </div>
                     </div>
-                  </fieldset>
-                  <label>
-                    <span>Harmful effect</span>
-                    <textarea
-                      value={project.harmfulEffect}
-                      onChange={(event) => update('harmfulEffect', event.target.value)}
-                      placeholder="What is causing cost, risk, waste, or failure?"
-                    />
-                  </label>
+                  ) : (
+                    <>
+                      <div className="innovation-language-note">
+                        <Lightbulb size={16} />
+                        <span>
+                          <strong>Describe it in everyday language</strong>
+                          <small>
+                            Use simple words a person outside the field could understand.
+                          </small>
+                        </span>
+                      </div>
+                      <div className="innovation-example-strip">
+                        {workedExamples.map((example) => (
+                          <button
+                            type="button"
+                            key={example.title}
+                            onClick={() => {
+                              setProject((current) => ({
+                                ...current,
+                                title: example.title,
+                                problem: example.problem,
+                                desiredOutcome: example.outcome,
+                                harmfulEffect: `The current situation creates delay, risk, or waste: ${example.problem}`,
+                              }))
+                            }}
+                          >
+                            <span>WORKED EXAMPLE</span>
+                            <strong>{example.title}</strong>
+                            <small>
+                              {example.principle} · {example.outcome}
+                            </small>
+                          </button>
+                        ))}
+                      </div>
+                      <label>
+                        <span>Innovation application</span>
+                        <select
+                          value={project.applicationId}
+                          onChange={(event) => update('applicationId', event.target.value)}
+                        >
+                          {innovationApplications.map((application) => (
+                            <option key={application.id} value={application.id}>
+                              {application.label}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label>
+                        <span>Project title</span>
+                        <input
+                          value={project.title}
+                          onChange={(event) => update('title', event.target.value)}
+                        />
+                      </label>
+                      <label>
+                        <span>Situation in everyday language</span>
+                        <textarea
+                          value={project.problem}
+                          onChange={(event) => update('problem', event.target.value)}
+                          placeholder="Describe the unwanted situation clearly."
+                        />
+                      </label>
+                      <label>
+                        <span>Desired outcome</span>
+                        <textarea
+                          value={project.desiredOutcome}
+                          onChange={(event) => update('desiredOutcome', event.target.value)}
+                          placeholder="What should become better?"
+                        />
+                      </label>
+                      <fieldset className="innovation-typical-problems">
+                        <legend>Typical problem directions</legend>
+                        <div>
+                          {typicalProblemOptions.map((item) => (
+                            <button
+                              type="button"
+                              key={item}
+                              className={project.typicalProblems.includes(item) ? 'active' : ''}
+                              aria-pressed={project.typicalProblems.includes(item)}
+                              onClick={() =>
+                                setProject((current) => ({
+                                  ...current,
+                                  typicalProblems: current.typicalProblems.includes(item)
+                                    ? current.typicalProblems.filter((value) => value !== item)
+                                    : [...current.typicalProblems, item].slice(-6),
+                                }))
+                              }
+                            >
+                              {item}
+                            </button>
+                          ))}
+                        </div>
+                      </fieldset>
+                      <label>
+                        <span>Harmful effect</span>
+                        <textarea
+                          value={project.harmfulEffect}
+                          onChange={(event) => update('harmfulEffect', event.target.value)}
+                          placeholder="What is causing cost, risk, waste, or failure?"
+                        />
+                      </label>
+                    </>
+                  )}
                 </section>
               )}
               {phase === 'contradiction' && (

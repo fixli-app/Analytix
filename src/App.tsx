@@ -160,6 +160,7 @@ import { PowerDialog } from './dialogs/PowerDialog'
 import { FlowchartEditor } from './diagrams/FlowchartEditor'
 import type { CreativeTemplateKind } from './diagrams/creativeTemplates'
 import { InnovationWorkbenchDialog } from './dialogs/InnovationWorkbenchDialog'
+import { InnovationPortfolioDialog } from './dialogs/InnovationPortfolioDialog'
 import type { NonparametricResult, NonparametricRequest } from './dialogs/NonparametricDialog'
 import type { ResamplingRequest, ResamplingResult } from './dialogs/ResamplingDialog'
 import { OneSampleTDialog } from './dialogs/OneSampleTDialog'
@@ -309,6 +310,7 @@ const menuContent: Record<string, string[]> = {
     'advancedControlCharts',
   ],
   creativeTools: [
+    'innovationPortfolio',
     'innovationWorkbench',
     'fishboneTool',
     'manMachinesTool',
@@ -381,6 +383,7 @@ const actionLabelKeys: Record<string, string> = {
   timeSeriesAnalysis: 'timeSeriesAnalysis',
   powerSampleSize: 'powerSampleSize',
   flowchartEditor: 'flowchartEditor',
+  innovationPortfolio: 'innovationPortfolio',
   innovationWorkbench: 'innovationWorkbench',
   fishboneTool: 'fishboneTool',
   manMachinesTool: 'manMachinesTool',
@@ -1662,6 +1665,7 @@ function App() {
   const [powerDialogOpen, setPowerDialogOpen] = useState(false)
   const [flowchartEditorOpen, setFlowchartEditorOpen] = useState(false)
   const [innovationWorkbenchOpen, setInnovationWorkbenchOpen] = useState(false)
+  const [innovationPortfolioOpen, setInnovationPortfolioOpen] = useState(false)
   const [flowchartInitialTemplate, setFlowchartInitialTemplate] =
     useState<CreativeTemplateKind | null>(null)
   const [sampleDataDialogOpen, setSampleDataDialogOpen] = useState(false)
@@ -4722,6 +4726,7 @@ function App() {
     else if (action === 'coxRegression') setCoxRegressionDialogOpen(true)
     else if (action === 'timeSeriesAnalysis') setTimeSeriesDialogOpen(true)
     else if (action === 'powerSampleSize') setPowerDialogOpen(true)
+    else if (action === 'innovationPortfolio') setInnovationPortfolioOpen(true)
     else if (action === 'innovationWorkbench') setInnovationWorkbenchOpen(true)
     else if (action === 'flowchartEditor') {
       setFlowchartInitialTemplate(null)
@@ -11544,6 +11549,10 @@ function App() {
           language={language}
           onOpenChange={setPowerDialogOpen}
           onSubmit={(request) => void runPowerAnalysis(request)}
+        />
+        <InnovationPortfolioDialog
+          open={innovationPortfolioOpen}
+          onOpenChange={setInnovationPortfolioOpen}
         />
         <InnovationWorkbenchDialog
           open={innovationWorkbenchOpen}

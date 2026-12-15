@@ -217,6 +217,31 @@ test('opens one-way ANOVA quick guide', async ({ page }, testInfo) => {
   await page.getByRole('button', { name: 'Cancel' }).click()
 })
 
+test('uses the Innovation Studio Express route end to end', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Create a workbook' }).click()
+  await page.getByRole('button', { name: 'Creative solutions' }).click()
+  await page.getByText('Innovation Studio', { exact: true }).click()
+
+  await expect(page.getByText('Click through')).toBeVisible()
+  await page.getByRole('button', { name: /Improve Make useful performance better/ }).click()
+  await page.getByRole('button', { name: 'Next', exact: true }).click()
+  await expect(page.getByText('What do you want to change?')).toBeVisible()
+  await page.getByRole('button', { name: /Reduce cost/ }).click()
+  await page.getByRole('button', { name: 'Next', exact: true }).click()
+  await expect(page.getByText('Recommended route')).toBeVisible()
+  await expect(page.locator('.innovation-express-result-hero')).toBeVisible()
+  await expect(page.locator('.innovation-express-alternatives-grid button')).toHaveCount(4)
+  await expect(page.getByText(/Selected from 4 smart alternatives/)).toBeVisible()
+  await page.locator('.innovation-express-alternatives-grid button').nth(1).click()
+  await expect(page.locator('.innovation-express-alternatives-grid button').nth(1)).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  )
+  await page.getByRole('button', { name: /Continue to test plan/ }).click()
+  await expect(page.getByText('Plan an experiment')).toBeVisible()
+})
+
 test('keeps mobile Innovation Studio phases compact and Principles scrollable', async ({
   page,
 }, testInfo) => {
@@ -243,6 +268,30 @@ test('keeps mobile Innovation Studio phases compact and Principles scrollable', 
     element.scrollTop = element.scrollHeight
   })
   await expect(page.locator('.innovation-principle-grid button').last()).toBeVisible()
+})
+
+test('creates a local Innovation portfolio idea', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Create a workbook' }).click()
+  await page.getByRole('button', { name: 'Creative solutions' }).click()
+  await page.getByText('Innovation portfolio', { exact: true }).click()
+
+  await expect(page.getByText('Capture, rank and move ideas forward')).toBeVisible()
+  await page.getByRole('textbox', { name: 'Title' }).fill('Reduce packaging waste')
+  await page
+    .getByRole('textbox', { name: 'Description' })
+    .fill('Reduce disposable packaging while preserving protection.')
+  await page.getByRole('button', { name: /Add to portfolio/ }).click()
+
+  await expect(page.getByText('Reduce packaging waste')).toBeVisible()
+  await expect(page.getByText('1 ideas')).toBeVisible()
+  await page.getByRole('textbox', { name: 'Signal or technology' }).fill('Solid-state battery')
+  await page.getByRole('textbox', { name: 'Source' }).fill('Industry report')
+  await page.getByRole('button', { name: /Add signal/ }).click()
+  await expect(page.getByText('1 signals')).toBeVisible()
+  await expect(page.getByText('Solid-state battery')).toBeVisible()
+  await page.getByRole('button', { name: 'Advance' }).click()
+  await expect(page.getByRole('article').getByText('Select', { exact: true }).first()).toBeVisible()
 })
 
 test('serves SEO fallback and social metadata without JavaScript', async ({ browser }) => {
