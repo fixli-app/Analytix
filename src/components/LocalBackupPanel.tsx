@@ -1,6 +1,14 @@
-import { useState, type ChangeEvent } from 'react'
+import { useEffect, useState, type ChangeEvent } from 'react'
 import type { WorkbookDocument } from '../store/workbook'
-import { createLocalBackup, parseLocalBackup, stageLocalRestore } from '../utils/localDataBackup'
+import { waitForLocalWrites } from '../utils/coordinatedLocalStorage'
+import {
+  createLocalBackup,
+  decryptCompleteBackup,
+  encryptCompleteBackup,
+  localBackupFormat,
+  parseLocalBackup,
+  stageLocalRestore,
+} from '../utils/localDataBackup'
 import { storageFailures, useStorageFailures } from '../utils/localStorageStatus'
 
 interface Props {
@@ -9,6 +17,8 @@ interface Props {
   onRestoreStart: () => void
   onRestoreFailure: () => void
 }
+
+type PersistenceStatus = 'checking' | 'persistent' | 'best-effort' | 'unsupported' | 'error'
 
 export function LocalBackupPanel({
   getWorkbook,
@@ -22,26 +32,78 @@ export function LocalBackupPanel({
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
+  const [persistenceStatus, setPersistenceStatus] = useState<PersistenceStatus>('checking')
+  const [persistenceBusy, setPersistenceBusy] = useState(false)
+  const [exportPassword, setExportPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [encryptedText, setEncryptedText] = useState('')
+  const [encryptedName, setEncryptedName] = useState('')
+  const [restorePassword, setRestorePassword] = useState('')
 
-  async function exportBackup() {
+  useEffect(() => {
+    let active = true
+    async function checkPersistence() {
+      if (!navigator.storage || typeof navigator.storage.persisted !== 'function') {
+        if (active) setPersistenceStatus('unsupported')
+        return
+      }
+      try {
+        const persistent = await navigator.storage.persisted()
+        if (active) setPersistenceStatus(persistent ? 'persistent' : 'best-effort')
+      } catch {
+        if (active) setPersistenceStatus('error')
+      }
+    }
+    void checkPersistence()
+    return () => {
+      active = false
+    }
+  }, [])
+
+  async function requestPersistence() {
+    if (!navigator.storage || typeof navigator.storage.persist !== 'function') {
+      setPersistenceStatus('unsupported')
+      return
+    }
+    setPersistenceBusy(true)
+    try {
+      const persistent = await navigator.storage.persist()
+      setPersistenceStatus(persistent ? 'persistent' : 'best-effort')
+    } catch {
+      setPersistenceStatus('error')
+    } finally {
+      setPersistenceBusy(false)
+    }
+  }
+
+  async function exportBackup(encrypted: boolean) {
     setError('')
     setMessage('')
     setBusy(true)
     try {
+      if (encrypted && exportPassword !== confirmPassword)
+        throw new Error('Backup passwords do not match.')
       window.dispatchEvent(new Event('meanstat-flush-local-data'))
+      await waitForLocalWrites()
       if (Object.keys(storageFailures()).length)
         throw new Error('Resolve the local storage errors before exporting a backup.')
-      const contents = await createLocalBackup(getWorkbook())
+      const backup = await createLocalBackup(getWorkbook())
+      const contents = encrypted ? await encryptCompleteBackup(backup, exportPassword) : backup
       const url = URL.createObjectURL(new Blob([contents], { type: 'application/json' }))
       const anchor = document.createElement('a')
       anchor.href = url
-      anchor.download = `meanstat-local-backup-${new Date().toISOString().slice(0, 10)}.json`
+      const prefix = encrypted ? 'meanstat-encrypted-backup' : 'meanstat-local-backup'
+      anchor.download = `${prefix}-${new Date().toISOString().slice(0, 10)}.json`
       document.body.append(anchor)
       anchor.click()
       anchor.remove()
       window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+      setExportPassword('')
+      setConfirmPassword('')
       setMessage(
-        'Complete backup downloaded as an unencrypted file. Store it somewhere private and safe.',
+        encrypted
+          ? 'Encrypted complete backup downloaded. Keep your password safe; it cannot be recovered.'
+          : 'Complete backup downloaded as an unencrypted file. Store it somewhere private and safe.',
       )
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Backup could not be created.')
@@ -50,24 +112,53 @@ export function LocalBackupPanel({
     }
   }
 
+  async function previewBackup(text: string, name: string) {
+    const data = await parseLocalBackup(text)
+    setBackupText(text)
+    setPreview(
+      `${name} · ${new Date(data.createdAt).toLocaleString()} · ${data.workbook.sheets.length} worksheets · ${Object.keys(data.storage).length} saved MeanStat data entries`,
+    )
+  }
+
   async function selectBackup(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
     event.target.value = ''
     setBackupText('')
+    setEncryptedText('')
+    setEncryptedName('')
+    setRestorePassword('')
     setPreview('')
     setError('')
+    setMessage('')
     if (!file) return
     setBusy(true)
     try {
       const text = await file.text()
-      const data = await parseLocalBackup(text)
-      setBackupText(text)
-      setPreview(
-        `${file.name} · ${new Date(data.createdAt).toLocaleString()} · ${data.workbook.sheets.length} worksheets · ${Object.keys(data.storage).length} saved MeanStat data entries`,
-      )
+      if (localBackupFormat(text) === 'encrypted') {
+        setEncryptedText(text)
+        setEncryptedName(file.name)
+      } else {
+        await previewBackup(text, file.name)
+      }
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Backup could not be read.')
     } finally {
+      setBusy(false)
+    }
+  }
+
+  async function unlockBackup() {
+    setError('')
+    setBusy(true)
+    try {
+      const text = await decryptCompleteBackup(encryptedText, restorePassword)
+      await previewBackup(text, encryptedName)
+      setEncryptedText('')
+      setEncryptedName('')
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Backup could not be unlocked.')
+    } finally {
+      setRestorePassword('')
       setBusy(false)
     }
   }
@@ -82,8 +173,9 @@ export function LocalBackupPanel({
       return
     setError('')
     setBusy(true)
-    onRestoreStart()
     try {
+      await waitForLocalWrites()
+      onRestoreStart()
       await stageLocalRestore(backupText)
       window.location.reload()
     } catch (reason) {
@@ -105,6 +197,33 @@ export function LocalBackupPanel({
             complete backup for all saved MeanStat data.
           </p>
         </section>
+        <section className="local-backup-status-note" aria-labelledby="local-persistence-title">
+          <h3 id="local-persistence-title">Browser storage protection</h3>
+          <p role="status" aria-live="polite">
+            {persistenceStatus === 'checking' && 'Checking browser storage protection…'}
+            {persistenceStatus === 'persistent' &&
+              'Persistent storage is enabled for this site. The browser should not automatically evict this data under storage pressure.'}
+            {persistenceStatus === 'best-effort' &&
+              'Persistent storage is not enabled. The browser may automatically evict this site’s data under storage pressure.'}
+            {persistenceStatus === 'unsupported' &&
+              'This browser cannot report or request persistent storage here. Automatic eviction protection is unknown.'}
+            {persistenceStatus === 'error' &&
+              'Could not check or request persistent storage. Protection is unknown; try again or check browser settings.'}
+          </p>
+          <p>
+            This does not prevent manual clearing, device failure or data loss. Keep a separate
+            complete backup.
+          </p>
+          {(persistenceStatus === 'best-effort' || persistenceStatus === 'error') && (
+            <button
+              type="button"
+              onClick={() => void requestPersistence()}
+              disabled={persistenceBusy}
+            >
+              {persistenceBusy ? 'Requesting protection…' : 'Request persistent storage'}
+            </button>
+          )}
+        </section>
         <div className="local-backup-types">
           <section className="local-backup-type" aria-labelledby="project-file-title">
             <h3 id="project-file-title">Project file (.meanstat)</h3>
@@ -123,10 +242,15 @@ export function LocalBackupPanel({
           </section>
         </div>
         <aside className="local-backup-security" role="note">
-          <strong>This backup is not encrypted or password-protected.</strong>
+          <strong>The standard backup is not encrypted or password-protected.</strong>
           <p>
             Anyone with access to the file can read it. The integrity check can detect accidental
             changes; it does not encrypt the contents. Keep the file somewhere private and safe.
+          </p>
+          <p>
+            Alternatively, download an encrypted backup using a strong password. A lost password
+            cannot be recovered. Restoring decrypts its contents on this device and temporarily
+            stages them in browser storage, which is not encrypted by MeanStat.
           </p>
         </aside>
         <section className="local-backup-restore-note" aria-labelledby="restore-safety-title">
@@ -152,10 +276,37 @@ export function LocalBackupPanel({
       ))}
       <button
         type="button"
-        onClick={() => void exportBackup()}
+        onClick={() => void exportBackup(false)}
         disabled={busy || !workbookAvailable}
       >
         Download complete backup (.json)
+      </button>
+      <label>
+        <span>Encryption password (at least 12 characters)</span>
+        <input
+          type="password"
+          autoComplete="new-password"
+          value={exportPassword}
+          onChange={(event) => setExportPassword(event.target.value)}
+          disabled={busy}
+        />
+      </label>
+      <label>
+        <span>Confirm encryption password</span>
+        <input
+          type="password"
+          autoComplete="new-password"
+          value={confirmPassword}
+          onChange={(event) => setConfirmPassword(event.target.value)}
+          disabled={busy}
+        />
+      </label>
+      <button
+        type="button"
+        onClick={() => void exportBackup(true)}
+        disabled={busy || !workbookAvailable}
+      >
+        Download encrypted complete backup (.json)
       </button>
       <label>
         <span>Choose complete backup file</span>
@@ -166,6 +317,24 @@ export function LocalBackupPanel({
           disabled={busy}
         />
       </label>
+      {encryptedText && (
+        <>
+          <p>Encrypted backup selected: {encryptedName}. Enter its password to preview it.</p>
+          <label>
+            <span>Backup password</span>
+            <input
+              type="password"
+              autoComplete="off"
+              value={restorePassword}
+              onChange={(event) => setRestorePassword(event.target.value)}
+              disabled={busy}
+            />
+          </label>
+          <button type="button" onClick={() => void unlockBackup()} disabled={busy}>
+            Unlock backup
+          </button>
+        </>
+      )}
       {preview && <p role="status">{preview}</p>}
       <button type="button" onClick={() => void restoreBackup()} disabled={busy || !backupText}>
         Restore complete local backup

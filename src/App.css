@@ -1651,6 +1651,9 @@ input:focus-visible {
 .local-backup-guidance p {
   margin-top: 5px;
 }
+.local-backup-status-note button {
+  margin-top: 8px;
+}
 .local-backup-security strong {
   color: var(--ink);
   font-size: 12px;

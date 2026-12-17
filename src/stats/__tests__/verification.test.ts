@@ -11,18 +11,21 @@ describe('verificationForResult', () => {
 
   it('does not apply descriptive or related-method evidence to a different analysis', () => {
     expect(verificationForResult({ summary: {}, oneSampleZ: {} })).toBeUndefined()
-    expect(verificationForResult({ nonparametric: { kind: 'exactMannWhitney' } })).toBeUndefined()
     expect(verificationForResult({ oneWayAnova: {}, twoWayAnova: {} })).toBeUndefined()
     expect(verificationLabel(undefined)).toBe('Unverified analysis')
   })
 
-  it('links fixture-only and specifically identified nonparametric results', () => {
+  it('links fixture-only and method-specific nonparametric results', () => {
     const descriptive = verificationForResult({ title: 'Descriptive statistics', summary: {} })
     expect(descriptive?.methodId).toBe('descriptive')
     expect(verificationLabel(descriptive)).toBe('Fixture checks: selected cases only')
     expect(verificationForResult({ nonparametric: { kind: 'mannWhitney' } })?.methodId).toBe(
       'mann-whitney',
     )
+    const exact = verificationForResult({ nonparametric: { kind: 'exactMannWhitney' } })
+    expect(exact?.methodId).toBe('mann-whitney-exact')
+    expect(exact?.status).toBe('externally-verified')
+    expect(exact?.note).toContain('rejects ties')
   })
 
   it('links external verification only to contingency table results', () => {

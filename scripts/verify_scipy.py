@@ -255,6 +255,25 @@ for name, fixture in pearson_fixtures["cases"].items():
     check(f"{prefix} confidence lower", fixture["confidenceInterval"][0], interval.low)
     check(f"{prefix} confidence upper", fixture["confidenceInterval"][1], interval.high)
 
+mann_whitney_path = FIXTURE_PATH.with_name("mann-whitney-scipy.json")
+mann_whitney_fixtures = json.loads(mann_whitney_path.read_text(encoding="utf-8"))
+for method_name in ("asymptotic", "exact"):
+    method = "asymptotic" if method_name == "asymptotic" else "exact"
+    for name, fixture in mann_whitney_fixtures[method_name].items():
+        first = [value for value in fixture["first"] if value is not None]
+        second = [value for value in fixture["second"] if value is not None]
+        result = stats.mannwhitneyu(
+            first,
+            second,
+            alternative="two-sided",
+            method=method,
+            use_continuity=True,
+        )
+        u_statistic = min(float(result.statistic), len(first) * len(second) - result.statistic)
+        prefix = f"Mann-Whitney {method_name} {name}"
+        check(f"{prefix} U", fixture["uStatistic"], u_statistic)
+        check(f"{prefix} p-value", fixture["pValue"], result.pvalue)
+
 print(
     f"SciPy {scipy.__version__} matches the shared reference values. "
     "Run the matching Vitest files to compare MeanStat with those same values."

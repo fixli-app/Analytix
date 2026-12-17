@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { ChartNoAxesCombined, Plus, Trash2, X } from 'lucide-react'
 import { buildGraph } from '../charts/graphData'
@@ -19,7 +19,21 @@ import {
 } from '../quality/valueStream'
 import { DmaicToolsPanel } from './DmaicToolsPanel'
 import { QuickGuide } from '../components/QuickGuide'
-import { reportStorageFailure, writeLocalStorage } from '../utils/localStorageStatus'
+import {
+  clearStorageFailure,
+  isStorageProtected,
+  protectStorageKey,
+  reportStorageFailure,
+  storageFailures,
+} from '../utils/localStorageStatus'
+import {
+  hasPendingLocalWrites,
+  queueLocalWrite,
+  updateLocalStorage,
+} from '../utils/coordinatedLocalStorage'
+
+const storageKey = 'meanstat-quality-workspace'
+class QualityConflictError extends Error {}
 
 type QualityTool =
   | 'dmaic'
@@ -410,11 +424,66 @@ function createDefaultWorkspace(): QualityWorkspace {
   }
 }
 
-function loadWorkspace(): QualityWorkspace {
+function matchesWorkspaceShape(value: unknown, example: unknown, path = ''): boolean {
+  const allowed: Record<string, readonly string[]> = {
+    'vocRows[].functionalResponse': ['', 'like', 'expect', 'neutral', 'tolerate', 'dislike'],
+    'vocRows[].dysfunctionalResponse': ['', 'like', 'expect', 'neutral', 'tolerate', 'dislike'],
+    'pdcaRows[].status': ['planned', 'doing', 'checked', 'standardized'],
+    'dmaicTools.kaizenRows[].status': ['planned', 'doing', 'checked', 'standardized'],
+    'dmaicTools.pokaYokeRows[].status': ['planned', 'implemented', 'verified'],
+    'dmaicTools.pokaYokeRows[].method': ['prevention', 'detection'],
+    'dmaicTools.benchmarkRows[].direction': ['higher', 'lower'],
+    'dmaicTools.beforeAfterRows[].direction': ['higher', 'lower'],
+    'dmaicTools.faultTreeNodes[].kind': ['and', 'or', 'event'],
+  }
+  if (allowed[path]) return typeof value === 'string' && allowed[path].includes(value)
+  if (Array.isArray(example)) {
+    if (!Array.isArray(value)) return false
+    const emptyExamples: Record<string, unknown> = {
+      'dmaicTools.relationLinks': { id: '', fromId: '', toId: '' },
+      'dmaicTools.faultTreeNodes': {
+        id: '',
+        parentId: '',
+        label: '',
+        kind: 'event',
+        probability: 0,
+      },
+    }
+    const itemExample: unknown = example[0] ?? emptyExamples[path]
+    return (
+      itemExample !== undefined &&
+      value.every((item) => matchesWorkspaceShape(item, itemExample, `${path}[]`))
+    )
+  }
+  if (example && typeof example === 'object') {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+    const object = value as Record<string, unknown>
+    if (path === 'dmaicTools.decisionAlternatives[].scores') {
+      return Object.values(object).every(
+        (score) => typeof score === 'number' && Number.isFinite(score),
+      )
+    }
+    if (path === 'dmaicTools.pughAlternatives[].scores') {
+      return Object.values(object).every((score) =>
+        ['plus', 'same', 'minus'].includes(String(score)),
+      )
+    }
+    return Object.entries(example).every(([key, child]) =>
+      matchesWorkspaceShape(object[key], child, path ? `${path}.${key}` : key),
+    )
+  }
+  return typeof value === typeof example && (typeof value !== 'number' || Number.isFinite(value))
+}
+
+function isQualityWorkspace(value: unknown): value is QualityWorkspace {
+  return matchesWorkspaceShape(value, createDefaultWorkspace())
+}
+
+function loadWorkspace(current: string | null): QualityWorkspace {
   const defaults = createDefaultWorkspace()
   try {
     const raw =
-      localStorage.getItem('meanstat-quality-workspace') ??
+      current ??
       localStorage.getItem('statlab-quality-workspace') ??
       localStorage.getItem('moreanalys-quality-workspace')
     if (raw === null) return defaults
@@ -517,12 +586,19 @@ export function QualityStudioDialog({
   const [phase, setPhase] = useState<DmaicPhase>('Define')
   const [initialWorkspace] = useState(() => {
     try {
-      return { workspace: loadWorkspace(), valid: true }
+      const revision = localStorage.getItem(storageKey)
+      return { workspace: loadWorkspace(revision), revision, valid: true }
     } catch {
-      return { workspace: createDefaultWorkspace(), valid: false }
+      return { workspace: createDefaultWorkspace(), revision: null, valid: false }
     }
   })
   const [workspace, setWorkspace] = useState<QualityWorkspace>(initialWorkspace.workspace)
+  const storedWorkspace = useRef(initialWorkspace.revision)
+  const [storageError, setStorageError] = useState(
+    initialWorkspace.valid ? '' : 'Could not read quality data. Existing data was not overwritten.',
+  )
+  const [storageConflict, setStorageConflict] = useState(false)
+  const [importError, setImportError] = useState('')
   const isSwedish = language === 'sv'
   const category = toolList.find((item) => item.id === tool)!.category
   const visibleTools = toolList.filter((item) => item.category === category)
@@ -549,16 +625,72 @@ export function QualityStudioDialog({
     }
   }, [language, workspace.checkSheetRows])
 
+  const protectChangedWorkspace = useCallback((unsupported = false) => {
+    const message = unsupported
+      ? 'This browser cannot safely coordinate quality workspace writes. Export your work before reloading; the saved version was not overwritten.'
+      : 'The quality workspace changed in another tab. Export your work before reloading; the saved version was not overwritten.'
+    setStorageConflict(true)
+    setStorageError(message)
+    reportStorageFailure(storageKey, message)
+    protectStorageKey(storageKey, message)
+  }, [])
+
+  const saveWorkspace = useCallback(
+    (current: QualityWorkspace) => {
+      const next = JSON.stringify(current)
+      queueLocalWrite(
+        async () => {
+          if (isStorageProtected(storageKey)) return
+          const written = await updateLocalStorage(storageKey, (previous) => {
+            if (previous !== storedWorkspace.current) throw new QualityConflictError()
+            return { next, result: undefined }
+          })
+          storedWorkspace.current = written.next
+          setStorageError('')
+          clearStorageFailure(storageKey)
+        },
+        (reason) => {
+          if (isStorageProtected(storageKey)) return
+          if (reason instanceof QualityConflictError) {
+            protectChangedWorkspace()
+          } else if (!navigator.locks || typeof navigator.locks.request !== 'function') {
+            protectChangedWorkspace(true)
+          } else {
+            const message = 'Could not save the quality workspace. Your changes may be lost.'
+            setStorageError(message)
+            reportStorageFailure(storageKey, message)
+          }
+        },
+      )
+    },
+    [protectChangedWorkspace],
+  )
+
   useEffect(() => {
     if (!initialWorkspace.valid) {
       reportStorageFailure(
-        'meanstat-quality-workspace',
+        storageKey,
         'Could not read quality data. Existing data was not overwritten.',
       )
       return
     }
-    writeLocalStorage('meanstat-quality-workspace', JSON.stringify(workspace))
-  }, [workspace, initialWorkspace.valid])
+    if (workspace === initialWorkspace.workspace) return
+    saveWorkspace(workspace)
+  }, [workspace, initialWorkspace, saveWorkspace])
+
+  useEffect(() => {
+    function receiveStorageChange(event: StorageEvent) {
+      if (event.storageArea !== localStorage || (event.key !== storageKey && event.key !== null))
+        return
+      try {
+        if (localStorage.getItem(storageKey) !== storedWorkspace.current) protectChangedWorkspace()
+      } catch {
+        protectChangedWorkspace()
+      }
+    }
+    window.addEventListener('storage', receiveStorageChange)
+    return () => window.removeEventListener('storage', receiveStorageChange)
+  }, [protectChangedWorkspace])
 
   useEffect(() => {
     if (Array.isArray(workspace.controlPlanRows)) return
@@ -664,6 +796,70 @@ export function QualityStudioDialog({
     )
   }
 
+  function exportWorkspace() {
+    const blob = new Blob([JSON.stringify(workspace, null, 2)], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const anchor = document.createElement('a')
+    anchor.href = url
+    anchor.download = 'meanstat-quality-workspace.json'
+    anchor.click()
+    URL.revokeObjectURL(url)
+  }
+
+  async function importWorkspace(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    setImportError('')
+    if (!file) return
+    try {
+      const value: unknown = JSON.parse(await file.text())
+      if (!isQualityWorkspace(value)) throw new Error('Invalid quality workspace.')
+      if (isStorageProtected(storageKey) || storageFailures()[storageKey]) {
+        setImportError(
+          isSwedish
+            ? 'Lös det lokala sparfelet innan import.'
+            : 'Resolve the local save error before importing.',
+        )
+        return
+      }
+      if (hasPendingLocalWrites()) {
+        setImportError(
+          isSwedish
+            ? 'Vänta tills lokal sparning är klar.'
+            : 'Wait for local writes to finish before importing.',
+        )
+        return
+      }
+      if (
+        !window.confirm(
+          isSwedish
+            ? 'Ersätta den aktuella kvalitetsarbetsytan med filen? Exportera den först om du vill behålla den.'
+            : 'Replace the current quality workspace with this file? Export it first if you need to keep it.',
+        )
+      )
+        return
+      setWorkspace(value)
+    } catch {
+      setImportError(
+        isSwedish
+          ? 'Importen misslyckades. Välj en giltig JSON-fil för kvalitetsarbetsytan.'
+          : 'Could not import the workspace. Select a valid quality workspace JSON file.',
+      )
+    }
+  }
+
+  const displayedStorageError = !isSwedish
+    ? storageError
+    : storageError.includes('cannot safely coordinate')
+      ? 'Webbläsaren kan inte säkert samordna sparning av kvalitetsdata. Exportera arbetet innan du laddar om; den sparade versionen har inte skrivits över.'
+      : storageError.includes('changed in another tab')
+        ? 'Kvalitetsarbetsytan har ändrats i en annan flik. Exportera arbetet innan du laddar om; den sparade versionen har inte skrivits över.'
+        : storageError.includes('Could not read')
+          ? 'Kvalitetsdata kunde inte läsas. Befintliga data har inte skrivits över.'
+          : storageError
+            ? 'Kvalitetsarbetsytan kunde inte sparas. Ändringar kan gå förlorade.'
+            : ''
+
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
@@ -690,6 +886,55 @@ export function QualityStudioDialog({
               </button>
             </Dialog.Close>
           </div>
+          {storageError && (
+            <div>
+              <p role="alert">{displayedStorageError}</p>
+              {initialWorkspace.valid && !storageConflict && (
+                <button type="button" onClick={() => saveWorkspace(workspace)}>
+                  {isSwedish ? 'Försök spara igen' : 'Retry saving'}
+                </button>
+              )}
+              <button type="button" onClick={exportWorkspace}>
+                {isSwedish
+                  ? 'Exportera kvalitetsarbetsytan (.json)'
+                  : 'Export quality workspace (.json)'}
+              </button>
+              <p>
+                {isSwedish
+                  ? 'JSON-exporten är okrypterad. Förvara den säkert.'
+                  : 'JSON exports are not encrypted. Keep them private and safe.'}
+              </p>
+            </div>
+          )}
+          {importError && <p role="alert">{importError}</p>}
+          <details>
+            <summary>
+              {isSwedish ? 'Återställning och JSON' : 'Workspace recovery and JSON'}
+            </summary>
+            <p>
+              {isSwedish
+                ? 'JSON-exporten är okrypterad. Förvara den säkert.'
+                : 'JSON exports are not encrypted. Keep them private and safe.'}
+            </p>
+            {!storageError && (
+              <button type="button" onClick={exportWorkspace}>
+                {isSwedish
+                  ? 'Exportera kvalitetsarbetsytan (.json)'
+                  : 'Export quality workspace (.json)'}
+              </button>
+            )}
+            <label>
+              <span>
+                {isSwedish ? 'Ersätt arbetsytan från JSON' : 'Replace workspace from quality JSON'}
+              </span>
+              <input
+                type="file"
+                accept=".json,application/json"
+                onChange={(event) => void importWorkspace(event)}
+                disabled={!initialWorkspace.valid || Boolean(storageError)}
+              />
+            </label>
+          </details>
           <QuickGuide
             title="How to choose a quality tool"
             summary="Start from the problem, then move through evidence, cause, improvement, and control."

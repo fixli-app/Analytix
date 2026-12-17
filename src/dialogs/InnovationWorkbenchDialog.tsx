@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import {
   Check,
@@ -14,10 +14,21 @@ import { QuickGuide } from '../components/QuickGuide'
 import {
   clearStorageFailure,
   isStorageProtected,
+  protectStorageKey,
   reportStorageFailure,
-  writeLocalStorage,
+  storageFailures,
 } from '../utils/localStorageStatus'
+import {
+  hasPendingLocalWrites,
+  queueLocalWrite,
+  updateLocalStorage,
+} from '../utils/coordinatedLocalStorage'
 import type { StudioSnapshot } from '../innovation/innovationPortfolio'
+import {
+  portfolioStorageKey as portfolioKey,
+  runPortfolioOperation,
+  updatePortfolioStorage,
+} from '../innovation/portfolioStorage'
 import { recommendContradictionPrinciples } from '../innovation/contradictionMatrix'
 import innovationIllustrationsData from '../innovation/innovationIllustrations.json'
 import {
@@ -39,7 +50,30 @@ interface InnovationWorkbenchDialogProps {
 }
 
 const storageKey = 'meanstat-innovation-workbench-v1'
-const portfolioKey = 'meanstat-innovation-portfolio-v1'
+class StudioConflictError extends Error {}
+
+function isStudioProject(value: unknown): value is InnovationProject {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+  const project = value as Record<string, unknown>
+  const defaults = defaultInnovationProject()
+  for (const [key, expected] of Object.entries(defaults)) {
+    const actual = project[key]
+    if (Array.isArray(expected)) {
+      if (!Array.isArray(actual) || !actual.every((item) => typeof item === 'string')) return false
+    } else if (typeof actual !== typeof expected) {
+      return false
+    } else if (typeof actual === 'number' && !Number.isFinite(actual)) {
+      return false
+    }
+  }
+  return (
+    (project.selectedIdea === undefined || typeof project.selectedIdea === 'string') &&
+    ['improve', 'harmful', 'contradiction', 'idealize', 'synthesize', 'next-generation'].includes(
+      String(project.route),
+    ) &&
+    ['pending', 'adopt', 'adapt', 'stop'].includes(String(project.decision))
+  )
+}
 
 function isPortfolioChoice(
   value: unknown,
@@ -49,11 +83,11 @@ function isPortfolioChoice(
   return typeof idea.id === 'string' && typeof idea.title === 'string'
 }
 
-function readPortfolioForSnapshot(): {
+function readPortfolioForSnapshot(raw = localStorage.getItem(portfolioKey)): {
   saved: Record<string, unknown>
   ideas: { id: string; title: string; [key: string]: unknown }[]
 } {
-  const value: unknown = JSON.parse(localStorage.getItem(portfolioKey) ?? '{}')
+  const value: unknown = JSON.parse(raw ?? '{}')
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     throw new Error('Invalid portfolio data.')
   }
@@ -163,6 +197,11 @@ export function InnovationWorkbenchDialog({ open, onOpenChange }: InnovationWork
   const [phase, setPhase] = useState<InnovationPhase>('define')
   const resultEvidenceRef = useRef<HTMLTextAreaElement>(null)
   const [storageReady, setStorageReady] = useState(false)
+  const storedProject = useRef<string | null>(null)
+  const initialProjectSave = useRef(true)
+  const [storageError, setStorageError] = useState('')
+  const [storageConflict, setStorageConflict] = useState(false)
+  const [importError, setImportError] = useState('')
   const [portfolioChoices, setPortfolioChoices] = useState<{ id: string; title: string }[]>([])
   const [portfolioIdeaId, setPortfolioIdeaId] = useState('')
   const [portfolioStatus, setPortfolioStatus] = useState('')
@@ -171,13 +210,15 @@ export function InnovationWorkbenchDialog({ open, onOpenChange }: InnovationWork
   useEffect(() => {
     try {
       const raw = localStorage.getItem(storageKey)
-      const saved = raw === null ? null : (JSON.parse(raw) as InnovationProject | null)
-      if (raw !== null && (!saved || typeof saved !== 'object' || Array.isArray(saved))) {
-        throw new Error('Invalid Innovation Studio data.')
+      storedProject.current = raw
+      if (raw !== null) {
+        const saved: unknown = JSON.parse(raw)
+        if (!isStudioProject(saved)) throw new Error('Invalid Innovation Studio data.')
+        setProject(saved)
       }
-      if (saved) setProject(saved)
       setStorageReady(true)
     } catch {
+      setStorageError('Could not read Innovation Studio data. Existing data was not overwritten.')
       reportStorageFailure(
         storageKey,
         'Could not read Innovation Studio data. Existing data was not overwritten.',
@@ -185,9 +226,69 @@ export function InnovationWorkbenchDialog({ open, onOpenChange }: InnovationWork
     }
   }, [])
 
+  const protectChangedProject = useCallback((unsupported = false) => {
+    const message = unsupported
+      ? 'This browser cannot safely coordinate Innovation Studio writes. Export this project before reloading; the saved version was not overwritten.'
+      : 'Innovation Studio changed in another tab. Export this project before reloading; the saved version was not overwritten.'
+    setStorageConflict(true)
+    setStorageError(message)
+    reportStorageFailure(storageKey, message)
+    protectStorageKey(storageKey, message)
+  }, [])
+
+  const saveProject = useCallback(
+    (current: InnovationProject) => {
+      const next = JSON.stringify(current)
+      queueLocalWrite(
+        async () => {
+          if (isStorageProtected(storageKey)) return
+          const written = await updateLocalStorage(storageKey, (previous) => {
+            if (previous !== storedProject.current) throw new StudioConflictError()
+            return { next, result: undefined }
+          })
+          storedProject.current = written.next
+          setStorageError('')
+          clearStorageFailure(storageKey)
+        },
+        (reason) => {
+          if (isStorageProtected(storageKey)) return
+          if (reason instanceof StudioConflictError) {
+            protectChangedProject()
+          } else if (!navigator.locks || typeof navigator.locks.request !== 'function') {
+            protectChangedProject(true)
+          } else {
+            const message = 'Could not save Innovation Studio. Your changes may be lost.'
+            setStorageError(message)
+            reportStorageFailure(storageKey, message)
+          }
+        },
+      )
+    },
+    [protectChangedProject],
+  )
+
   useEffect(() => {
-    if (storageReady) writeLocalStorage(storageKey, JSON.stringify(project))
-  }, [project, storageReady])
+    if (!storageReady) return
+    if (initialProjectSave.current) {
+      initialProjectSave.current = false
+      return
+    }
+    saveProject(project)
+  }, [project, saveProject, storageReady])
+
+  useEffect(() => {
+    function receiveStorageChange(event: StorageEvent) {
+      if (event.storageArea !== localStorage || (event.key !== storageKey && event.key !== null))
+        return
+      try {
+        if (localStorage.getItem(storageKey) !== storedProject.current) protectChangedProject()
+      } catch {
+        protectChangedProject()
+      }
+    }
+    window.addEventListener('storage', receiveStorageChange)
+    return () => window.removeEventListener('storage', receiveStorageChange)
+  }, [protectChangedProject])
 
   useEffect(() => {
     if (!open) return
@@ -367,15 +468,11 @@ export function InnovationWorkbenchDialog({ open, onOpenChange }: InnovationWork
     }))
   }
 
-  function attachPortfolioSnapshot() {
+  async function attachPortfolioSnapshot() {
     setPortfolioError('')
     setPortfolioStatus('')
     try {
       if (isStorageProtected(portfolioKey)) throw new Error('Portfolio data is protected.')
-      const { saved, ideas } = readPortfolioForSnapshot()
-      if (ideas.filter((idea) => idea.id === portfolioIdeaId).length !== 1) {
-        throw new Error('The selected portfolio idea is missing or ambiguous.')
-      }
       const snapshot: StudioSnapshot = {
         projectId: project.id,
         problem: project.problem,
@@ -384,15 +481,23 @@ export function InnovationWorkbenchDialog({ open, onOpenChange }: InnovationWork
         evidence: project.evidence,
         decision: project.decision,
       }
-      saved.ideas = ideas.map((idea) =>
-        idea.id === portfolioIdeaId ? { ...idea, studioSnapshot: snapshot } : idea,
-      )
-      localStorage.setItem(portfolioKey, JSON.stringify(saved))
-      window.dispatchEvent(
-        new CustomEvent('meanstat-portfolio-studio-snapshot', {
-          detail: { ideaId: portfolioIdeaId, snapshot },
-        }),
-      )
+      await runPortfolioOperation(async () => {
+        const written = await updatePortfolioStorage((previous) => {
+          const { saved, ideas } = readPortfolioForSnapshot(previous)
+          if (ideas.filter((idea) => idea.id === portfolioIdeaId).length !== 1) {
+            throw new Error('The selected portfolio idea is missing or ambiguous.')
+          }
+          saved.ideas = ideas.map((idea) =>
+            idea.id === portfolioIdeaId ? { ...idea, studioSnapshot: snapshot } : idea,
+          )
+          return { next: JSON.stringify(saved), result: { ideaId: portfolioIdeaId, snapshot } }
+        })
+        window.dispatchEvent(
+          new CustomEvent('meanstat-portfolio-studio-snapshot', {
+            detail: written,
+          }),
+        )
+      })
       clearStorageFailure(portfolioKey)
       setPortfolioStatus('Snapshot attached. It will not update automatically.')
     } catch {
@@ -408,6 +513,44 @@ export function InnovationWorkbenchDialog({ open, onOpenChange }: InnovationWork
         ? current.selectedPrinciples.filter((item) => item !== name)
         : [...current.selectedPrinciples, name].slice(-6),
     }))
+  }
+
+  function exportProject() {
+    const blob = new Blob([JSON.stringify(project, null, 2)], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const anchor = document.createElement('a')
+    anchor.href = url
+    anchor.download = 'meanstat-innovation-studio.json'
+    anchor.click()
+    URL.revokeObjectURL(url)
+  }
+
+  async function importProject(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    setImportError('')
+    if (!file) return
+    try {
+      const value: unknown = JSON.parse(await file.text())
+      if (!isStudioProject(value)) throw new Error('Invalid project.')
+      if (isStorageProtected(storageKey) || storageFailures()[storageKey]) {
+        setImportError('Resolve the local save error before importing.')
+        return
+      }
+      if (hasPendingLocalWrites()) {
+        setImportError('Wait for local writes to finish before importing.')
+        return
+      }
+      if (
+        !window.confirm(
+          'Replace the current Innovation Studio project with this file? Export the current project first if you need to keep it.',
+        )
+      )
+        return
+      setProject(value)
+    } catch {
+      setImportError('Could not import the project. Select a valid Innovation Studio JSON file.')
+    }
   }
 
   return (
@@ -430,6 +573,39 @@ export function InnovationWorkbenchDialog({ open, onOpenChange }: InnovationWork
               </button>
             </Dialog.Close>
           </div>
+          {storageError && (
+            <div>
+              <p role="alert">{storageError}</p>
+              {storageReady && !storageConflict && (
+                <button type="button" onClick={() => saveProject(project)}>
+                  Retry saving
+                </button>
+              )}
+              <button type="button" onClick={exportProject}>
+                Export this Studio project (.json)
+              </button>
+              <p>JSON exports are not encrypted. Keep them private and safe.</p>
+            </div>
+          )}
+          {importError && <p role="alert">{importError}</p>}
+          <details>
+            <summary>Project recovery and JSON</summary>
+            <p>JSON exports are not encrypted. Keep them private and safe.</p>
+            {!storageError && (
+              <button type="button" onClick={exportProject}>
+                Export this Studio project (.json)
+              </button>
+            )}
+            <label>
+              <span>Replace project from Studio JSON</span>
+              <input
+                type="file"
+                accept=".json,application/json"
+                onChange={(event) => void importProject(event)}
+                disabled={!storageReady || Boolean(storageError)}
+              />
+            </label>
+          </details>
           <QuickGuide
             title="How to use Innovation Studio"
             summary="Keep the problem, idea, experiment, result, and decision connected."
@@ -1468,7 +1644,7 @@ export function InnovationWorkbenchDialog({ open, onOpenChange }: InnovationWork
                     <button
                       type="button"
                       disabled={!portfolioIdeaId || !project.selectedIdea?.trim()}
-                      onClick={attachPortfolioSnapshot}
+                      onClick={() => void attachPortfolioSnapshot()}
                     >
                       Attach snapshot
                     </button>

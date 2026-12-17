@@ -58,6 +58,7 @@ import { workbookDocument } from './store/workbook'
 import { LocalBackupPanel } from './components/LocalBackupPanel'
 import { OfflineStatus } from './components/OfflineStatus'
 import { VerificationEvidence } from './components/VerificationEvidence'
+import { hasPendingLocalWrites } from './utils/coordinatedLocalStorage'
 import {
   removeLocalStorage,
   protectStorageKey,
@@ -2251,6 +2252,7 @@ function App() {
         saveError ||
         hasDraft ||
         pendingWorkbookSaveRef.current ||
+        hasPendingLocalWrites() ||
         Object.keys(storageFailures()).length > 0
       ) {
         event.preventDefault()
@@ -5635,9 +5637,9 @@ function App() {
           onClick={(event) => {
             event.preventDefault()
             if (
-              (saveError || Object.keys(storageFailures()).length > 0) &&
+              (saveError || hasPendingLocalWrites() || Object.keys(storageFailures()).length > 0) &&
               !window.confirm(
-                'Some local changes could not be saved. Leaving may discard them. Continue?',
+                'Some local changes are unsaved or still saving. Leaving may discard them. Continue?',
               )
             )
               return

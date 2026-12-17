@@ -4,6 +4,124 @@ import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { extname, resolve, sep } from 'node:path'
 
+test('saves portfolio, Stickyboard, Studio and quality work offline', async ({ page, context }) => {
+  await page.goto('/')
+  await expect(page.getByRole('status', { name: 'Offline availability' })).toHaveText(
+    'Offline ready',
+    { timeout: 150_000 },
+  )
+  await context.setOffline(true)
+  await page.reload()
+  await page.getByRole('button', { name: 'Create a workbook' }).click()
+  await page.getByRole('button', { name: 'Creative solutions' }).click()
+  await page.getByText('Innovation portfolio', { exact: true }).click()
+  await page.getByRole('textbox', { name: 'Title' }).fill('Offline portfolio idea')
+  await page.getByRole('button', { name: /Add to portfolio/ }).click()
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem('meanstat-innovation-portfolio-v1')))
+    .toContain('Offline portfolio idea')
+  await page.getByRole('button', { name: /Close innovation portfolio/i }).click()
+  await page.getByRole('button', { name: 'Creative solutions' }).click()
+  await page.getByText('Stickyboard', { exact: true }).click()
+  await page.getByRole('textbox', { name: 'Sticky text' }).fill('Offline Stickyboard idea')
+  await page.getByRole('button', { name: /Add sticky/ }).click()
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem('meanstat-stickyboards-v1')))
+    .toContain('Offline Stickyboard idea')
+  await page.getByRole('button', { name: 'Promote', exact: true }).click()
+  await expect(page.getByRole('status')).toContainText('Idea saved')
+  const saved = await page.evaluate(() => localStorage.getItem('meanstat-innovation-portfolio-v1'))
+  expect(saved).toContain('Offline portfolio idea')
+  expect(saved).toContain('Offline Stickyboard idea')
+  await page.getByRole('button', { name: 'Close Stickyboard' }).click()
+  await page.getByRole('button', { name: 'Creative solutions' }).click()
+  await page.getByText('Innovation Studio', { exact: true }).click()
+  await page
+    .getByRole('navigation', { name: 'Innovation workflow' })
+    .getByRole('button', { name: /^Experiment/ })
+    .click()
+  await page.getByRole('textbox', { name: 'Idea to test' }).fill('Offline Studio idea')
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem('meanstat-innovation-workbench-v1')))
+    .toContain('Offline Studio idea')
+  await page.getByRole('button', { name: 'Close Innovation Studio' }).click()
+  await page.keyboard.press('Control+k')
+  await page.locator('.command-palette-search input').fill('Quality toolkit')
+  await page
+    .locator('.command-palette-results')
+    .getByRole('option', { name: /Quality toolkit/ })
+    .click()
+  await page.getByRole('textbox', { name: 'Decisions and notes' }).fill('Offline quality note')
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem('meanstat-quality-workspace')))
+    .toContain('Offline quality note')
+  await page.reload()
+  await page.getByRole('button', { name: /^(Create a workbook|Continue )/ }).click()
+  await page.getByRole('button', { name: 'Creative solutions' }).click()
+  await page.getByText('Innovation portfolio', { exact: true }).click()
+  await expect(page.locator('.innovation-portfolio-list')).toContainText('Offline portfolio idea')
+  await expect(page.locator('.innovation-portfolio-list')).toContainText('Offline Stickyboard idea')
+  await page.getByRole('button', { name: /Close innovation portfolio/i }).click()
+  await page.getByRole('button', { name: 'Creative solutions' }).click()
+  await page.getByText('Stickyboard', { exact: true }).click()
+  await expect(page.getByText('Offline Stickyboard idea')).toBeVisible()
+  await page.getByRole('button', { name: 'Close Stickyboard' }).click()
+  await page.getByRole('button', { name: 'Creative solutions' }).click()
+  await page.getByText('Innovation Studio', { exact: true }).click()
+  await page
+    .getByRole('navigation', { name: 'Innovation workflow' })
+    .getByRole('button', { name: /^Experiment/ })
+    .click()
+  await expect(page.getByRole('textbox', { name: 'Idea to test' })).toHaveValue(
+    'Offline Studio idea',
+  )
+  await page.getByRole('button', { name: 'Close Innovation Studio' }).click()
+  await page.keyboard.press('Control+k')
+  await page.locator('.command-palette-search input').fill('Quality toolkit')
+  await page
+    .locator('.command-palette-results')
+    .getByRole('option', { name: /Quality toolkit/ })
+    .click()
+  await expect(page.getByRole('textbox', { name: 'Decisions and notes' })).toHaveValue(
+    'Offline quality note',
+  )
+})
+
+test('exports and restores encrypted complete backups offline', async ({ page, context }) => {
+  await page.goto('/')
+  await expect(page.getByRole('status', { name: 'Offline availability' })).toHaveText(
+    'Offline ready',
+    { timeout: 150_000 },
+  )
+  await context.setOffline(true)
+  await page.reload()
+  await page.getByRole('button', { name: 'Local backup' }).click()
+  const panel = page.locator('.local-backup-panel')
+  const password = 'offline backup password'
+  await panel.getByLabel('Encryption password (at least 12 characters)').fill(password)
+  await panel.getByLabel('Confirm encryption password').fill(password)
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    panel.getByRole('button', { name: 'Download encrypted complete backup (.json)' }).click(),
+  ])
+  const chunks: Buffer[] = []
+  for await (const chunk of await download.createReadStream()) chunks.push(Buffer.from(chunk))
+  await panel.getByLabel('Choose complete backup file').setInputFiles({
+    name: 'encrypted.json',
+    mimeType: 'application/json',
+    buffer: Buffer.concat(chunks),
+  })
+  await panel.getByLabel('Backup password', { exact: true }).fill(password)
+  await panel.getByRole('button', { name: 'Unlock backup' }).click()
+  await expect(panel.getByText(/1 worksheets/)).toBeVisible()
+  page.once('dialog', (dialog) => void dialog.accept())
+  await Promise.all([
+    page.waitForEvent('load'),
+    panel.getByRole('button', { name: 'Restore complete local backup' }).click(),
+  ])
+  await expect(page.getByRole('button', { name: 'Local backup' })).toBeVisible()
+})
+
 test('works offline after its first visit without pre-opening features', async ({
   page,
   context,

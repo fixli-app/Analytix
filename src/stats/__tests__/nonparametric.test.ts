@@ -9,6 +9,7 @@ import {
   signTest,
   wilcoxonSignedRank,
 } from '../nonparametric'
+import reference from './fixtures/mann-whitney-scipy.json'
 
 describe('nonparametric tests', () => {
   it('computes tie-corrected Mann-Whitney U with continuity-corrected normal approximation', () => {
@@ -25,6 +26,21 @@ describe('nonparametric tests', () => {
     expect(tied.pValue).toBeLessThan(1)
   })
 
+  it('matches selected SciPy asymptotic Mann-Whitney references', () => {
+    for (const [name, fixture] of Object.entries(reference.asymptotic)) {
+      const result = mannWhitney(fixture.first, fixture.second)
+
+      expect(result.count1, name).toBe(fixture.count1)
+      expect(result.count2, name).toBe(fixture.count2)
+      expect(result.uStatistic, name).toBeCloseTo(fixture.uStatistic, 12)
+      if (name === 'smallP') {
+        expect(Math.abs(result.pValue / fixture.pValue - 1), name).toBeLessThan(2e-6)
+      } else {
+        expect(result.pValue, name).toBeCloseTo(fixture.pValue, 12)
+      }
+    }
+  })
+
   it('computes exact small-sample Mann-Whitney inference', () => {
     const result = exactMannWhitney([1, 2, 3], [4, 5, 6])
     expect(result.count1).toBe(3)
@@ -32,6 +48,17 @@ describe('nonparametric tests', () => {
     expect(result.uStatistic).toBe(0)
     expect(result.pValue).toBeGreaterThan(0)
     expect(result.pValue).toBeLessThanOrEqual(0.2)
+  })
+
+  it('matches selected SciPy exact Mann-Whitney references', () => {
+    for (const [name, fixture] of Object.entries(reference.exact)) {
+      const result = exactMannWhitney(fixture.first, fixture.second)
+
+      expect(result.count1, name).toBe(fixture.count1)
+      expect(result.count2, name).toBe(fixture.count2)
+      expect(result.uStatistic, name).toBeCloseTo(fixture.uStatistic, 12)
+      expect(result.pValue, name).toBeCloseTo(fixture.pValue, 12)
+    }
   })
 
   it('computes Kruskal-Wallis H and tie-corrected group summaries', () => {

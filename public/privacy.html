@@ -47,6 +47,11 @@
         workspaces use localStorage. Browser storage belongs to the current browser and device; it
         can be unavailable or cleared by the user, browser settings or private browsing.
       </p>
+      <p>
+        In Local backup, you can check and request persistent storage when your browser supports it.
+        The browser decides whether to grant the request. Persistence reduces automatic eviction
+        under storage pressure; it does not prevent manual clearing or replace a separate backup.
+      </p>
       <h2>Project files and complete backups</h2>
       <p>
         A .meanstat project file contains the workbook only. A complete local backup also contains
@@ -55,10 +60,12 @@
         Restoring it replaces the saved MeanStat data for this site and reloads the app.
       </p>
       <p>
-        Complete local backup files are JSON and are not encrypted or password-protected. Their
-        integrity check does not encrypt the contents. Anyone with access to an exported file can
-        read it, so store backups securely and use your organization's approved storage and sharing
-        policies. Offline availability is not a backup.
+        Standard complete local backup files are unencrypted JSON. Their integrity check does not
+        protect confidentiality. Alternatively, you can export an AES-GCM-encrypted complete backup
+        using a password; a lost password cannot be recovered. Restore decrypts the backup locally
+        and temporarily stages its contents in browser storage, which MeanStat does not encrypt.
+        Store backups securely and follow your organization's approved storage and sharing policies.
+        Offline availability is not a backup.
       </p>
       <h2>Exports and sharing</h2>
       <p>

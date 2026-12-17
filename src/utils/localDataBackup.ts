@@ -1,4 +1,9 @@
 import type { WorkbookDocument } from '../store/workbook'
+import {
+  decryptLocalBackup,
+  encryptLocalBackup,
+  type EncryptedLocalBackup,
+} from '../innovation/localBackup'
 import { migrateStickyBoards } from '../innovation/stickyBoard'
 import {
   autosaveRevisionKey,
@@ -22,6 +27,11 @@ interface BackupFile {
   version: 1
   sha256: string
   payload: string
+}
+
+interface EncryptedBackupFile {
+  format: 'meanstat-encrypted-local-backup'
+  backup: EncryptedLocalBackup
 }
 
 interface RecoveryJournal {
@@ -115,6 +125,76 @@ export async function createLocalBackup(
     payload,
   }
   return JSON.stringify(file)
+}
+
+export function localBackupFormat(text: string): 'plain' | 'encrypted' {
+  let value: unknown
+  try {
+    value = JSON.parse(text) as unknown
+  } catch {
+    throw new Error('The backup is not valid JSON.')
+  }
+  if (!value || typeof value !== 'object' || Array.isArray(value) || !('format' in value)) {
+    throw new Error('Unsupported backup format or version.')
+  }
+  if (value.format === 'meanstat-local-backup') return 'plain'
+  if (value.format === 'meanstat-encrypted-local-backup') return 'encrypted'
+  throw new Error('Unsupported backup format or version.')
+}
+
+export async function encryptCompleteBackup(text: string, password: string): Promise<string> {
+  if (password.length < 12) throw new Error('Use a password of at least 12 characters.')
+  await parseLocalBackup(text)
+  const file: EncryptedBackupFile = {
+    format: 'meanstat-encrypted-local-backup',
+    backup: await encryptLocalBackup(text, password),
+  }
+  return JSON.stringify(file)
+}
+
+export async function decryptCompleteBackup(text: string, password: string): Promise<string> {
+  if (!password) throw new Error('Enter the backup password.')
+  if (localBackupFormat(text) !== 'encrypted') throw new Error('Unsupported encrypted backup.')
+  const value: unknown = JSON.parse(text)
+  if (!value || typeof value !== 'object' || !('backup' in value)) {
+    throw new Error('Invalid encrypted backup.')
+  }
+  const backup = value.backup
+  if (!backup || typeof backup !== 'object' || Array.isArray(backup)) {
+    throw new Error('Invalid encrypted backup.')
+  }
+  const record = backup as Record<string, unknown>
+  if (
+    record.version !== 1 ||
+    record.cipher !== 'AES-GCM' ||
+    record.kdf !== 'PBKDF2-SHA256' ||
+    record.iterations !== 250_000 ||
+    typeof record.salt !== 'string' ||
+    !/^[A-Za-z0-9+/]{22}==$/.test(record.salt) ||
+    typeof record.iv !== 'string' ||
+    !/^[A-Za-z0-9+/]{16}$/.test(record.iv) ||
+    typeof record.ciphertext !== 'string' ||
+    record.ciphertext.length < 24 ||
+    record.ciphertext.length % 4 !== 0 ||
+    !/^[A-Za-z0-9+/]*={0,2}$/.test(record.ciphertext)
+  ) {
+    throw new Error('Invalid or unsupported encrypted backup.')
+  }
+  const plaintext = await decryptLocalBackup(
+    {
+      version: 1,
+      cipher: 'AES-GCM',
+      kdf: 'PBKDF2-SHA256',
+      iterations: 250_000,
+      salt: record.salt,
+      iv: record.iv,
+      ciphertext: record.ciphertext,
+    },
+    password,
+  )
+  if (typeof plaintext !== 'string') throw new Error('Invalid encrypted backup content.')
+  await parseLocalBackup(plaintext)
+  return plaintext
 }
 
 export async function parseLocalBackup(text: string): Promise<BackupPayload> {

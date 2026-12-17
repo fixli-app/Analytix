@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { collectLocalStorage, createLocalBackup, parseLocalBackup } from '../localDataBackup'
+import {
+  collectLocalStorage,
+  createLocalBackup,
+  decryptCompleteBackup,
+  encryptCompleteBackup,
+  localBackupFormat,
+  parseLocalBackup,
+} from '../localDataBackup'
 import type { WorkbookDocument } from '../../store/workbook'
 
 class MemoryStorage implements Storage {
@@ -69,6 +76,53 @@ describe('local backup format', () => {
     const storage = new MemoryStorage()
     storage.setItem('meanstat-innovation-portfolio-v1', '{bad')
     await expect(createLocalBackup(workbook, storage)).rejects.toThrow('Invalid saved data')
+  })
+
+  it('encrypts the complete backup and rejects wrong passwords or altered data', async () => {
+    const storage = new MemoryStorage()
+    storage.setItem('meanstat-test', 'sensitive creative data')
+    const plain = await createLocalBackup(workbook, storage)
+    const password = 'a long backup password'
+    const encrypted = await encryptCompleteBackup(plain, password)
+    const another = await encryptCompleteBackup(plain, password)
+
+    expect(localBackupFormat(plain)).toBe('plain')
+    expect(localBackupFormat(encrypted)).toBe('encrypted')
+    expect(encrypted).not.toContain('hello')
+    expect(encrypted).not.toContain('sensitive creative data')
+    expect(encrypted).not.toBe(another)
+    expect(await decryptCompleteBackup(encrypted, password)).toBe(plain)
+    await expect(decryptCompleteBackup(encrypted, 'wrong password')).rejects.toThrow(
+      'password is incorrect or the backup is damaged',
+    )
+    const altered = JSON.parse(encrypted) as { backup: { ciphertext: string } }
+    altered.backup.ciphertext =
+      (altered.backup.ciphertext[0] === 'A' ? 'B' : 'A') + altered.backup.ciphertext.slice(1)
+    await expect(decryptCompleteBackup(JSON.stringify(altered), password)).rejects.toThrow(
+      'password is incorrect or the backup is damaged',
+    )
+    await expect(encryptCompleteBackup(plain, 'short')).rejects.toThrow('at least 12')
+  })
+
+  it('rejects unsupported encryption parameters before key derivation', async () => {
+    const plain = await createLocalBackup(workbook, new MemoryStorage())
+    const encrypted = JSON.parse(await encryptCompleteBackup(plain, 'a long backup password')) as {
+      backup: { iterations: number; kdf: string; salt: string }
+    }
+    encrypted.backup.iterations = 2_000_000_000
+    await expect(decryptCompleteBackup(JSON.stringify(encrypted), 'password')).rejects.toThrow(
+      'Invalid or unsupported encrypted backup',
+    )
+    encrypted.backup.iterations = 250_000
+    encrypted.backup.kdf = 'unknown'
+    await expect(decryptCompleteBackup(JSON.stringify(encrypted), 'password')).rejects.toThrow(
+      'Invalid or unsupported encrypted backup',
+    )
+    encrypted.backup.kdf = 'PBKDF2-SHA256'
+    encrypted.backup.salt = 'invalid'
+    await expect(decryptCompleteBackup(JSON.stringify(encrypted), 'password')).rejects.toThrow(
+      'Invalid or unsupported encrypted backup',
+    )
   })
 
   it('retains positioned Stickyboard text in complete backups', async () => {

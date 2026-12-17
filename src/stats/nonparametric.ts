@@ -119,7 +119,7 @@ function median(values: readonly number[]): number {
 }
 
 function twoSidedNormalP(z: number): number {
-  return Math.min(1, 2 * (1 - jStat.normal.cdf(Math.abs(z), 0, 1)))
+  return Math.min(1, 2 * jStat.normal.cdf(-Math.abs(z), 0, 1))
 }
 
 function logGamma(value: number): number {

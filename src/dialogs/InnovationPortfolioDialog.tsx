@@ -1,10 +1,16 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import {
   clearStorageFailure,
+  isStorageProtected,
   protectStorageKey,
   reportStorageFailure,
 } from '../utils/localStorageStatus'
+import {
+  portfolioStorageKey as storageKey,
+  queuePortfolioWrite,
+  updatePortfolioStorage,
+} from '../innovation/portfolioStorage'
 import { AlertTriangle, BarChart3, Check, Download, Plus, Search, Trash2, X } from 'lucide-react'
 import {
   decryptLocalBackup,
@@ -60,14 +66,15 @@ interface InnovationPortfolioDialogProps {
   onOpenChange: (open: boolean) => void
 }
 
-const storageKey = 'meanstat-innovation-portfolio-v1'
-
 const defaultIdeas: InnovationIdea[] = []
 
 export function InnovationPortfolioDialog({ open, onOpenChange }: InnovationPortfolioDialogProps) {
   const [ideas, setIdeas] = useState<InnovationIdea[]>(defaultIdeas)
   const [portfolioReady, setPortfolioReady] = useState(false)
   const [portfolioStorageError, setPortfolioStorageError] = useState('')
+  const [portfolioConflict, setPortfolioConflict] = useState(false)
+  const storedPortfolio = useRef<string | null>(null)
+  const initialPortfolioSave = useRef(true)
   const [gates, setGates] = useState<StageGate[]>([])
   const [signals, setSignals] = useState<TechnologySignal[]>([])
   const [campaigns, setCampaigns] = useState<InnovationCampaign[]>([])
@@ -161,6 +168,7 @@ export function InnovationPortfolioDialog({ open, onOpenChange }: InnovationPort
   useEffect(() => {
     try {
       const raw = localStorage.getItem(storageKey)
+      storedPortfolio.current = raw
       const saved = (raw === null ? null : JSON.parse(raw)) as {
         ideas?: InnovationIdea[]
         gates?: StageGate[]
@@ -215,9 +223,31 @@ export function InnovationPortfolioDialog({ open, onOpenChange }: InnovationPort
   }, [])
 
   useEffect(() => {
+    function protectChangedPortfolio() {
+      const message =
+        'The local portfolio changed or could not be saved. Export this tab’s portfolio before reloading; it has not overwritten the saved version.'
+      setPortfolioConflict(true)
+      setPortfolioStorageError(message)
+      reportStorageFailure(storageKey, message)
+      protectStorageKey(storageKey, message)
+    }
+
     function receiveStickyIdea(event: Event) {
       if (!(event instanceof CustomEvent)) return
-      const idea = event.detail as InnovationIdea
+      const {
+        previous,
+        next,
+        result: idea,
+      } = event.detail as {
+        previous: string | null
+        next: string
+        result: InnovationIdea
+      }
+      if (storedPortfolio.current !== previous || isStorageProtected(storageKey)) {
+        protectChangedPortfolio()
+        return
+      }
+      storedPortfolio.current = next
       setIdeas((current) =>
         current.some((existing) => existing.id === idea.id) ? current : [...current, idea],
       )
@@ -225,50 +255,88 @@ export function InnovationPortfolioDialog({ open, onOpenChange }: InnovationPort
     window.addEventListener('meanstat-portfolio-idea-added', receiveStickyIdea)
     function receiveStudioSnapshot(event: Event) {
       if (!(event instanceof CustomEvent)) return
-      const { ideaId, snapshot } = event.detail as {
-        ideaId: string
-        snapshot: NonNullable<InnovationIdea['studioSnapshot']>
+      const { previous, next, result } = event.detail as {
+        previous: string | null
+        next: string
+        result: {
+          ideaId: string
+          snapshot: NonNullable<InnovationIdea['studioSnapshot']>
+        }
       }
+      if (storedPortfolio.current !== previous || isStorageProtected(storageKey)) {
+        protectChangedPortfolio()
+        return
+      }
+      storedPortfolio.current = next
       setIdeas((current) =>
-        current.map((idea) => (idea.id === ideaId ? { ...idea, studioSnapshot: snapshot } : idea)),
+        current.map((idea) =>
+          idea.id === result.ideaId ? { ...idea, studioSnapshot: result.snapshot } : idea,
+        ),
       )
     }
     window.addEventListener('meanstat-portfolio-studio-snapshot', receiveStudioSnapshot)
+    function receiveStorageChange(event: StorageEvent) {
+      if (event.storageArea !== localStorage || (event.key !== storageKey && event.key !== null))
+        return
+      try {
+        if (localStorage.getItem(storageKey) !== storedPortfolio.current) protectChangedPortfolio()
+      } catch {
+        protectChangedPortfolio()
+      }
+    }
+    window.addEventListener('storage', receiveStorageChange)
     return () => {
       window.removeEventListener('meanstat-portfolio-idea-added', receiveStickyIdea)
       window.removeEventListener('meanstat-portfolio-studio-snapshot', receiveStudioSnapshot)
+      window.removeEventListener('storage', receiveStorageChange)
     }
   }, [])
 
   useEffect(() => {
     if (!portfolioReady) return
-    try {
-      localStorage.setItem(
-        storageKey,
-        JSON.stringify({
-          ideas,
-          gates,
-          signals,
-          campaigns,
-          submissions,
-          comments,
-          activities,
-          dependencies,
-          goals,
-          milestones,
-          resources,
-          decisionSessions,
-          metricSnapshots,
-          participants,
-          whiteboardCaptures,
-        }),
-      )
-      setPortfolioStorageError('')
-      clearStorageFailure(storageKey)
-    } catch {
-      setPortfolioStorageError('Could not save the local portfolio. Changes may be lost.')
-      reportStorageFailure(storageKey, 'Could not save the local portfolio. Changes may be lost.')
+    if (initialPortfolioSave.current) {
+      initialPortfolioSave.current = false
+      return
     }
+    const next = JSON.stringify({
+      ideas,
+      gates,
+      signals,
+      campaigns,
+      submissions,
+      comments,
+      activities,
+      dependencies,
+      goals,
+      milestones,
+      resources,
+      decisionSessions,
+      metricSnapshots,
+      participants,
+      whiteboardCaptures,
+    })
+    queuePortfolioWrite(
+      async () => {
+        if (isStorageProtected(storageKey)) return
+        const written = await updatePortfolioStorage((previous) => {
+          if (previous !== storedPortfolio.current) throw new Error('Portfolio changed.')
+          return { next, result: undefined }
+        })
+        storedPortfolio.current = written.next
+        setPortfolioStorageError('')
+        clearStorageFailure(storageKey)
+      },
+      () => {
+        const message =
+          !navigator.locks || typeof navigator.locks.request !== 'function'
+            ? 'This browser cannot safely coordinate portfolio writes. Export this tab’s portfolio before reloading; it has not overwritten the saved version.'
+            : 'The local portfolio changed or could not be saved. Export this tab’s portfolio before reloading; it has not overwritten the saved version.'
+        setPortfolioConflict(true)
+        setPortfolioStorageError(message)
+        reportStorageFailure(storageKey, message)
+        protectStorageKey(storageKey, message)
+      },
+    )
   }, [
     ideas,
     gates,
@@ -935,6 +1003,11 @@ export function InnovationPortfolioDialog({ open, onOpenChange }: InnovationPort
           </div>
 
           {portfolioStorageError && <p role="alert">{portfolioStorageError}</p>}
+          {portfolioConflict && (
+            <button type="button" onClick={() => exportPortfolio('json')}>
+              Export this tab’s portfolio (.json)
+            </button>
+          )}
           <nav className="innovation-portfolio-view-tabs" aria-label="Innovation portfolio views">
             {(
               [

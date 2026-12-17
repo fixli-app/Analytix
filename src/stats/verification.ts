@@ -54,12 +54,22 @@ const records: VerificationRecord[] = [
   },
   {
     methodId: 'mann-whitney',
-    methodName: 'Mann-Whitney test',
+    methodName: 'Mann-Whitney test (asymptotic)',
     status: 'externally-verified',
-    source: ['hand-calculation', 'scipy'],
-    fixtureCount: 1,
-    tolerance: '1e-12',
-    note: 'SciPy 1.18.1 comparison covers one U statistic, not all p-values or tie cases.',
+    source: ['scipy'],
+    fixtureCount: 5,
+    tolerance:
+      'U 1e-12 absolute; ordinary two-sided p-values 5e-12 absolute; p-values below 1e-8 within 2e-6 relative.',
+    note: 'SciPy 1.18.1 asymptotic comparisons use two-sided inference with continuity correction and cover ties, unequal group sizes, missing observations, and a small p-value. Only U and p are externally compared; other inputs and assumptions remain unverified.',
+  },
+  {
+    methodId: 'mann-whitney-exact',
+    methodName: 'Mann-Whitney test (exact)',
+    status: 'externally-verified',
+    source: ['scipy'],
+    fixtureCount: 3,
+    tolerance: 'U and two-sided p-value 1e-12 absolute.',
+    note: 'SciPy 1.18.1 exact comparisons cover selected untied samples, including a boundary U, unequal group sizes, and a singleton group. MeanStat exact inference is limited to at most 20 pooled observations and rejects ties; other inputs remain unverified.',
   },
   {
     methodId: 'pearson-correlation',
@@ -268,9 +278,11 @@ export function verificationForResult(result: object): VerificationRecord | unde
       typeof value === 'object' &&
       value !== null &&
       'kind' in value &&
-      value.kind === 'mannWhitney'
+      (value.kind === 'mannWhitney' || value.kind === 'exactMannWhitney')
     ) {
-      return verificationRecord('mann-whitney')
+      return verificationRecord(
+        value.kind === 'exactMannWhitney' ? 'mann-whitney-exact' : 'mann-whitney',
+      )
     }
     return undefined
   }

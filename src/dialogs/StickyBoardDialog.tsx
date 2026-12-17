@@ -1,7 +1,9 @@
 import {
   useCallback,
   useEffect,
+  useRef,
   useState,
+  type ChangeEvent,
   type FormEvent,
   type PointerEvent as ReactPointerEvent,
 } from 'react'
@@ -17,8 +19,15 @@ import {
 } from '../innovation/stickyBoard'
 import type { InnovationIdea } from '../innovation/innovationPortfolio'
 import {
+  portfolioStorageKey as portfolioKey,
+  runPortfolioOperation,
+  updatePortfolioStorage,
+} from '../innovation/portfolioStorage'
+import { queueLocalWrite, updateLocalStorage } from '../utils/coordinatedLocalStorage'
+import {
   clearStorageFailure,
   isStorageProtected,
+  protectStorageKey,
   reportStorageFailure,
 } from '../utils/localStorageStatus'
 
@@ -28,7 +37,8 @@ interface StickyBoardDialogProps {
 }
 
 const storageKey = 'meanstat-stickyboards-v1'
-const portfolioKey = 'meanstat-innovation-portfolio-v1'
+
+class StickyboardConflictError extends Error {}
 
 interface BoardHistory {
   boards: StickyBoard[]
@@ -75,10 +85,15 @@ export function StickyBoardDialog({ open, onOpenChange }: StickyBoardDialogProps
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [transferError, setTransferError] = useState('')
+  const [importError, setImportError] = useState('')
+  const [conflict, setConflict] = useState(false)
+  const storedBoards = useRef<string | null>(null)
+  const initialBoardsSave = useRef(true)
 
   useEffect(() => {
     try {
       const raw = localStorage.getItem(storageKey)
+      storedBoards.current = raw
       const saved = raw === null ? [] : migrateStickyBoards(JSON.parse(raw) as unknown)
       const initial = saved.length ? saved : [createStickyBoard()]
       setHistory({ boards: initial, past: [], future: [] })
@@ -92,20 +107,73 @@ export function StickyBoardDialog({ open, onOpenChange }: StickyBoardDialogProps
     }
   }, [])
 
-  const saveBoards = useCallback((current: StickyBoard[]) => {
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(current))
-      setError('')
-      clearStorageFailure(storageKey)
-    } catch {
-      setError('Could not save Stickyboard. Your changes may be lost when you close the page.')
-      reportStorageFailure(storageKey, 'Could not save Stickyboard. Your changes may be lost.')
-    }
+  const protectChangedBoards = useCallback((unsupported = false) => {
+    const message = unsupported
+      ? 'This browser cannot safely coordinate Stickyboard writes. Export all boards before reloading; the saved version was not overwritten.'
+      : 'Stickyboard changed in another tab. Export all boards before reloading; the saved version was not overwritten.'
+    setConflict(true)
+    setError(message)
+    reportStorageFailure(storageKey, message)
+    protectStorageKey(storageKey, message)
   }, [])
 
+  const saveBoards = useCallback(
+    (current: StickyBoard[]) => {
+      const next = JSON.stringify(current)
+      queueLocalWrite(
+        async () => {
+          if (isStorageProtected(storageKey)) return
+          const written = await updateLocalStorage(storageKey, (previous) => {
+            if (previous !== storedBoards.current) throw new StickyboardConflictError()
+            return { next, result: undefined }
+          })
+          storedBoards.current = written.next
+          setError('')
+          clearStorageFailure(storageKey)
+        },
+        (reason) => {
+          if (isStorageProtected(storageKey)) return
+          if (reason instanceof StickyboardConflictError) {
+            protectChangedBoards()
+          } else if (!navigator.locks || typeof navigator.locks.request !== 'function') {
+            protectChangedBoards(true)
+          } else {
+            setError(
+              'Could not save Stickyboard. Your changes may be lost when you close the page.',
+            )
+            reportStorageFailure(
+              storageKey,
+              'Could not save Stickyboard. Your changes may be lost.',
+            )
+          }
+        },
+      )
+    },
+    [protectChangedBoards],
+  )
+
   useEffect(() => {
-    if (boards.length) saveBoards(boards)
+    if (!boards.length) return
+    if (initialBoardsSave.current) {
+      initialBoardsSave.current = false
+      return
+    }
+    saveBoards(boards)
   }, [boards, saveBoards])
+
+  useEffect(() => {
+    function receiveStorageChange(event: StorageEvent) {
+      if (event.storageArea !== localStorage || (event.key !== storageKey && event.key !== null))
+        return
+      try {
+        if (localStorage.getItem(storageKey) !== storedBoards.current) protectChangedBoards()
+      } catch {
+        protectChangedBoards()
+      }
+    }
+    window.addEventListener('storage', receiveStorageChange)
+    return () => window.removeEventListener('storage', receiveStorageChange)
+  }, [protectChangedBoards])
 
   const activeBoard = boards.find((board) => board.id === activeBoardId) ?? boards[0]
   const selectedText =
@@ -402,17 +470,47 @@ export function StickyBoardDialog({ open, onOpenChange }: StickyBoardDialogProps
     URL.revokeObjectURL(url)
   }
 
-  function promoteNote(note: StickyNote) {
+  function exportAllBoards() {
+    const blob = new Blob([JSON.stringify(boards, null, 2)], {
+      type: 'application/json;charset=utf-8',
+    })
+    const url = URL.createObjectURL(blob)
+    const anchor = document.createElement('a')
+    anchor.href = url
+    anchor.download = 'meanstat-stickyboards-unsaved.json'
+    anchor.click()
+    URL.revokeObjectURL(url)
+  }
+
+  async function importBoards(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    setImportError('')
+    if (!file) return
+    try {
+      const value: unknown = JSON.parse(await file.text())
+      const imported = migrateStickyBoards(Array.isArray(value) ? value : [value])
+      if (!imported.length) throw new Error('No boards found.')
+      const copies = imported.map((board) => ({
+        ...board,
+        id: `stickyboard-${crypto.randomUUID()}`,
+      }))
+      changeBoards((current) => [...current, ...copies])
+      setActiveBoardId(copies[0].id)
+      setSelected([])
+      setEditingNote(null)
+      setEditingText(null)
+      setMessage('Boards added to this tab. Check any local save warnings.')
+    } catch {
+      setImportError('Could not import boards. Select a valid Stickyboard JSON file.')
+    }
+  }
+
+  async function promoteNote(note: StickyNote) {
     setMessage('')
     setTransferError('')
     try {
       if (isStorageProtected(portfolioKey)) throw new Error('Portfolio data is protected.')
-      const value: unknown = JSON.parse(localStorage.getItem(portfolioKey) ?? '{}')
-      if (!value || typeof value !== 'object' || Array.isArray(value))
-        throw new Error('Invalid portfolio')
-      const saved = value as Record<string, unknown>
-      if (saved.ideas !== undefined && !Array.isArray(saved.ideas))
-        throw new Error('Invalid portfolio ideas')
       const now = new Date().toISOString()
       const idea: InnovationIdea = {
         id: `idea-${crypto.randomUUID()}`,
@@ -435,9 +533,19 @@ export function StickyBoardDialog({ open, onOpenChange }: StickyBoardDialogProps
         createdAt: now,
         updatedAt: now,
       }
-      saved.ideas = [...(Array.isArray(saved.ideas) ? saved.ideas : []), idea]
-      localStorage.setItem(portfolioKey, JSON.stringify(saved))
-      window.dispatchEvent(new CustomEvent('meanstat-portfolio-idea-added', { detail: idea }))
+      await runPortfolioOperation(async () => {
+        const written = await updatePortfolioStorage((previous) => {
+          const value: unknown = JSON.parse(previous ?? '{}')
+          if (!value || typeof value !== 'object' || Array.isArray(value))
+            throw new Error('Invalid portfolio')
+          const saved = value as Record<string, unknown>
+          if (saved.ideas !== undefined && !Array.isArray(saved.ideas))
+            throw new Error('Invalid portfolio ideas')
+          saved.ideas = [...(Array.isArray(saved.ideas) ? saved.ideas : []), idea]
+          return { next: JSON.stringify(saved), result: idea }
+        })
+        window.dispatchEvent(new CustomEvent('meanstat-portfolio-idea-added', { detail: written }))
+      })
       setMessage('Idea saved to the local innovation portfolio.')
       clearStorageFailure(portfolioKey)
     } catch {
@@ -506,12 +614,22 @@ export function StickyBoardDialog({ open, onOpenChange }: StickyBoardDialogProps
                   <p role="alert" className="stickyboard-error">
                     {error}
                   </p>
-                  {boards.length > 0 && (
+                  {boards.length > 0 && !conflict && (
                     <button type="button" onClick={() => saveBoards(boards)}>
                       Retry saving
                     </button>
                   )}
+                  {boards.length > 0 && (
+                    <button type="button" onClick={exportAllBoards}>
+                      Export all boards (.json)
+                    </button>
+                  )}
                 </div>
+              )}
+              {importError && (
+                <p role="alert" className="stickyboard-error">
+                  {importError}
+                </p>
               )}
               {transferError && (
                 <p role="alert" className="stickyboard-error">
@@ -552,6 +670,19 @@ export function StickyBoardDialog({ open, onOpenChange }: StickyBoardDialogProps
                   </label>
                 </details>
               </form>
+              <details>
+                <summary>Import Stickyboard JSON</summary>
+                <label>
+                  <span>Add boards from a file</span>
+                  <input
+                    type="file"
+                    accept=".json,application/json"
+                    onChange={(event) => void importBoards(event)}
+                    disabled={conflict || !boards.length}
+                  />
+                </label>
+                <p>Imported boards are added as copies; existing boards are kept.</p>
+              </details>
               <label className="stickyboard-template">
                 <span>New board template</span>
                 <select value={template} onChange={(event) => setTemplate(event.target.value)}>
@@ -931,7 +1062,7 @@ export function StickyBoardDialog({ open, onOpenChange }: StickyBoardDialogProps
                       <button
                         type="button"
                         onPointerDown={(event) => event.stopPropagation()}
-                        onClick={() => promoteNote(note)}
+                        onClick={() => void promoteNote(note)}
                       >
                         Promote
                       </button>
