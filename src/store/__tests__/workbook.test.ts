@@ -8,6 +8,7 @@ describe('default workbook', () => {
     expect(state.columns).toEqual([])
     expect(state.rows).toEqual([])
     expect(state.worksheets).toHaveLength(1)
+    expect(state.worksheets[0].name).toBe('Worksheet 1')
     expect(state.worksheets[0].columns).toEqual([])
     expect(state.worksheets[0].rows).toEqual([])
   })
@@ -33,6 +34,16 @@ describe('workbook history and editing', () => {
 
     useWorkbookStore.getState().redo()
     expect(useWorkbookStore.getState().rows[0].C1).toBe('2')
+  })
+
+  it('uses an English default name for a new column', () => {
+    useWorkbookStore.getState().addColumn()
+    expect(useWorkbookStore.getState().columns[1]).toMatchObject({
+      id: 'C2',
+      name: 'Variable 2',
+    })
+    useWorkbookStore.getState().undo()
+    expect(useWorkbookStore.getState().columns).toHaveLength(1)
   })
 
   it('pastes a rectangular range as one undoable change', () => {
@@ -121,6 +132,7 @@ describe('workbook history and editing', () => {
     })
 
     expect(useWorkbookStore.getState().worksheets).toHaveLength(1)
+    expect(useWorkbookStore.getState().worksheets[0].name).toBe('Worksheet 1')
     expect(useWorkbookStore.getState().rows[0].C1).toBe('kept')
     expect(useWorkbookStore.getState().activeSheetId).toBe('worksheet-1')
   })
@@ -134,7 +146,7 @@ describe('workbook history and editing', () => {
       useWorkbookStore.getState().worksheets.find((sheet) => sheet.id === worksheetId)?.name,
     ).toBe('Review')
     expect(useWorkbookStore.getState().renameWorksheet(worksheetId, '   ')).toBe(false)
-    expect(useWorkbookStore.getState().renameWorksheet(worksheetId, 'Arbetsblad 1')).toBe(false)
+    expect(useWorkbookStore.getState().renameWorksheet(worksheetId, 'Worksheet 1')).toBe(false)
   })
 
   it('deletes the active worksheet and activates its neighbor', () => {

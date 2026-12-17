@@ -30,19 +30,19 @@ export function twoSampleZ(
     !Number.isFinite(knownStandardDeviation2) ||
     knownStandardDeviation2 <= 0
   ) {
-    throw new Error('Båda kända populationsstandardavvikelserna måste vara större än 0.')
+    throw new Error('Both known population standard deviations must be greater than 0.')
   }
   if (!Number.isFinite(hypothesizedDifference)) {
-    throw new Error('Den hypotetiska skillnaden måste vara ett ändligt tal.')
+    throw new Error('The hypothesized difference must be a finite number.')
   }
   if (!Number.isFinite(alpha) || alpha <= 0 || alpha >= 1) {
-    throw new Error('Alfa måste vara större än 0 och mindre än 1.')
+    throw new Error('Alpha must be greater than 0 and less than 1.')
   }
 
   const first = completeCases(firstValues)
   const second = completeCases(secondValues)
   if (first.length === 0 || second.length === 0) {
-    throw new Error('Minst en observation krävs i varje grupp.')
+    throw new Error('At least one observation is required in each group.')
   }
 
   const mean1 = first.reduce((sum, value) => sum + value, 0) / first.length
@@ -76,7 +76,7 @@ export function twoSampleZ(
 function completeCases(values: readonly (number | null | undefined)[]): number[] {
   const observations = values.filter((value) => value !== null && value !== undefined)
   if (observations.some((value) => !Number.isFinite(value))) {
-    throw new Error('Grupperna innehåller värden som inte är ändliga tal.')
+    throw new Error('The groups contain non-finite values.')
   }
   return observations
 }

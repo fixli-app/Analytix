@@ -111,7 +111,7 @@ export function buildGraph(input: GraphInput): GraphModel {
       const paired = pairWithCategories(input.values ?? [], categorical)
       if (categorical.length > 0 && paired.length === 0) {
         throw new Error(
-          'Inga kompletta numeriska observationer med gruppvärden finns för diagrammet.',
+          'There are no complete numeric observations with group values for the chart.',
         )
       }
       requireNumeric(paired.length ? paired.map((point) => point.value) : numeric)
@@ -152,7 +152,7 @@ export function buildGraph(input: GraphInput): GraphModel {
         const y = input.values?.[index]
         if (x === null || x === undefined || y === null || y === undefined) continue
         if (!Number.isFinite(x) || !Number.isFinite(y)) {
-          throw new Error('Punktdiagrammet innehåller värden som inte är ändliga tal.')
+          throw new Error('The scatterplot contains non-finite values.')
         }
         points.push({ x, y })
       }
@@ -175,7 +175,7 @@ export function buildGraph(input: GraphInput): GraphModel {
         : countCategories(validCategories)
       const total = counts.reduce((sum, item) => sum + item.count, 0)
       if (counts.length === 0 || total === 0)
-        throw new Error('Minst en kategorisk observation krävs för diagrammet.')
+        throw new Error('At least one categorical observation is required for the chart.')
       const ordered =
         input.kind === 'pareto'
           ? [...counts].sort(
@@ -212,7 +212,7 @@ export function buildGraph(input: GraphInput): GraphModel {
     case 'doughnut': {
       const counts = countCategories(categorical.filter(isCategory))
       if (counts.length === 0)
-        throw new Error('Minst en kategorisk observation krävs för diagrammet.')
+        throw new Error('At least one categorical observation is required for the chart.')
       return model(
         input.kind,
         isSwedish,
@@ -238,7 +238,7 @@ export function buildGraph(input: GraphInput): GraphModel {
     case 'funnel': {
       const counts = countCategories(categorical.filter(isCategory))
       if (counts.length === 0)
-        throw new Error('Minst en kategorisk observation krävs för trattdiagrammet.')
+        throw new Error('At least one categorical observation is required for the funnel chart.')
       return model(
         input.kind,
         isSwedish,
@@ -284,7 +284,12 @@ export function buildGraph(input: GraphInput): GraphModel {
       ])
     }
     case 'table': {
-      const headers = categorical.length > 0 ? ['Kategori', 'Antal'] : ['Värde']
+      const headers =
+        categorical.length > 0
+          ? isSwedish
+            ? ['Kategori', 'Antal']
+            : ['Category', 'Count']
+          : [isSwedish ? 'Värde' : 'Value']
       const cells =
         categorical.length > 0
           ? countCategories(categorical.filter(isCategory)).map((item) => [item.name, item.count])
@@ -301,7 +306,7 @@ export function buildGraph(input: GraphInput): GraphModel {
     case 'percentStackedBar': {
       const counts = countCategories(categorical.filter(isCategory))
       if (counts.length === 0)
-        throw new Error('Minst en kategorisk observation krävs för stapeldiagrammet.')
+        throw new Error('At least one categorical observation is required for the bar chart.')
       const horizontal = input.kind.includes('Bar')
       const percent = input.kind.startsWith('percent')
       const total = counts.reduce((sum, item) => sum + item.count, 0)
@@ -490,7 +495,7 @@ export function buildGraph(input: GraphInput): GraphModel {
             point.value !== null && point.value !== undefined,
         )
       if (observations.some((point) => !Number.isFinite(point.value))) {
-        throw new Error('Tidsserien innehåller värden som inte är ändliga tal.')
+        throw new Error('The time series contains non-finite values.')
       }
       requireNumeric(observations.map((point) => point.value))
       return model(input.kind, isSwedish, observations.length, [
@@ -579,25 +584,261 @@ function model(
       isSwedish ? 'Y-värde' : 'Y value',
     ],
     heatmap: ['Heatmap', isSwedish ? 'Kolumn' : 'Column', isSwedish ? 'Rader' : 'Rows'],
-    stackedColumn: ['Staplat kolumndiagram', 'Category', 'Frequency'],
-    clusteredColumn: ['Grupperat kolumndiagram', 'Category', 'Frequency'],
-    stackedBar: ['Staplat liggande stapeldiagram', 'Frequency', 'Category'],
-    clusteredBar: ['Grupperat liggande stapeldiagram', 'Frequency', 'Category'],
-    percentStackedColumn: ['100% staplat kolumndiagram', 'Category', 'Percent'],
-    percentStackedBar: ['100% staplat liggande stapeldiagram', 'Percent', 'Category'],
-    area: ['Ytdiagram', 'Observation', 'Value'],
-    stackedArea: ['Staplat ytdiagram', 'Observation', 'Value'],
-    percentStackedArea: ['100% staplat ytdiagram', 'Observation', 'Percent'],
-    funnel: ['Trattdiagram', 'Stage', 'Count'],
-    waterfall: ['Vattenfallsdiagram', 'Step', 'Change'],
-    pie: ['Cirkeldiagram', 'Category', 'Count'],
-    doughnut: ['Ringdiagram', 'Category', 'Count'],
-    gauge: ['Mätare', 'Value', ''],
-    card: ['Kort', 'Value', ''],
-    table: ['Tabell', 'Row', 'Value'],
+    stackedColumn: [
+      isSwedish ? 'Staplat kolumndiagram' : 'Stacked column chart',
+      'Category',
+      'Frequency',
+    ],
+    clusteredColumn: [
+      isSwedish ? 'Grupperat kolumndiagram' : 'Clustered column chart',
+      'Category',
+      'Frequency',
+    ],
+    stackedBar: [
+      isSwedish ? 'Staplat liggande stapeldiagram' : 'Stacked bar chart',
+      'Frequency',
+      'Category',
+    ],
+    clusteredBar: [
+      isSwedish ? 'Grupperat liggande stapeldiagram' : 'Clustered bar chart',
+      'Frequency',
+      'Category',
+    ],
+    percentStackedColumn: [
+      isSwedish ? '100% staplat kolumndiagram' : '100% stacked column chart',
+      'Category',
+      'Percent',
+    ],
+    percentStackedBar: [
+      isSwedish ? '100% staplat liggande stapeldiagram' : '100% stacked bar chart',
+      'Percent',
+      'Category',
+    ],
+    area: [isSwedish ? 'Ytdiagram' : 'Area chart', 'Observation', 'Value'],
+    stackedArea: [isSwedish ? 'Staplat ytdiagram' : 'Stacked area chart', 'Observation', 'Value'],
+    percentStackedArea: [
+      isSwedish ? '100% staplat ytdiagram' : '100% stacked area chart',
+      'Observation',
+      'Percent',
+    ],
+    funnel: [isSwedish ? 'Trattdiagram' : 'Funnel chart', 'Stage', 'Count'],
+    waterfall: [isSwedish ? 'Vattenfallsdiagram' : 'Waterfall chart', 'Step', 'Change'],
+    pie: [isSwedish ? 'Cirkeldiagram' : 'Pie chart', 'Category', 'Count'],
+    doughnut: [isSwedish ? 'Ringdiagram' : 'Doughnut chart', 'Category', 'Count'],
+    gauge: [isSwedish ? 'Mätare' : 'Gauge', 'Value', ''],
+    card: [isSwedish ? 'Kort' : 'Card', 'Value', ''],
+    table: [isSwedish ? 'Tabell' : 'Table', 'Row', 'Value'],
   }
   const [title, xTitle, yTitle] = labels[kind]
   return { kind, title, xTitle, yTitle, sampleCount, data, cumulativeAxis: kind === 'pareto' }
+}
+
+const legacyTraceNames: Partial<Record<GraphBuilderKind, Record<string, string>>> = {
+  histogram: { Frekvens: 'Frequency' },
+  scatter: { Observationer: 'Observations' },
+  bar: { Frekvens: 'Frequency' },
+  pareto: { Frekvens: 'Frequency', 'Kumulativ procent': 'Cumulative percent' },
+  funnel: { Tratt: 'Funnel' },
+  pie: { Cirkeldiagram: 'Pie chart' },
+  doughnut: { Ringdiagram: 'Doughnut chart' },
+  waterfall: { Förändringar: 'Changes' },
+  gauge: { Mätare: 'Gauge' },
+  card: { Kort: 'Card' },
+  table: { Tabell: 'Table' },
+  stackedColumn: { Frekvens: 'Frequency' },
+  clusteredColumn: { Frekvens: 'Frequency' },
+  percentStackedColumn: { Frekvens: 'Frequency' },
+  stackedBar: { Frekvens: 'Frequency' },
+  clusteredBar: { Frekvens: 'Frequency' },
+  percentStackedBar: { Frekvens: 'Frequency' },
+  area: { Yta: 'Area' },
+  stackedArea: { Yta: 'Area' },
+  percentStackedArea: { Yta: 'Area' },
+  ecdf: { 'Empirisk CDF': 'Empirical CDF' },
+  normalQQ: {
+    'Observerade kvantiler': 'Observed quantiles',
+    'Normal referenslinje': 'Normal reference line',
+  },
+  line: { Linje: 'Line' },
+  scatter3d: { '3D-punkter': '3D points' },
+  bubble: { Bubblor: 'Bubbles' },
+  timeSeries: { Mätvärde: 'Measurement' },
+}
+
+const legacyAnalysisGraphs: Partial<
+  Record<
+    GraphKind,
+    Record<
+      string,
+      { title: string; xTitle?: string; yTitle?: string; names?: Record<string, string> }
+    >
+  >
+> = {
+  powerCurve: {
+    Powerkurva: {
+      title: 'Power curve',
+      xTitle: 'Sample size per group',
+      names: { 'Uppnådd power': 'Achieved power' },
+    },
+  },
+  autocorrelation: {
+    'ACF / PACF': { title: 'ACF / PACF', xTitle: 'Lag' },
+  },
+  survival: {
+    'Kaplan–Meier-överlevnad': {
+      title: 'Kaplan-Meier survival',
+      xTitle: 'Time',
+      yTitle: 'Survival probability',
+    },
+  },
+  ocCurve: {
+    'OC-kurva': {
+      title: 'OC curve',
+      xTitle: 'Percent defective (%)',
+      yTitle: 'Probability of acceptance',
+      names: { 'Sannolikhet att acceptera': 'Probability of acceptance' },
+    },
+  },
+  timeSeries: {
+    Tidsserieanalys: {
+      title: 'Time-series analysis',
+      yTitle: 'Value',
+      names: { Observerat: 'Observed', Anpassat: 'Fitted', Prognos: 'Forecast' },
+    },
+    'P-diagram': { title: 'P chart' },
+    'P′-diagram (Laney)': { title: 'P′ chart (Laney)' },
+    'NP-diagram': { title: 'NP chart' },
+    'C-diagram': { title: 'C chart' },
+    'U-diagram': { title: 'U chart' },
+    'U′-diagram (Laney)': { title: 'U′ chart (Laney)' },
+    CUSUM: {
+      title: 'CUSUM',
+      names: { 'Övre CUSUM': 'Upper CUSUM', 'Nedre CUSUM': 'Lower CUSUM' },
+    },
+    'MR-Z chart': { title: 'MR-Z chart', yTitle: 'MR of Z', names: { 'MR för Z': 'MR of Z' } },
+  },
+}
+
+function englishLegacyAnalysisGraph(graph: GraphModel): GraphModel | undefined {
+  const kindLabels = legacyAnalysisGraphs[graph.kind]
+  if (!kindLabels || !Object.prototype.hasOwnProperty.call(kindLabels, graph.title))
+    return undefined
+  const labels = kindLabels[graph.title]
+
+  const xTitle =
+    graph.xTitle === 'Stickprovsstorlek per grupp' ||
+    graph.xTitle === 'Lagg' ||
+    graph.xTitle === 'Tid' ||
+    graph.xTitle === 'Andel defekta (%)'
+      ? (labels.xTitle ?? graph.xTitle)
+      : graph.xTitle === 'Subgrupp' && graph.kind === 'timeSeries'
+        ? 'Subgroup'
+        : graph.xTitle
+  const yTitle =
+    graph.yTitle === graph.title && graph.kind === 'timeSeries'
+      ? labels.title
+      : graph.yTitle === 'Överlevnadssannolikhet' ||
+          graph.yTitle === 'Sannolikhet att acceptera' ||
+          graph.yTitle === 'Mätvärde' ||
+          graph.yTitle === 'MR för Z'
+        ? (labels.yTitle ?? graph.yTitle)
+        : graph.yTitle
+  const data = graph.data.map((trace) => {
+    let name =
+      labels.names && Object.prototype.hasOwnProperty.call(labels.names, trace.name)
+        ? labels.names[trace.name]
+        : trace.name
+    if (graph.kind === 'timeSeries' && trace.name === graph.title) name = labels.title
+    if (graph.kind === 'timeSeries' && trace.name === 'Centrumlinje') name = 'Center line'
+    if (
+      graph.kind === 'survival' &&
+      trace.mode === 'markers' &&
+      trace.showLegend === false &&
+      trace.name.startsWith('Censurerad · ')
+    ) {
+      name = `Censored · ${trace.name.slice('Censurerad · '.length)}`
+    }
+    return name === trace.name ? trace : { ...trace, name }
+  })
+  const sampleLabel =
+    graph.kind === 'ocCurve'
+      ? graph.sampleLabel?.replace(
+          /^Stickprovsstorlek n = (\d+), acceptanstal c = (\d+)$/,
+          'Sample size n = $1, acceptance number c = $2',
+        )
+      : graph.sampleLabel
+  if (
+    labels.title === graph.title &&
+    xTitle === graph.xTitle &&
+    yTitle === graph.yTitle &&
+    sampleLabel === graph.sampleLabel &&
+    data.every((trace, index) => trace === graph.data[index])
+  )
+    return graph
+  return { ...graph, title: labels.title, xTitle, yTitle, sampleLabel, data }
+}
+
+export function englishLegacyGraph(graph: GraphModel): GraphModel {
+  const analysis = englishLegacyAnalysisGraph(graph)
+  if (analysis) return analysis
+  if (
+    graph.kind === 'survival' ||
+    graph.kind === 'autocorrelation' ||
+    graph.kind === 'powerCurve' ||
+    graph.kind === 'ocCurve'
+  ) {
+    return graph
+  }
+  const swedish = model(graph.kind, true, graph.sampleCount, [])
+  if (graph.title !== swedish.title) return graph
+  const english = model(graph.kind, false, graph.sampleCount, [])
+  const title = english.title
+  const xTitle = graph.xTitle === swedish.xTitle ? english.xTitle : graph.xTitle
+  const yTitle = graph.yTitle === swedish.yTitle ? english.yTitle : graph.yTitle
+  let dataChanged = false
+  const data = graph.data.map((trace) => {
+    const ungroupedName =
+      graph.kind === 'violin' && trace.x === undefined && trace.name === 'Mätvärden'
+        ? 'Measurements'
+        : graph.kind === 'individual' &&
+            trace.name === 'Mätvärde' &&
+            trace.x?.every((value) => typeof value === 'number')
+          ? 'Measurement'
+          : undefined
+    const nameMap = legacyTraceNames[graph.kind]
+    const name =
+      ungroupedName ??
+      (nameMap && Object.prototype.hasOwnProperty.call(nameMap, trace.name)
+        ? nameMap[trace.name]
+        : trace.name)
+    const headers =
+      graph.kind === 'table' && trace.headers?.join('\0') === 'Kategori\0Antal'
+        ? ['Category', 'Count']
+        : graph.kind === 'table' && trace.headers?.join('\0') === 'Värde'
+          ? ['Value']
+          : trace.headers
+    const text =
+      (graph.kind === 'gauge' || graph.kind === 'card') && trace.text === 'Medelvärde'
+        ? 'Mean'
+        : trace.text
+    const labels =
+      graph.kind === 'waterfall' &&
+      trace.labels?.every((label, index) => label === `Steg ${index + 1}`)
+        ? trace.labels.map((_, index) => `Step ${index + 1}`)
+        : trace.labels
+    if (
+      name === trace.name &&
+      headers === trace.headers &&
+      text === trace.text &&
+      labels === trace.labels
+    )
+      return trace
+    dataChanged = true
+    return { ...trace, name, headers, text, labels }
+  })
+  if (title === graph.title && xTitle === graph.xTitle && yTitle === graph.yTitle && !dataChanged)
+    return graph
+  return { ...graph, title, xTitle, yTitle, data: dataChanged ? data : graph.data }
 }
 
 function numericSummary(values: readonly number[]) {
@@ -617,13 +858,13 @@ function numericSummary(values: readonly number[]) {
 function numericValues(values: readonly (number | null | undefined)[]): number[] {
   const present = values.filter(isPresent)
   if (present.some((value) => !Number.isFinite(value))) {
-    throw new Error('Diagrammet innehåller värden som inte är ändliga tal.')
+    throw new Error('The chart contains non-finite values.')
   }
   return present
 }
 
 function requireNumeric(values: readonly number[]) {
-  if (values.length === 0) throw new Error('Minst ett numeriskt värde krävs för diagrammet.')
+  if (values.length === 0) throw new Error('At least one numeric value is required for the chart.')
 }
 
 function pairWithCategories(
@@ -643,8 +884,7 @@ function pairWithCategories(
       category === ''
     )
       continue
-    if (!Number.isFinite(value))
-      throw new Error('Diagrammet innehåller värden som inte är ändliga tal.')
+    if (!Number.isFinite(value)) throw new Error('The chart contains non-finite values.')
     points.push({ value, category })
   }
   return points
@@ -677,11 +917,11 @@ function aggregateCategoryCounts(entries: readonly { category: string; count: nu
   const counts = new Map<string, number>()
   entries.forEach(({ category, count }) => {
     if (!Number.isSafeInteger(count) || count < 0) {
-      throw new Error('Paretofrekvenser måste vara icke-negativa heltal.')
+      throw new Error('Pareto frequencies must be non-negative integers.')
     }
     if (count === 0) return
     const name = category.trim()
-    if (!name) throw new Error('Varje positiv Paretofrekvens måste ha en kategori.')
+    if (!name) throw new Error('Every positive Pareto frequency must have a category.')
     counts.set(name, (counts.get(name) ?? 0) + count)
   })
   return [...counts.entries()]

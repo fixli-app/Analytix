@@ -60,14 +60,14 @@ describe('subgroupControlChart', () => {
 
   it('rejects mismatched, missing, unbalanced, and unsupported subgroup data', () => {
     expect(() => subgroupControlChart(['A'], [1, 2], 'xbar-r')).toThrow(
-      'Gruppkolumnen och mätkolumnen måste ha samma antal rader.',
+      'Group and measurement columns must have the same number of rows.',
     )
     expect(() => subgroupControlChart(['A', 'A', 'B', 'B'], [1, null, 2, 3], 'xbar-r')).toThrow(
-      'Subgroupdiagram kräver kompletta gruppetiketter och mätvärden på varje rad.',
+      'Subgroup charts require complete group labels and measurements on every row.',
     )
     expect(() =>
       subgroupControlChart(['A', 'A', 'A', 'B', 'B'], [1, 2, 3, 4, 5], 'xbar-r'),
-    ).toThrow('Xbar-R/S kräver lika många kompletta mätningar i varje subgrupp.')
+    ).toThrow('Xbar-R/S requires the same number of complete measurements in each subgroup.')
     expect(() => subgroupControlChart(['A', 'A', 'B', 'B'], [1, 2, 3, 4], 'xbar-s')).not.toThrow()
     expect(() =>
       subgroupControlChart(
@@ -75,6 +75,6 @@ describe('subgroupControlChart', () => {
         Array.from({ length: 22 }, (_, index) => index),
         'xbar-r',
       ),
-    ).toThrow('Subgroupstorlek måste vara mellan 2 och 10 för tillgängliga styrkonstanter.')
+    ).toThrow('Subgroup size must be between 2 and 10 for the available control constants.')
   })
 })

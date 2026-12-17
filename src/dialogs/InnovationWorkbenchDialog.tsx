@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import {
   Check,
@@ -11,6 +11,13 @@ import {
   X,
 } from 'lucide-react'
 import { QuickGuide } from '../components/QuickGuide'
+import {
+  clearStorageFailure,
+  isStorageProtected,
+  reportStorageFailure,
+  writeLocalStorage,
+} from '../utils/localStorageStatus'
+import type { StudioSnapshot } from '../innovation/innovationPortfolio'
 import { recommendContradictionPrinciples } from '../innovation/contradictionMatrix'
 import innovationIllustrationsData from '../innovation/innovationIllustrations.json'
 import {
@@ -32,6 +39,32 @@ interface InnovationWorkbenchDialogProps {
 }
 
 const storageKey = 'meanstat-innovation-workbench-v1'
+const portfolioKey = 'meanstat-innovation-portfolio-v1'
+
+function isPortfolioChoice(
+  value: unknown,
+): value is { id: string; title: string; [key: string]: unknown } {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+  const idea = value as Record<string, unknown>
+  return typeof idea.id === 'string' && typeof idea.title === 'string'
+}
+
+function readPortfolioForSnapshot(): {
+  saved: Record<string, unknown>
+  ideas: { id: string; title: string; [key: string]: unknown }[]
+} {
+  const value: unknown = JSON.parse(localStorage.getItem(portfolioKey) ?? '{}')
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new Error('Invalid portfolio data.')
+  }
+  const saved = value as Record<string, unknown>
+  const ideas: unknown = saved.ideas
+  if (ideas === undefined) return { saved, ideas: [] }
+  if (!Array.isArray(ideas) || !ideas.every(isPortfolioChoice)) {
+    throw new Error('Invalid portfolio ideas.')
+  }
+  return { saved, ideas }
+}
 
 interface InnovationIllustration {
   id: string
@@ -128,25 +161,47 @@ const workedExamples = [
 export function InnovationWorkbenchDialog({ open, onOpenChange }: InnovationWorkbenchDialogProps) {
   const [project, setProject] = useState<InnovationProject>(defaultInnovationProject)
   const [phase, setPhase] = useState<InnovationPhase>('define')
+  const resultEvidenceRef = useRef<HTMLTextAreaElement>(null)
+  const [storageReady, setStorageReady] = useState(false)
+  const [portfolioChoices, setPortfolioChoices] = useState<{ id: string; title: string }[]>([])
+  const [portfolioIdeaId, setPortfolioIdeaId] = useState('')
+  const [portfolioStatus, setPortfolioStatus] = useState('')
+  const [portfolioError, setPortfolioError] = useState('')
 
   useEffect(() => {
     try {
-      const saved = JSON.parse(
-        localStorage.getItem(storageKey) ?? 'null',
-      ) as InnovationProject | null
+      const raw = localStorage.getItem(storageKey)
+      const saved = raw === null ? null : (JSON.parse(raw) as InnovationProject | null)
+      if (raw !== null && (!saved || typeof saved !== 'object' || Array.isArray(saved))) {
+        throw new Error('Invalid Innovation Studio data.')
+      }
       if (saved) setProject(saved)
+      setStorageReady(true)
     } catch {
-      setProject(defaultInnovationProject())
+      reportStorageFailure(
+        storageKey,
+        'Could not read Innovation Studio data. Existing data was not overwritten.',
+      )
     }
   }, [])
 
   useEffect(() => {
+    if (storageReady) writeLocalStorage(storageKey, JSON.stringify(project))
+  }, [project, storageReady])
+
+  useEffect(() => {
+    if (!open) return
     try {
-      localStorage.setItem(storageKey, JSON.stringify(project))
+      const { ideas } = readPortfolioForSnapshot()
+      setPortfolioChoices(ideas.map(({ id, title }) => ({ id, title })))
+      setPortfolioIdeaId('')
+      setPortfolioError('')
+      setPortfolioStatus('')
     } catch {
-      // Browser storage can be unavailable in restricted contexts.
+      setPortfolioChoices([])
+      setPortfolioError('Could not read the portfolio. No changes were made.')
     }
-  }, [project])
+  }, [open])
 
   const [principleSearch, setPrincipleSearch] = useState('')
   const [illustrationSearch, setIllustrationSearch] = useState('')
@@ -169,6 +224,47 @@ export function InnovationWorkbenchDialog({ open, onOpenChange }: InnovationWork
     )
   }, [principleSearch])
   const completion = innovationCompletion(project)
+  const workflowSteps = [
+    {
+      id: 'problem',
+      label: 'Problem',
+      summary: project.problem,
+      targetPhase: 'define',
+      complete: Boolean(project.problem.trim()),
+    },
+    {
+      id: 'idea',
+      label: 'Idea',
+      summary: project.selectedIdea ?? '',
+      targetPhase: 'principles',
+      complete: Boolean(project.selectedIdea?.trim()),
+    },
+    {
+      id: 'experiment',
+      label: 'Experiment',
+      summary: project.experiment,
+      targetPhase: 'experiment',
+      complete: Boolean(project.experiment.trim()),
+    },
+    {
+      id: 'result',
+      label: 'Result',
+      summary: project.evidence,
+      targetPhase: 'experiment',
+      complete: Boolean(project.evidence.trim()),
+    },
+    {
+      id: 'decision',
+      label: 'Decision',
+      summary:
+        project.decision === 'pending'
+          ? ''
+          : project.decision.charAt(0).toUpperCase() + project.decision.slice(1),
+      targetPhase: 'decision',
+      complete: project.decision !== 'pending',
+    },
+  ] as const
+  const nextWorkflowStep = workflowSteps.findIndex((step) => !step.complete)
 
   const rankedIllustrations = useMemo(() => {
     const expressProject =
@@ -266,8 +362,43 @@ export function InnovationWorkbenchDialog({ open, onOpenChange }: InnovationWork
               -6,
             )
           : current.resourceCategories,
-      experiment: `Adapt the proven approach “${illustration.title}” as a small test. ${illustration.description} Record 5–10 observations, compare the baseline with the adapted design, and document any negative trade-off.`,
+      selectedIdea: `${illustration.title}: ${illustration.description}`,
+      experiment: `Explore “${illustration.title}” as a small test. ${illustration.description} Choose appropriate measurements and sample size, compare with a baseline, and document any negative trade-offs.`,
     }))
+  }
+
+  function attachPortfolioSnapshot() {
+    setPortfolioError('')
+    setPortfolioStatus('')
+    try {
+      if (isStorageProtected(portfolioKey)) throw new Error('Portfolio data is protected.')
+      const { saved, ideas } = readPortfolioForSnapshot()
+      if (ideas.filter((idea) => idea.id === portfolioIdeaId).length !== 1) {
+        throw new Error('The selected portfolio idea is missing or ambiguous.')
+      }
+      const snapshot: StudioSnapshot = {
+        projectId: project.id,
+        problem: project.problem,
+        idea: project.selectedIdea ?? '',
+        experiment: project.experiment,
+        evidence: project.evidence,
+        decision: project.decision,
+      }
+      saved.ideas = ideas.map((idea) =>
+        idea.id === portfolioIdeaId ? { ...idea, studioSnapshot: snapshot } : idea,
+      )
+      localStorage.setItem(portfolioKey, JSON.stringify(saved))
+      window.dispatchEvent(
+        new CustomEvent('meanstat-portfolio-studio-snapshot', {
+          detail: { ideaId: portfolioIdeaId, snapshot },
+        }),
+      )
+      clearStorageFailure(portfolioKey)
+      setPortfolioStatus('Snapshot attached. It will not update automatically.')
+    } catch {
+      setPortfolioError('Could not attach the snapshot. Check the portfolio and local storage.')
+      reportStorageFailure(portfolioKey, 'Could not attach the Innovation Studio snapshot.')
+    }
   }
 
   function togglePrinciple(name: string) {
@@ -289,7 +420,8 @@ export function InnovationWorkbenchDialog({ open, onOpenChange }: InnovationWork
               <span>INNOVATION STUDIO</span>
               <Dialog.Title>Turn a problem into a testable idea</Dialog.Title>
               <Dialog.Description>
-                Guided steps from contradiction to evidence and decision.
+                Follow the path from problem to idea, experiment, result, and decision. Suggestions
+                are prompts to test, not proof.
               </Dialog.Description>
             </div>
             <Dialog.Close asChild>
@@ -300,14 +432,16 @@ export function InnovationWorkbenchDialog({ open, onOpenChange }: InnovationWork
           </div>
           <QuickGuide
             title="How to use Innovation Studio"
-            summary="Move from a clear problem to a testable idea without losing evidence."
+            summary="Keep the problem, idea, experiment, result, and decision connected."
             steps={[
-              'Define the problem and harmful effect.',
-              'State the contradiction and improve one parameter.',
-              'Choose principles, resources, an experiment, and a decision.',
+              'Define a measurable problem and desired outcome.',
+              'Choose a suggested idea, then refine it into something testable.',
+              'Record the experiment plan, measurements, and observed result.',
+              'Use the result to adopt, adapt, or stop; attach a snapshot to a portfolio idea.',
             ]}
             tips={[
               'Keep the problem measurable.',
+              'Treat suggested matches as prompts, not evidence.',
               'Prefer one small experiment before a large implementation.',
             ]}
           />
@@ -317,6 +451,34 @@ export function InnovationWorkbenchDialog({ open, onOpenChange }: InnovationWork
               <span style={{ width: `${completion}%` }} />
             </div>
           </div>
+          <nav className="innovation-journey" aria-label="Innovation workflow">
+            {workflowSteps.map((step, index) => {
+              const status = step.complete
+                ? 'Recorded'
+                : index === nextWorkflowStep
+                  ? 'Up next'
+                  : 'Not started'
+              return (
+                <button
+                  key={step.id}
+                  type="button"
+                  className={`innovation-journey-step${step.complete ? ' complete' : ''}${index === nextWorkflowStep ? ' next' : ''}`}
+                  aria-label={`${step.label}. ${status}. ${step.summary || 'Not recorded yet'}`}
+                  onClick={() => {
+                    setPhase(step.targetPhase)
+                    if (step.id === 'result') {
+                      window.requestAnimationFrame(() => resultEvidenceRef.current?.focus())
+                    }
+                  }}
+                >
+                  <span>{String(index + 1).padStart(2, '0')}</span>
+                  <strong>{step.label}</strong>
+                  <small>{step.summary || 'Not recorded yet'}</small>
+                  <em>{status}</em>
+                </button>
+              )
+            })}
+          </nav>
           <div className="innovation-workbench-layout">
             <aside className="innovation-phase-list">
               {innovationPhases.map((item, index) => (
@@ -352,7 +514,7 @@ export function InnovationWorkbenchDialog({ open, onOpenChange }: InnovationWork
                     >
                       <span>Express</span>
                       <strong>Click through</strong>
-                      <small>Find a proven route and matching illustration quickly.</small>
+                      <small>Find a suggested route and matching illustration quickly.</small>
                     </button>
                     <button
                       type="button"
@@ -438,20 +600,22 @@ export function InnovationWorkbenchDialog({ open, onOpenChange }: InnovationWork
                       {expressStep === 'match' && (
                         <div className="innovation-express-matches">
                           <div className="innovation-express-summary">
-                            <span>Recommended route</span>
+                            <span>Suggested direction</span>
                             <strong>
                               {innovationRoutes.find((route) => route.id === project.route)
                                 ?.title ?? 'Improve'}
                             </strong>
                             <small>
-                              {project.typicalProblems.join(' · ') || 'Choose a typical problem'}
+                              A starting point, not evidence it will work.
+                              {project.typicalProblems.length > 0 &&
+                                ` ${project.typicalProblems.join(' · ')}`}
                             </small>
                           </div>
                           {expressAlternatives.length > 0 && (
                             <div className="innovation-express-alternatives">
                               <div className="innovation-express-alternatives-heading">
                                 <strong>Choose the closest approach</strong>
-                                <span>{expressAlternatives.length} smart alternatives</span>
+                                <span>{expressAlternatives.length} ranked suggestions</span>
                               </div>
                               <div className="innovation-express-alternatives-grid">
                                 {expressAlternatives.map((illustration, index) => (
@@ -479,7 +643,7 @@ export function InnovationWorkbenchDialog({ open, onOpenChange }: InnovationWork
                                 <img src={expressSelected.image} alt="" />
                                 <span>
                                   {expressSelected.id === expressAlternatives[0].id
-                                    ? 'Best match'
+                                    ? 'Top-ranked suggestion'
                                     : 'Selected alternative'}
                                 </span>
                               </div>
@@ -496,7 +660,7 @@ export function InnovationWorkbenchDialog({ open, onOpenChange }: InnovationWork
                                 </div>
                                 <span className="innovation-express-auto-note">
                                   <Check size={14} /> Selected from {expressAlternatives.length}{' '}
-                                  smart alternatives
+                                  ranked suggestions
                                 </span>
                               </div>
                             </article>
@@ -758,7 +922,7 @@ export function InnovationWorkbenchDialog({ open, onOpenChange }: InnovationWork
                     />
                   </label>
                   <div className="innovation-matrix-recommendation">
-                    <strong>Recommended starting principles</strong>
+                    <strong>Suggested starting principles</strong>
                     {recommendContradictionPrinciples(
                       project.improvingParameter,
                       project.worseningParameter,
@@ -824,7 +988,7 @@ export function InnovationWorkbenchDialog({ open, onOpenChange }: InnovationWork
                           aria-pressed={illustrationFilter === 'relevant'}
                           onClick={() => setIllustrationFilter('relevant')}
                         >
-                          Smart matches
+                          Suggested matches
                         </button>
                         <button
                           type="button"
@@ -892,7 +1056,7 @@ export function InnovationWorkbenchDialog({ open, onOpenChange }: InnovationWork
                       </div>
                     ) : rankedIllustrations.length === 0 ? (
                       <div className="innovation-smart-empty">
-                        <strong>No strong smart match found</strong>
+                        <strong>No strong suggestion found</strong>
                         <span>
                           Choose a principle or resource, refine the problem, or switch to All 937
                           to browse every reference.
@@ -979,6 +1143,7 @@ export function InnovationWorkbenchDialog({ open, onOpenChange }: InnovationWork
                                   : [...current.selectedPrinciples, concept.principleName].slice(
                                       -6,
                                     ),
+                                selectedIdea: `${concept.title}: ${concept.description}`,
                                 experiment: concept.experiment,
                               }))
                             }}
@@ -1104,7 +1269,7 @@ export function InnovationWorkbenchDialog({ open, onOpenChange }: InnovationWork
                   <div className="innovation-experiment-flow">
                     {[
                       ['1', 'Hypothesis', 'What should change?'],
-                      ['2', 'Method', 'What small test proves it?'],
+                      ['2', 'Method', 'What test could support or challenge it?'],
                       ['3', 'Measure', 'Which signal will tell the truth?'],
                       ['4', 'Compare', 'What result supports a decision?'],
                     ].map(([number, title, copy]) => (
@@ -1116,11 +1281,19 @@ export function InnovationWorkbenchDialog({ open, onOpenChange }: InnovationWork
                     ))}
                   </div>
                   <label>
+                    <span>Idea to test</span>
+                    <textarea
+                      value={project.selectedIdea ?? ''}
+                      onChange={(event) => update('selectedIdea', event.target.value)}
+                      placeholder="Describe the idea you intend to test."
+                    />
+                  </label>
+                  <label>
                     <span>Test plan</span>
                     <textarea
                       value={project.experiment}
                       onChange={(event) => update('experiment', event.target.value)}
-                      placeholder="State the smallest test that can prove or reject the idea."
+                      placeholder="Describe a test that could support or challenge the idea."
                     />
                   </label>
                   <div className="innovation-failure-grid">
@@ -1199,6 +1372,7 @@ export function InnovationWorkbenchDialog({ open, onOpenChange }: InnovationWork
                     <span>Evidence or result</span>
                     <textarea
                       value={project.evidence}
+                      ref={resultEvidenceRef}
                       onChange={(event) => update('evidence', event.target.value)}
                       placeholder="Record measurements, observations, and lessons."
                     />
@@ -1216,10 +1390,12 @@ export function InnovationWorkbenchDialog({ open, onOpenChange }: InnovationWork
                   </div>
                   <div className="innovation-evidence-summary">
                     <div>
+                      <span>Problem</span>
+                      <strong>{project.problem || 'No problem recorded'}</strong>
+                    </div>
+                    <div>
                       <span>Idea</span>
-                      <strong>
-                        {project.selectedPrinciples.join(', ') || 'No principle selected'}
-                      </strong>
+                      <strong>{project.selectedIdea || 'No idea recorded'}</strong>
                     </div>
                     <div>
                       <span>Test</span>
@@ -1229,6 +1405,14 @@ export function InnovationWorkbenchDialog({ open, onOpenChange }: InnovationWork
                       <span>Evidence</span>
                       <strong>{project.evidence || 'No evidence recorded'}</strong>
                     </div>
+                    <div>
+                      <span>Decision</span>
+                      <strong>
+                        {project.decision === 'pending'
+                          ? 'Pending'
+                          : project.decision.charAt(0).toUpperCase() + project.decision.slice(1)}
+                      </strong>
+                    </div>
                   </div>
                   <div className="innovation-decision-grid">
                     {(['adopt', 'adapt', 'stop'] as const).map((decision) => (
@@ -1236,6 +1420,7 @@ export function InnovationWorkbenchDialog({ open, onOpenChange }: InnovationWork
                         type="button"
                         key={decision}
                         className={project.decision === decision ? 'active' : ''}
+                        aria-pressed={project.decision === decision}
                         onClick={() => update('decision', decision)}
                       >
                         <strong>
@@ -1251,6 +1436,45 @@ export function InnovationWorkbenchDialog({ open, onOpenChange }: InnovationWork
                       </button>
                     ))}
                   </div>
+                  <section className="innovation-portfolio-link" aria-label="Portfolio snapshot">
+                    <h3>Attach to portfolio</h3>
+                    <p>
+                      Attach a snapshot to an existing idea. It will not update automatically;
+                      attaching again replaces that idea&apos;s previous Studio snapshot.
+                    </p>
+                    <label>
+                      <span>Portfolio idea</span>
+                      <select
+                        value={portfolioIdeaId}
+                        onChange={(event) => {
+                          setPortfolioIdeaId(event.target.value)
+                          setPortfolioStatus('')
+                        }}
+                      >
+                        <option value="">Select an idea</option>
+                        {portfolioChoices.map((idea) => (
+                          <option key={idea.id} value={idea.id}>
+                            {idea.title}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    {portfolioChoices.length === 0 && !portfolioError && (
+                      <p>Create an idea in the innovation portfolio first.</p>
+                    )}
+                    {!project.selectedIdea?.trim() && (
+                      <p>Record the idea to test before attaching a snapshot.</p>
+                    )}
+                    <button
+                      type="button"
+                      disabled={!portfolioIdeaId || !project.selectedIdea?.trim()}
+                      onClick={attachPortfolioSnapshot}
+                    >
+                      Attach snapshot
+                    </button>
+                    {portfolioStatus && <p role="status">{portfolioStatus}</p>}
+                    {portfolioError && <p role="alert">{portfolioError}</p>}
+                  </section>
                 </section>
               )}
               <div className="innovation-phase-coach">

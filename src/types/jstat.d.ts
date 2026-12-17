@@ -23,6 +23,7 @@ declare module 'jstat' {
   }
 
   const jStat: {
+    ibeta(value: number, alpha: number, beta: number): number | false
     studentt: StudentTDistribution
     normal: NormalDistribution
     chisquare: ChiSquareDistribution

@@ -7,6 +7,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
+import { reportStorageFailure, writeLocalStorage } from '../utils/localStorageStatus'
 import { toPng, toSvg } from 'html-to-image'
 import {
   addEdge,
@@ -173,7 +174,11 @@ function readSavedFlowcharts(): SavedFlowchartDocument {
             ),
           )
         : []
-      if (document.version === 2 && boards.length > 0) {
+      if (
+        document.version === 2 &&
+        boards.length > 0 &&
+        boards.length === document.boards?.length
+      ) {
         const normalizedBoards = boards.map((board, index) => ({
           ...board,
           title: englishFlowchartTitle(board.title, index + 1),
@@ -183,6 +188,7 @@ function readSavedFlowcharts(): SavedFlowchartDocument {
           : normalizedBoards[0].id
         return { version: 2, activeBoardId, boards: normalizedBoards }
       }
+      throw new Error('Invalid flowchart data.')
     }
     const legacy =
       localStorage.getItem(legacyStorageKey) ??
@@ -203,9 +209,10 @@ function readSavedFlowcharts(): SavedFlowchartDocument {
         }
         return { version: 2, activeBoardId: migrated.id, boards: [migrated] }
       }
+      throw new Error('Invalid legacy flowchart data.')
     }
   } catch {
-    // Ignore invalid local data and start with a clean board.
+    throw new Error('Could not read local flowcharts.')
   }
   const firstBoard: SavedFlowchart = {
     id: 'board-1',
@@ -283,7 +290,21 @@ function FlowchartWorkspace({
   language: string
   initialTemplate?: CreativeTemplateKind | null
 }) {
-  const [initial] = useState(readSavedFlowcharts)
+  const [initialState] = useState(() => {
+    try {
+      return { document: readSavedFlowcharts(), valid: true }
+    } catch {
+      return {
+        document: {
+          version: 2 as const,
+          activeBoardId: 'board-1',
+          boards: [{ id: 'board-1', title: 'Flowchart 1', nodes: [], edges: [] }],
+        },
+        valid: false,
+      }
+    }
+  })
+  const initial = initialState.document
   const [boards, setBoards] = useState(initial.boards)
   const [activeBoardId, setActiveBoardId] = useState(initial.activeBoardId)
   const activeBoard = boards.find((board) => board.id === activeBoardId) ?? boards[0]
@@ -366,20 +387,29 @@ function FlowchartWorkspace({
   }, [activeBoardId, edges, nodes, title])
 
   useEffect(() => {
-    const timer = window.setTimeout(() => {
-      const saved: SavedFlowchartDocument = {
-        version: 2,
-        activeBoardId,
-        boards,
-      }
-      try {
-        localStorage.setItem(storageKey, JSON.stringify(saved))
-      } catch {
-        // Keep the editor usable if browser storage is unavailable or full.
-      }
-    }, 250)
-    return () => window.clearTimeout(timer)
-  }, [activeBoardId, boards])
+    if (!initialState.valid) {
+      reportStorageFailure(
+        storageKey,
+        'Could not read flowcharts. Existing data was not overwritten.',
+      )
+      return
+    }
+    const saved: SavedFlowchartDocument = {
+      version: 2,
+      activeBoardId,
+      boards: boards.map((board) =>
+        board.id === activeBoardId
+          ? {
+              ...board,
+              title,
+              nodes: nodes.map((node) => ({ ...node, selected: false })),
+              edges: edges.map((edge) => ({ ...edge, selected: false })),
+            }
+          : board,
+      ),
+    }
+    writeLocalStorage(storageKey, JSON.stringify(saved))
+  }, [activeBoardId, boards, edges, nodes, title, initialState.valid])
 
   const initialTemplateApplied = useRef(false)
 

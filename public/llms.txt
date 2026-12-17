@@ -8,6 +8,11 @@ Selected methods have reference fixtures. Other results are marked unverified; w
 
 ## Guides
 
+- [All guides](https://www.meanstat.com/guides/index.html)
+- [Choosing a hypothesis test](https://www.meanstat.com/guides/hypothesis-testing.html)
+- [Control charts and process variation](https://www.meanstat.com/guides/control-charts.html)
+- [DMAIC and root-cause analysis](https://www.meanstat.com/guides/dmaic-root-cause.html)
+- [Local Stickyboard workshops](https://www.meanstat.com/guides/local-stickyboard.html)
 - [Local statistical analysis](https://www.meanstat.com/guides/local-statistical-analysis.html)
 - [Process capability](https://www.meanstat.com/guides/process-capability.html)
 - [MeanStat and IBM SPSS Statistics](https://www.meanstat.com/guides/meanstat-and-spss.html)

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
+import { OfflineStatus } from './OfflineStatus'
 import {
   ArrowRight,
   BarChart3,
@@ -31,6 +32,7 @@ interface HomePageProps {
   onContinue: () => void
   onCreate: () => void
   onOpen: () => void
+  onLocalBackup: () => void
   onBrowseSamples: () => void
   onAnalyze: () => void
   onImprove: () => void
@@ -48,6 +50,7 @@ export function HomePage({
   onContinue,
   onCreate,
   onOpen,
+  onLocalBackup,
   onBrowseSamples,
   onAnalyze,
   onImprove,
@@ -154,9 +157,13 @@ export function HomePage({
           </span>
         </a>
         <div className="home-header-actions">
+          <OfflineStatus />
           <span className="home-local-badge">
             <ShieldCheck size={15} /> Local workspace
           </span>
+          <button className="home-install-button" type="button" onClick={onLocalBackup}>
+            <ShieldCheck size={15} /> Local backup
+          </button>
           {!isInstalled && (
             <button className="home-install-button" type="button" onClick={installApp}>
               <Download size={15} /> Install app
@@ -271,6 +278,35 @@ export function HomePage({
               </button>
             </div>
           </section>
+          <section className="home-guides" aria-labelledby="home-guides-title">
+            <div className="home-section-heading">
+              <div>
+                <p className="home-eyebrow">LEARN WITH MEANSTAT</p>
+                <h2 id="home-guides-title">Guides for your next question</h2>
+              </div>
+              <a className="home-guides-all" href="/guides/index.html">
+                All guides <ArrowRight size={14} aria-hidden="true" />
+              </a>
+            </div>
+            <div className="home-guide-grid">
+              <a href="/guides/hypothesis-testing.html">
+                <strong>Choose a statistical test</strong>
+                <span>Compare groups and interpret results.</span>
+              </a>
+              <a href="/guides/control-charts.html">
+                <strong>Understand control charts</strong>
+                <span>Explore variation and investigate signals.</span>
+              </a>
+              <a href="/guides/dmaic-root-cause.html">
+                <strong>Improve with DMAIC</strong>
+                <span>Structure a root-cause investigation.</span>
+              </a>
+              <a href="/guides/local-stickyboard.html">
+                <strong>Organize ideas locally</strong>
+                <span>Plan a workshop with Stickyboard.</span>
+              </a>
+            </div>
+          </section>
         </section>
 
         <aside className="home-aside" aria-label="About MeanStat">
@@ -307,10 +343,7 @@ export function HomePage({
               <strong>Your workbook stays in this browser.</strong>
               <br />
               Analysis runs locally. Your workbook is not uploaded by MeanStat; exports can be
-              shared by you.{' '}
-              <a href="/privacy.html" style={{ color: '#d8efe0' }}>
-                Data privacy
-              </a>
+              shared by you. <a href="/privacy.html">Data privacy</a>
             </p>
           </div>
           <footer className="home-footer">

@@ -344,7 +344,7 @@ export function DataOperationsDialog({
       }
       onOpenChange(false)
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Operationen kunde inte genomföras.')
+      setError(caught instanceof Error ? caught.message : 'The operation could not be completed.')
     }
   }
 

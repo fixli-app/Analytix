@@ -94,14 +94,12 @@ describe('imrControlChart', () => {
   })
 
   it('rejects invalid values and insufficient adjacent observations', () => {
-    expect(() => imrControlChart([1, Number.NaN])).toThrow(
-      'Kolumnen innehåller värden som inte är ändliga tal.',
-    )
+    expect(() => imrControlChart([1, Number.NaN])).toThrow('The column contains non-finite values.')
     expect(() => imrControlChart([1, null])).toThrow(
-      'Minst två numeriska observationer krävs för I-MR-diagrammet.',
+      'At least two numeric observations are required for the I-MR chart.',
     )
     expect(() => imrControlChart([1, null, 3])).toThrow(
-      'Minst ett par intilliggande numeriska observationer krävs för I-MR-diagrammet.',
+      'At least one pair of adjacent numeric observations is required for the I-MR chart.',
     )
   })
 })

@@ -59,10 +59,10 @@ export function boxCoxTransform(values: readonly (number | null | undefined)[]):
 export function standardize(values: readonly (number | null | undefined)[]): StandardizationResult {
   const summary = describe(values)
   if (summary.count < 2) {
-    throw new Error('Minst två numeriska värden krävs för standardisering.')
+    throw new Error('At least two numeric values are required for standardization.')
   }
   if (summary.standardDeviation === 0) {
-    throw new Error('Kolumnen måste variera för att kunna standardiseras.')
+    throw new Error('The column must vary to be standardized.')
   }
 
   return {

@@ -80,10 +80,10 @@ interface Cell {
 export function crossedGageRr(input: GageRrInput): GageRrResult {
   const { parts, operators, measurements, tolerance = null } = input
   if (parts.length !== operators.length || parts.length !== measurements.length) {
-    throw new Error('Part, operatör och mätkolumn måste ha samma antal rader.')
+    throw new Error('Part, operator, and measurement columns must have the same number of rows.')
   }
   if (tolerance !== null && (!Number.isFinite(tolerance) || tolerance <= 0)) {
-    throw new Error('Tolerans måste vara ett ändligt tal större än 0.')
+    throw new Error('Tolerance must be a finite number greater than 0.')
   }
 
   const partLabels = new Set<string>()
@@ -94,10 +94,12 @@ export function crossedGageRr(input: GageRrInput): GageRrResult {
     const operator = operators[index]
     const measurement = measurements[index]
     if (!part || !operator || measurement === null || measurement === undefined) {
-      throw new Error('Gage R&R kräver kompletta part-, operatörs- och mätvärden på varje rad.')
+      throw new Error(
+        'Gage R&R requires complete part, operator, and measurement values on every row.',
+      )
     }
     if (!Number.isFinite(measurement)) {
-      throw new Error('Mätvärden måste vara ändliga tal.')
+      throw new Error('Measurements must be finite numbers.')
     }
     partLabels.add(part)
     operatorLabels.add(operator)
@@ -110,19 +112,19 @@ export function crossedGageRr(input: GageRrInput): GageRrResult {
   const orderedParts = [...partLabels].sort((left, right) => left.localeCompare(right))
   const orderedOperators = [...operatorLabels].sort((left, right) => left.localeCompare(right))
   if (orderedParts.length < 2 || orderedOperators.length < 2) {
-    throw new Error('Crossed Gage R&R kräver minst två delar och två operatörer.')
+    throw new Error('Crossed Gage R&R requires at least two parts and two operators.')
   }
 
   const replicatesPerCell = cells.values().next().value?.values.length ?? 0
   if (replicatesPerCell < 2) {
-    throw new Error('Minst två replikat per del-operatörskombination krävs.')
+    throw new Error('At least two replicates per part-operator combination are required.')
   }
   if (
     cells.size !== orderedParts.length * orderedOperators.length ||
     [...cells.values()].some((cell) => cell.values.length !== replicatesPerCell)
   ) {
     throw new Error(
-      'Crossed Gage R&R kräver ett komplett, balanserat antal replikat per kombination.',
+      'Crossed Gage R&R requires a complete, balanced number of replicates per combination.',
     )
   }
 
@@ -199,7 +201,7 @@ export function crossedGageRr(input: GageRrInput): GageRrResult {
   const gageRrComponent = repeatabilityComponent + reproducibilityComponent
   const totalComponent = gageRrComponent + partComponent
   if (totalComponent <= 0) {
-    throw new Error('Gage R&R kan inte beräknas när den totala mätvariationen är 0.')
+    throw new Error('Gage R&R cannot be calculated when total measurement variation is 0.')
   }
 
   const varianceComponents = {
@@ -296,14 +298,16 @@ export function destructiveGageRr(input: DestructiveGageRrInput): DestructiveGag
     batches.length !== specimenIds.length ||
     batches.length !== measurements.length
   ) {
-    throw new Error('Batch, operatör, prov-ID och mätkolumn måste ha samma antal rader.')
+    throw new Error(
+      'Batch, operator, specimen ID, and measurement columns must have the same number of rows.',
+    )
   }
   const normalizedSpecimenIds = specimenIds.map((id) => id?.trim() ?? '')
   if (normalizedSpecimenIds.some((id) => !id)) {
-    throw new Error('Varje destruktivt prov måste ha ett unikt, ifyllt prov-ID.')
+    throw new Error('Every destructive specimen must have a unique, non-empty specimen ID.')
   }
   if (new Set(normalizedSpecimenIds).size !== normalizedSpecimenIds.length) {
-    throw new Error('Varje destruktivt prov-ID får förekomma exakt en gång.')
+    throw new Error('Each destructive specimen ID must occur exactly once.')
   }
 
   const normalizedBatches = batches.map((batch) => batch?.trim() || null)

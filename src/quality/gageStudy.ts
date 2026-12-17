@@ -123,7 +123,7 @@ export function gageRunChart({
   measurements,
 }: GageRunChartInput): GageRunChartResult {
   if (parts.length !== operators.length || parts.length !== measurements.length) {
-    throw new Error('Part, operatör och mätkolumn måste ha samma antal rader.')
+    throw new Error('Part, operator, and measurement columns must have the same number of rows.')
   }
   const cells = new Map<string, { part: string; operator: string; measurements: number[] }>()
   const partLabels = new Set<string>()
@@ -133,9 +133,9 @@ export function gageRunChart({
     const operator = operators[index]?.trim()
     const measurement = measurements[index]
     if (!part || !operator || measurement === null || measurement === undefined) {
-      throw new Error('Gage Run Chart kräver kompletta del-, operatörs- och mätvärden.')
+      throw new Error('Gage Run Chart requires complete part, operator, and measurement values.')
     }
-    if (!Number.isFinite(measurement)) throw new Error('Mätvärden måste vara ändliga tal.')
+    if (!Number.isFinite(measurement)) throw new Error('Measurements must be finite numbers.')
     partLabels.add(part)
     operatorLabels.add(operator)
     const key = JSON.stringify([part, operator])
@@ -147,17 +147,17 @@ export function gageRunChart({
   const orderedParts = [...partLabels].sort((left, right) => left.localeCompare(right))
   const orderedOperators = [...operatorLabels].sort((left, right) => left.localeCompare(right))
   if (orderedParts.length < 2 || orderedOperators.length < 2) {
-    throw new Error('Gage Run Chart kräver minst två delar och två operatörer.')
+    throw new Error('Gage Run Chart requires at least two parts and two operators.')
   }
   const replicatesPerCell = cells.values().next().value?.measurements.length ?? 0
   if (replicatesPerCell < 2)
-    throw new Error('Minst två replikat per del-operatörskombination krävs.')
+    throw new Error('At least two replicates per part-operator combination are required.')
   if (
     cells.size !== orderedParts.length * orderedOperators.length ||
     [...cells.values()].some((cell) => cell.measurements.length !== replicatesPerCell)
   ) {
     throw new Error(
-      'Gage Run Chart kräver ett komplett, balanserat antal replikat per kombination.',
+      'Gage Run Chart requires a complete, balanced number of replicates per combination.',
     )
   }
 
@@ -188,18 +188,19 @@ export function type1GageStudy({
 }: Type1GageInput): Type1GageResult {
   validateAlpha(alpha)
   if (!Number.isFinite(referenceValue))
-    throw new Error('Referensvärdet måste vara ett ändligt tal.')
+    throw new Error('The reference value must be a finite number.')
   if (!Number.isFinite(tolerance) || tolerance <= 0) {
-    throw new Error('Tolerans måste vara ett ändligt tal större än 0.')
+    throw new Error('Tolerance must be a finite number greater than 0.')
   }
 
   const values = completeNumericValues(measurements)
-  if (values.length < 2) throw new Error('Minst två kompletta mätningar krävs för Type 1-studien.')
+  if (values.length < 2)
+    throw new Error('At least two complete measurements are required for the Type 1 study.')
 
   const mean = average(values)
   const standardDeviation = sampleStandardDeviation(values)
   if (standardDeviation <= 0) {
-    throw new Error('Type 1-studien kan inte beräknas utan observerad mätvariation.')
+    throw new Error('The Type 1 study cannot be calculated without observed measurement variation.')
   }
 
   const bias = mean - referenceValue
@@ -235,10 +236,10 @@ export function nestedGageRr({
   tolerance = null,
 }: NestedGageRrInput): NestedGageRrResult {
   if (parts.length !== operators.length || parts.length !== measurements.length) {
-    throw new Error('Part, operatör och mätkolumn måste ha samma antal rader.')
+    throw new Error('Part, operator, and measurement columns must have the same number of rows.')
   }
   if (tolerance !== null && (!Number.isFinite(tolerance) || tolerance <= 0)) {
-    throw new Error('Tolerans måste vara ett ändligt tal större än 0.')
+    throw new Error('Tolerance must be a finite number greater than 0.')
   }
 
   const cells = new Map<string, { operator: string; part: string; values: number[] }>()
@@ -248,9 +249,9 @@ export function nestedGageRr({
     const operator = operators[index]
     const measurement = measurements[index]
     if (!part || !operator || measurement === null || measurement === undefined) {
-      throw new Error('Nested Gage R&R kräver kompletta part-, operatörs- och mätvärden.')
+      throw new Error('Nested Gage R&R requires complete part, operator, and measurement values.')
     }
-    if (!Number.isFinite(measurement)) throw new Error('Mätvärden måste vara ändliga tal.')
+    if (!Number.isFinite(measurement)) throw new Error('Measurements must be finite numbers.')
     const key = JSON.stringify([operator, part])
     const cell = cells.get(key) ?? { operator, part, values: [] }
     cell.values.push(measurement)
@@ -261,21 +262,21 @@ export function nestedGageRr({
   }
 
   const operatorsList = [...operatorParts.keys()].sort((left, right) => left.localeCompare(right))
-  if (operatorsList.length < 2) throw new Error('Nested Gage R&R kräver minst två operatörer.')
+  if (operatorsList.length < 2) throw new Error('Nested Gage R&R requires at least two operators.')
   const partsPerOperator = operatorParts.get(operatorsList[0])?.size ?? 0
-  if (partsPerOperator < 2) throw new Error('Minst två delar per operatör krävs.')
+  if (partsPerOperator < 2) throw new Error('At least two parts per operator are required.')
   if (operatorsList.some((operator) => operatorParts.get(operator)?.size !== partsPerOperator)) {
-    throw new Error('Nested Gage R&R kräver samma antal delar per operatör.')
+    throw new Error('Nested Gage R&R requires the same number of parts per operator.')
   }
 
   const cellsList = [...cells.values()]
   const replicatesPerPart = cellsList[0]?.values.length ?? 0
-  if (replicatesPerPart < 2) throw new Error('Minst två replikat per del krävs.')
+  if (replicatesPerPart < 2) throw new Error('At least two replicates per part are required.')
   if (
     cellsList.length !== operatorsList.length * partsPerOperator ||
     cellsList.some((cell) => cell.values.length !== replicatesPerPart)
   ) {
-    throw new Error('Nested Gage R&R kräver ett komplett, balanserat antal replikat per del.')
+    throw new Error('Nested Gage R&R requires a complete, balanced number of replicates per part.')
   }
 
   const allMeasurements = cellsList.flatMap((cell) => cell.values)
@@ -320,7 +321,8 @@ export function nestedGageRr({
   )
   const gageRrComponent = repeatabilityComponent + operatorComponent
   const totalComponent = gageRrComponent + partWithinOperatorComponent
-  if (totalComponent <= 0) throw new Error('Gage R&R kan inte beräknas utan total mätvariation.')
+  if (totalComponent <= 0)
+    throw new Error('Gage R&R cannot be calculated without total measurement variation.')
 
   const studyVariation = (variance: number) => 6 * Math.sqrt(variance)
   const totalStudyVariation = studyVariation(totalComponent)
@@ -406,7 +408,7 @@ export function gageLinearityAndBias({
 }: GageLinearityInput): GageLinearityResult {
   validateAlpha(alpha)
   if (referenceValues.length !== measurements.length) {
-    throw new Error('Referens- och mätkolumn måste ha samma antal rader.')
+    throw new Error('Reference and measurement columns must have the same number of rows.')
   }
 
   const pairs: { reference: number; bias: number }[] = []
@@ -422,7 +424,7 @@ export function gageLinearityAndBias({
       continue
     }
     if (!Number.isFinite(reference) || !Number.isFinite(measurement)) {
-      throw new Error(`Referens- och mätvärden måste vara ändliga tal (rad ${index + 1}).`)
+      throw new Error(`Reference and measurement values must be finite numbers (row ${index + 1}).`)
     }
     pairs.push({ reference, bias: measurement - reference })
   }
@@ -430,7 +432,9 @@ export function gageLinearityAndBias({
   const references = pairs.map((pair) => pair.reference)
   const referenceLevels = new Set(references)
   if (pairs.length < 3 || referenceLevels.size < 3) {
-    throw new Error('Bias/Linearity kräver minst tre kompletta mätningar på tre referensnivåer.')
+    throw new Error(
+      'Bias/Linearity requires at least three complete measurements at three reference levels.',
+    )
   }
 
   const meanReference = average(references)
@@ -443,7 +447,7 @@ export function gageLinearityAndBias({
     (sum, pair) => sum + (pair.reference - meanReference) * (pair.bias - meanBias),
     0,
   )
-  if (sumReferenceSquares <= 0) throw new Error('Referensnivåerna måste ha observerad variation.')
+  if (sumReferenceSquares <= 0) throw new Error('Reference levels must have observed variation.')
 
   const slope = sumBiasCrossProducts / sumReferenceSquares
   const intercept = meanBias - slope * meanReference
@@ -502,7 +506,7 @@ export function gageLinearityAndBias({
 function completeNumericValues(values: readonly (number | null | undefined)[]): number[] {
   const complete = values.filter((value): value is number => value !== null && value !== undefined)
   if (complete.some((value) => !Number.isFinite(value))) {
-    throw new Error('Mätvärden måste vara ändliga tal.')
+    throw new Error('Measurements must be finite numbers.')
   }
   return complete
 }
@@ -522,14 +526,15 @@ function sampleStandardDeviation(values: readonly number[]): number {
     const delta = value - mean
     mean += delta / (index + 1)
     sumSquares += delta * (value - mean)
-    if (!Number.isFinite(sumSquares)) throw new Error('Mätvariationen är för stor att beräkna.')
+    if (!Number.isFinite(sumSquares))
+      throw new Error('Measurement variation is too large to calculate.')
   })
   return Math.sqrt(sumSquares / (values.length - 1))
 }
 
 function validateAlpha(alpha: number) {
   if (!Number.isFinite(alpha) || alpha <= 0 || alpha >= 1) {
-    throw new Error('Signifikansnivån α måste ligga mellan 0 och 1.')
+    throw new Error('Significance level α must be between 0 and 1.')
   }
 }
 

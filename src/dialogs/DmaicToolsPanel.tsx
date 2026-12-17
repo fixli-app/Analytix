@@ -698,7 +698,7 @@ function RelationsPanel({ data, isSwedish, onChange }: Omit<DmaicToolsPanelProps
   try {
     results = analyzeRelations(data.relationNodes, data.relationLinks)
   } catch (caught) {
-    error = caught instanceof Error ? caught.message : 'Ogiltigt relationsdiagram.'
+    error = caught instanceof Error ? caught.message : 'Invalid relations diagram.'
   }
   const updateNodes = (relationNodes: RelationNode[]) => onChange({ ...data, relationNodes })
   const updateLinks = (relationLinks: RelationLink[]) => onChange({ ...data, relationLinks })
@@ -870,7 +870,7 @@ function BenchmarkPanel({ data, isSwedish, onChange }: Omit<DmaicToolsPanelProps
     try {
       results = compareBenchmark(completedRows)
     } catch (caught) {
-      error = caught instanceof Error ? caught.message : 'Ogiltiga benchmarkdata.'
+      error = caught instanceof Error ? caught.message : 'Invalid benchmark data.'
     }
   }
   const updateRows = (benchmarkRows: BenchmarkRow[]) => onChange({ ...data, benchmarkRows })
@@ -1042,7 +1042,7 @@ function BeforeAfterPanel({ data, isSwedish, onChange }: Omit<DmaicToolsPanelPro
     try {
       results = compareBeforeAfter(completedRows)
     } catch (caught) {
-      error = caught instanceof Error ? caught.message : 'Ogiltiga före/efter-data.'
+      error = caught instanceof Error ? caught.message : 'Invalid before/after data.'
     }
   }
   const updateRows = (beforeAfterRows: BeforeAfterRow[]) => onChange({ ...data, beforeAfterRows })
@@ -1503,7 +1503,7 @@ function FaultTreePanel({ data, isSwedish, onChange }: Omit<DmaicToolsPanelProps
     try {
       result = evaluateFaultTree(data.faultTreeNodes)
     } catch (caught) {
-      error = caught instanceof Error ? caught.message : 'Ogiltigt felträd.'
+      error = caught instanceof Error ? caught.message : 'Invalid fault tree.'
     }
   }
   const updateNodes = (nodes: FaultTreeNode[]) => onChange({ ...data, faultTreeNodes: nodes })
@@ -1684,7 +1684,7 @@ function CopqPanel({ data, isSwedish, onChange }: Omit<DmaicToolsPanelProps, 'to
   try {
     result = calculateCopq(data.copq)
   } catch (caught) {
-    error = caught instanceof Error ? caught.message : 'Ogiltiga indata.'
+    error = caught instanceof Error ? caught.message : 'Invalid input.'
   }
   const labels: { key: keyof Omit<CopqInput, 'currency'>; label: string }[] = [
     {

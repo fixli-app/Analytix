@@ -20,13 +20,13 @@ describe('standardize', () => {
   })
 
   it('rejects constant columns', () => {
-    expect(() => standardize([4, 4, 4])).toThrow(
-      'Kolumnen måste variera för att kunna standardiseras.',
-    )
+    expect(() => standardize([4, 4, 4])).toThrow('The column must vary to be standardized.')
   })
 
   it('rejects undersized columns', () => {
-    expect(() => standardize([5])).toThrow('Minst två numeriska värden krävs för standardisering.')
+    expect(() => standardize([5])).toThrow(
+      'At least two numeric values are required for standardization.',
+    )
   })
 
   it('finds a positive Box-Cox profile and inverse-friendly transformed values', () => {
@@ -39,8 +39,6 @@ describe('standardize', () => {
   })
 
   it('rejects columns without numeric observations', () => {
-    expect(() => standardize([null, Number.NaN])).toThrow(
-      'Kolumnen innehåller inga numeriska värden.',
-    )
+    expect(() => standardize([null, Number.NaN])).toThrow('The column contains no numeric values.')
   })
 })

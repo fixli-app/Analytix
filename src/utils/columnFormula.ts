@@ -47,7 +47,7 @@ export function calculateColumnFormula(
   columns: readonly SheetColumn[],
   rows: readonly SheetRow[],
 ): CalculatedColumn {
-  if (!name.trim()) throw new Error('Ange ett namn för den nya kolumnen.')
+  if (!name.trim()) throw new Error('Enter a name for the new column.')
   const parser = new FormulaParser(formula, columns)
   const expression = parser.parse()
   const values = rows.map((row, index) => {
@@ -55,12 +55,13 @@ export function calculateColumnFormula(
       const value = evaluate(expression, row)
       if (value === null) return null
       if (!Number.isFinite(value)) {
-        throw new Error('Formeln gav ett icke-ändligt värde.')
+        throw new Error('The formula produced a non-finite value.')
       }
       return value
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Formeln kunde inte beräknas.'
-      throw new Error(`${message.replace(/\.$/, '')} (rad ${index + 1}).`)
+      const message =
+        error instanceof Error ? error.message : 'The formula could not be calculated.'
+      throw new Error(`${message.replace(/\.$/, '')} (row ${index + 1}).`)
     }
   })
 
@@ -80,10 +81,10 @@ class FormulaParser {
   }
 
   parse(): ExpressionNode {
-    if (this.tokens.length === 0) throw new Error('Formeln får inte vara tom.')
+    if (this.tokens.length === 0) throw new Error('The formula cannot be empty.')
     const expression = this.parseExpression()
     if (this.index < this.tokens.length) {
-      this.fail(`Oväntat tecken "${this.peek()!.value}"`)
+      this.fail(`Unexpected character "${this.peek()!.value}"`)
     }
     return expression
   }
@@ -136,11 +137,11 @@ class FormulaParser {
 
   private parsePrimary(): ExpressionNode {
     const token = this.advance()
-    if (!token) throw new Error('Formeln avslutas oväntat.')
+    if (!token) throw new Error('The formula ends unexpectedly.')
     if (token.kind === 'number') return { kind: 'number', value: Number(token.value) }
     if (token.kind === 'leftParen') {
       const expression = this.parseExpression()
-      if (!this.match('rightParen')) this.fail('Saknar avslutande parentes')
+      if (!this.match('rightParen')) this.fail('Missing closing parenthesis')
       return expression
     }
     if (token.kind === 'identifier') {
@@ -156,23 +157,23 @@ class FormulaParser {
           !logicalFunctions.has(identifier) &&
           identifier !== 'round'
         ) {
-          this.fail(`Okänd funktion "${token.value}"`, token)
+          this.fail(`Unknown function "${token.value}"`, token)
         }
         const args: ExpressionNode[] = []
         if (this.peek()?.kind !== 'rightParen') {
           args.push(this.parseExpression())
           while (this.match('comma')) args.push(this.parseExpression())
         }
-        if (!this.match('rightParen')) this.fail('Saknar avslutande parentes')
+        if (!this.match('rightParen')) this.fail('Missing closing parenthesis')
         this.validateFunctionArguments(identifier, args.length, token)
         return { kind: 'function', name: identifier, arguments: args }
       }
       if (!this.numericColumns.has(token.value)) {
-        this.fail(`"${token.value}" är inte en numerisk kolumn`, token)
+        this.fail(`"${token.value}" is not a numeric column`, token)
       }
       return { kind: 'column', id: token.value }
     }
-    this.fail(`Oväntat tecken "${token.value}"`, token)
+    this.fail(`Unexpected character "${token.value}"`, token)
   }
 
   private matchOperator(operator: string): boolean {
@@ -196,7 +197,7 @@ class FormulaParser {
       (name === 'not' && count === 1) ||
       ((name === 'and' || name === 'or') && count >= 2) ||
       (name === 'if' && count === 3)
-    if (!valid) this.fail(`Fel antal argument till "${name}"`, token)
+    if (!valid) this.fail(`Wrong number of arguments for "${name}"`, token)
   }
 
   private match(kind: Token['kind']): boolean {
@@ -220,7 +221,7 @@ class FormulaParser {
   }
 
   private fail(message: string, token = this.peek()): never {
-    throw new Error(`${message} vid position ${token?.position ?? 'slutet'}.`)
+    throw new Error(`${message} at position ${token?.position ?? 'end'}.`)
   }
 }
 
@@ -240,7 +241,7 @@ function tokenize(formula: string): Token[] {
       while (position < formula.length && /[0-9.]/.test(formula[position])) position += 1
       const value = formula.slice(start, position)
       if (!/^(?:\d+(?:\.\d*)?|\.\d+)$/.test(value)) {
-        throw new Error(`Ogiltigt tal "${value}" vid position ${start}.`)
+        throw new Error(`Invalid number "${value}" at position ${start}.`)
       }
       tokens.push({ kind: 'number', value, position: start })
       continue
@@ -286,7 +287,7 @@ function tokenize(formula: string): Token[] {
       position += 1
       continue
     }
-    throw new Error(`Otillåtet tecken "${character}" vid position ${position}.`)
+    throw new Error(`Disallowed character "${character}" at position ${position}.`)
   }
   return tokens
 }
@@ -297,7 +298,7 @@ function evaluate(node: ExpressionNode, row: SheetRow): number | null {
     const raw = row[node.id]?.trim()
     if (!raw) return null
     const value = Number(raw.replace(',', '.'))
-    if (!Number.isFinite(value)) throw new Error(`Kolumn ${node.id} innehåller ett ogiltigt tal`)
+    if (!Number.isFinite(value)) throw new Error(`Column ${node.id} contains an invalid number`)
     return value
   }
 

@@ -195,22 +195,22 @@ export function calculatePughMatrix(
   alternatives: readonly PughAlternative[],
   baselineId: string,
 ): PughAlternativeResult[] {
-  if (criteria.length === 0) throw new Error('Pugh-matrisen kräver minst ett kriterium.')
+  if (criteria.length === 0) throw new Error('The Pugh matrix requires at least one criterion.')
   if (alternatives.length < 2)
-    throw new Error('Pugh-matrisen kräver en baslinje och minst ett alternativ.')
+    throw new Error('The Pugh matrix requires a baseline and at least one alternative.')
   if (!alternatives.some((alternative) => alternative.id === baselineId)) {
-    throw new Error('Välj en baslinje som finns i Pugh-matrisen.')
+    throw new Error('Select a baseline in the Pugh matrix.')
   }
   criteria.forEach((criterion, index) => {
-    if (!criterion.name.trim()) throw new Error(`Pugh-kriterium ${index + 1} saknar namn.`)
+    if (!criterion.name.trim()) throw new Error(`Pugh criterion ${index + 1} needs a name.`)
   })
   alternatives.forEach((alternative) => {
-    if (!alternative.name.trim()) throw new Error('Alla Pugh-alternativ måste ha namn.')
+    if (!alternative.name.trim()) throw new Error('All Pugh alternatives must have names.')
   })
   const baseline = alternatives.find((alternative) => alternative.id === baselineId)!
   criteria.forEach((criterion) => {
     if (baseline.scores[criterion.id] !== 'same') {
-      throw new Error('Baslinjens betyg måste vara samma för varje kriterium.')
+      throw new Error('The baseline rating must be the same for every criterion.')
     }
   })
   return alternatives
@@ -224,7 +224,7 @@ export function calculatePughMatrix(
         if (score === 'plus') plus += 1
         else if (score === 'same') same += 1
         else if (score === 'minus') minus += 1
-        else throw new Error(`Sätt ett Pugh-betyg för ${alternative.name} och ${criterion.name}.`)
+        else throw new Error(`Enter a Pugh rating for ${alternative.name} and ${criterion.name}.`)
       })
       return {
         id: alternative.id,
@@ -242,23 +242,23 @@ export function analyzeRelations(
   nodes: readonly RelationNode[],
   links: readonly RelationLink[],
 ): RelationNodeResult[] {
-  if (nodes.length < 2) throw new Error('Relationsdiagram kräver minst två faktorer.')
+  if (nodes.length < 2) throw new Error('A relations diagram requires at least two factors.')
   const nodeIds = new Set(nodes.map((node) => node.id))
   if (nodeIds.size !== nodes.length || nodes.some((node) => !node.label.trim())) {
-    throw new Error('Relationsfaktorer måste ha unika ID:n och ifyllda namn.')
+    throw new Error('Relation factors must have unique IDs and non-empty names.')
   }
   const linkIds = new Set<string>()
   const pairs = new Set<string>()
   const counts = new Map(nodes.map((node) => [node.id, { outgoing: 0, incoming: 0 }]))
   links.forEach((link) => {
-    if (linkIds.has(link.id)) throw new Error('Relations-ID:n måste vara unika.')
+    if (linkIds.has(link.id)) throw new Error('Relation IDs must be unique.')
     linkIds.add(link.id)
     if (!nodeIds.has(link.fromId) || !nodeIds.has(link.toId)) {
-      throw new Error('Varje relation måste länka två befintliga faktorer.')
+      throw new Error('Each relation must connect two existing factors.')
     }
-    if (link.fromId === link.toId) throw new Error('En faktor kan inte relatera till sig själv.')
+    if (link.fromId === link.toId) throw new Error('A factor cannot relate to itself.')
     const pair = JSON.stringify([link.fromId, link.toId])
-    if (pairs.has(pair)) throw new Error('Samma riktade relation kan bara läggas till en gång.')
+    if (pairs.has(pair)) throw new Error('The same directed relation can only be added once.')
     pairs.add(pair)
     counts.get(link.fromId)!.outgoing += 1
     counts.get(link.toId)!.incoming += 1
@@ -281,9 +281,9 @@ export function analyzeRelations(
 
 export function compareBenchmark(rows: readonly BenchmarkRow[]): BenchmarkResult[] {
   return rows.map((row, index) => {
-    if (!row.metric.trim()) throw new Error(`Benchmarkmått ${index + 1} saknar namn.`)
+    if (!row.metric.trim()) throw new Error(`Benchmark metric ${index + 1} needs a name.`)
     if (!Number.isFinite(row.ours) || !Number.isFinite(row.benchmark)) {
-      throw new Error(`Benchmarkvärden för ${row.metric} måste vara ändliga tal.`)
+      throw new Error(`Benchmark values for ${row.metric} must be finite numbers.`)
     }
     const gap = row.direction === 'higher' ? row.benchmark - row.ours : row.ours - row.benchmark
     const position = gap > 0 ? 'behind' : gap < 0 ? 'ahead' : 'at'
@@ -302,9 +302,9 @@ export function compareBenchmark(rows: readonly BenchmarkRow[]): BenchmarkResult
 
 export function compareBeforeAfter(rows: readonly BeforeAfterRow[]): BeforeAfterResult[] {
   return rows.map((row, index) => {
-    if (!row.metric.trim()) throw new Error(`Före/efter-mått ${index + 1} saknar namn.`)
+    if (!row.metric.trim()) throw new Error(`Before/after metric ${index + 1} needs a name.`)
     if (!Number.isFinite(row.before) || !Number.isFinite(row.after)) {
-      throw new Error(`Före/efter-värden för ${row.metric} måste vara ändliga tal.`)
+      throw new Error(`Before/after values for ${row.metric} must be finite numbers.`)
     }
     const change = row.after - row.before
     const improvement = row.direction === 'higher' ? change : -change
@@ -326,28 +326,28 @@ export function calculateDecisionMatrix(
   criteria: readonly DecisionCriterion[],
   alternatives: readonly DecisionAlternative[],
 ): DecisionAlternativeResult[] {
-  if (criteria.length < 2) throw new Error('Minst två beslutscriteria krävs.')
-  if (alternatives.length < 2) throw new Error('Minst två alternativ krävs.')
+  if (criteria.length < 2) throw new Error('At least two decision criteria are required.')
+  if (alternatives.length < 2) throw new Error('At least two alternatives are required.')
   const criterionIds = new Set<string>()
   criteria.forEach((criterion, index) => {
-    if (!criterion.name.trim()) throw new Error(`Kriterium ${index + 1} saknar namn.`)
-    if (criterionIds.has(criterion.id)) throw new Error('Kriterie-ID:n måste vara unika.')
+    if (!criterion.name.trim()) throw new Error(`Criterion ${index + 1} needs a name.`)
+    if (criterionIds.has(criterion.id)) throw new Error('Criterion IDs must be unique.')
     criterionIds.add(criterion.id)
     if (!Number.isInteger(criterion.weight) || criterion.weight < 1 || criterion.weight > 5) {
-      throw new Error('Kriterievikt måste vara ett heltal mellan 1 och 5.')
+      throw new Error('Criterion weight must be an integer between 1 and 5.')
     }
   })
   const names = new Set<string>()
   const maximumScore = criteria.reduce((sum, criterion) => sum + criterion.weight * 5, 0)
   const results = alternatives.map((alternative, index) => {
     const name = alternative.name.trim()
-    if (!name) throw new Error(`Alternativ ${index + 1} saknar namn.`)
-    if (names.has(name)) throw new Error('Alternativnamn måste vara unika.')
+    if (!name) throw new Error(`Alternative ${index + 1} needs a name.`)
+    if (names.has(name)) throw new Error('Alternative names must be unique.')
     names.add(name)
     const weightedScore = criteria.reduce((sum, criterion) => {
       const score = alternative.scores[criterion.id]
       if (!Number.isInteger(score) || score < 1 || score > 5) {
-        throw new Error(`Betyg för ${name} måste vara ett heltal mellan 1 och 5.`)
+        throw new Error(`The rating for ${name} must be an integer between 1 and 5.`)
       }
       return sum + criterion.weight * score
     }, 0)
@@ -375,7 +375,7 @@ export function calculateCopq(input: CopqInput): CopqResult {
   categories.forEach((category) => {
     const value = input[category]
     if (!Number.isFinite(value) || value < 0) {
-      throw new Error('Kvalitetskostnader måste vara ändliga och icke-negativa.')
+      throw new Error('Quality costs must be finite and non-negative.')
     }
   })
   const costOfPoorQuality = input.internalFailure + input.externalFailure
@@ -397,21 +397,19 @@ export function calculateCopq(input: CopqInput): CopqResult {
 }
 
 export function evaluateFaultTree(nodes: readonly FaultTreeNode[]) {
-  if (nodes.length === 0)
-    throw new Error('Felträdet måste innehålla minst en händelse eller grind.')
+  if (nodes.length === 0) throw new Error('The fault tree must contain at least one event or gate.')
   const byId = new Map<string, FaultTreeNode>()
   nodes.forEach((node) => {
     if (!node.id || byId.has(node.id))
-      throw new Error('Felträds-ID:n måste vara unika och ifyllda.')
-    if (!node.label.trim()) throw new Error('Varje felträdsnod måste ha en beskrivning.')
+      throw new Error('Fault tree IDs must be unique and non-empty.')
+    if (!node.label.trim()) throw new Error('Every fault tree node must have a description.')
     byId.set(node.id, node)
   })
   const children = new Map<string, FaultTreeNode[]>()
   nodes.forEach((node) => {
     if (!node.parentId) return
-    if (!byId.has(node.parentId)) throw new Error('Överordnad felträdsnod saknas.')
-    if (node.parentId === node.id)
-      throw new Error('En felträdsnod kan inte vara sin egen förälder.')
+    if (!byId.has(node.parentId)) throw new Error('The parent fault tree node is missing.')
+    if (node.parentId === node.id) throw new Error('A fault tree node cannot be its own parent.')
     const siblings = children.get(node.parentId) ?? []
     siblings.push(node)
     children.set(node.parentId, siblings)
@@ -420,7 +418,7 @@ export function evaluateFaultTree(nodes: readonly FaultTreeNode[]) {
   const ancestry = new Set<string>()
   const checkedAncestry = new Set<string>()
   const checkAncestry = (id: string) => {
-    if (ancestry.has(id)) throw new Error('Felträdet innehåller en cykel.')
+    if (ancestry.has(id)) throw new Error('The fault tree contains a cycle.')
     if (checkedAncestry.has(id)) return
     ancestry.add(id)
     const parentId = byId.get(id)!.parentId
@@ -431,25 +429,25 @@ export function evaluateFaultTree(nodes: readonly FaultTreeNode[]) {
   nodes.forEach((node) => checkAncestry(node.id))
 
   const roots = nodes.filter((node) => !node.parentId)
-  if (roots.length !== 1) throw new Error('Felträdet måste ha exakt en rotnod.')
+  if (roots.length !== 1) throw new Error('The fault tree must have exactly one root node.')
 
   const visiting = new Set<string>()
   const visited = new Map<string, number>()
   const evaluate = (node: FaultTreeNode): number => {
     const existing = visited.get(node.id)
     if (existing !== undefined) return existing
-    if (visiting.has(node.id)) throw new Error('Felträdet innehåller en cykel.')
+    if (visiting.has(node.id)) throw new Error('The fault tree contains a cycle.')
     visiting.add(node.id)
     const descendants = children.get(node.id) ?? []
     let probability: number
     if (node.kind === 'event') {
-      if (descendants.length > 0) throw new Error('En bashändelse kan inte ha undernoder.')
+      if (descendants.length > 0) throw new Error('A basic event cannot have child nodes.')
       if (!Number.isFinite(node.probability) || node.probability < 0 || node.probability > 1) {
-        throw new Error('Bashändelsens sannolikhet måste vara mellan 0 och 1.')
+        throw new Error('The basic event probability must be between 0 and 1.')
       }
       probability = node.probability
     } else {
-      if (descendants.length < 2) throw new Error('AND/OR-grindar kräver minst två underhändelser.')
+      if (descendants.length < 2) throw new Error('AND/OR gates require at least two child events.')
       const childProbabilities = descendants.map(evaluate)
       probability =
         node.kind === 'and'

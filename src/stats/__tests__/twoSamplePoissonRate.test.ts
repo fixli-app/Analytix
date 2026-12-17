@@ -30,19 +30,19 @@ describe('twoSamplePoissonRate', () => {
 
   it('rejects invalid counts, exposures, alpha, empty groups, and zero pooled rate', () => {
     expect(() => twoSamplePoissonRate([1.5], 1, [2], 1)).toThrow(
-      'Poisson-data måste vara icke-negativa heltalsräkningar.',
+      'Poisson data must be non-negative integer counts.',
     )
     expect(() => twoSamplePoissonRate([1], 0, [2], 1)).toThrow(
-      'Exponeringen per observation måste vara större än 0.',
+      'Exposure per observation must be greater than 0.',
     )
     expect(() => twoSamplePoissonRate([1], 1, [2], 1, 1)).toThrow(
-      'Alfa måste vara större än 0 och mindre än 1.',
+      'Alpha must be greater than 0 and less than 1.',
     )
     expect(() => twoSamplePoissonRate([], 1, [2], 1)).toThrow(
-      'Minst en observation krävs i varje grupp.',
+      'At least one observation is required in each group.',
     )
     expect(() => twoSamplePoissonRate([0], 1, [0], 1)).toThrow(
-      'Den poolade hastigheten har ingen variation under H₀.',
+      'The pooled rate has no variation under H₀.',
     )
   })
 })

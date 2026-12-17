@@ -1,5 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
-
 :root {
   font-family: 'DM Sans', 'Segoe UI', sans-serif;
   color: #23322d;
@@ -142,6 +140,14 @@ input:focus-visible {
   border-radius: 50%;
   background: #4d9a73;
   box-shadow: 0 0 0 3px rgb(77 154 115 / 10%);
+}
+.topbar-workspace-status[data-save-state='pending'] .topbar-status-dot {
+  background: #b87809;
+  box-shadow: none;
+}
+.topbar-workspace-status[data-save-state='error'] .topbar-status-dot {
+  background: #b32a2a;
+  box-shadow: none;
 }
 .topbar-status-column {
   padding-left: 6px;
@@ -367,6 +373,27 @@ input:focus-visible {
   cursor: pointer;
 }
 
+.workbook-save-warning {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 10px 20px;
+  background: #fff1e9;
+  color: #752c16;
+  font-size: 13px;
+  line-height: 1.4;
+}
+.workbook-save-warning button {
+  padding: 5px 10px;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+}
 .workspace {
   display: grid;
   flex: 1;
@@ -703,12 +730,15 @@ input:focus-visible {
   font-size: 8px;
   font-weight: 600;
 }
+.column-heading {
+  position: relative;
+}
 .column-label {
   position: relative;
   display: grid;
   width: 100%;
   height: 34px;
-  grid-template-columns: minmax(0, 1fr) 14px;
+  grid-template-columns: minmax(0, 1fr) 28px;
   grid-template-rows: 13px 17px;
   align-items: center;
   gap: 4px;
@@ -731,10 +761,14 @@ input:focus-visible {
   font-size: 10px;
   line-height: 17px;
 }
-.column-edit-icon {
-  grid-column: 2;
-  grid-row: 2;
-  justify-self: end;
+.column-rename-button {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
 }
 .column-label-editing {
   display: flex;
@@ -947,6 +981,7 @@ input:focus-visible {
 }
 .session-history-list {
   display: grid;
+  flex: 0 0 auto;
   gap: 3px;
   max-height: 180px;
   margin: 8px 0 0;
@@ -1012,17 +1047,34 @@ input:focus-visible {
   font-size: 11px;
   font-weight: 700;
 }
-.unverified-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
+.result-verification {
   margin-bottom: 11px;
-  color: #aa7520;
-  font-size: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 11px;
+  line-height: 1.45;
+}
+.result-verification summary {
+  cursor: pointer;
   font-weight: 700;
 }
-:root[data-theme='dark'] .unverified-label {
-  color: #f1cf80;
+.result-verification-details p {
+  margin: 8px 0;
+  overflow-wrap: anywhere;
+}
+.result-verification-details button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 .stat-grid {
   display: grid;
@@ -1347,6 +1399,23 @@ input:focus-visible {
   align-items: center;
   gap: 5px;
 }
+.status-storage-warning {
+  min-height: 27px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+  cursor: pointer;
+}
+.status-storage-warning:focus-visible {
+  border-radius: 2px;
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
 .status-spacer {
   flex: 1;
 }
@@ -1531,6 +1600,77 @@ input:focus-visible {
   color: var(--ink);
   font-size: 13px;
   font-weight: 700;
+}
+.local-backup-panel {
+  max-height: calc(100dvh - 230px);
+  overflow-y: auto;
+  margin-top: 20px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.local-backup-panel p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.local-backup-panel p[role='alert'] {
+  color: #b42318;
+}
+.local-backup-guidance {
+  display: grid;
+  gap: 10px;
+}
+.local-backup-status-note,
+.local-backup-type,
+.local-backup-security,
+.local-backup-restore-note {
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--canvas);
+}
+.local-backup-status-note {
+  border-left: 4px solid var(--green);
+}
+.local-backup-types {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.local-backup-security {
+  border-left: 4px solid var(--accent);
+}
+.local-backup-panel h3 {
+  margin: 0;
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.local-backup-guidance p {
+  margin-top: 5px;
+}
+.local-backup-security strong {
+  color: var(--ink);
+  font-size: 12px;
+}
+.local-backup-panel label {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+}
+.local-backup-panel button {
+  min-height: 38px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--ink);
+  text-align: left;
+}
+.local-backup-panel button:disabled {
+  opacity: 0.5;
 }
 .app-setting-options {
   display: grid;
@@ -2925,6 +3065,57 @@ input:focus-visible {
   max-height: calc(100dvh - 28px);
   overflow: auto;
 }
+.report-preview {
+  max-height: min(52dvh, 620px);
+  overflow: auto;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper);
+}
+.report-preview section {
+  margin-top: 20px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.report-preview p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.report-preview figure {
+  margin: 12px 0;
+}
+.report-preview img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.report-include-charts {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0;
+}
+.quality-categories {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 12px 24px 0;
+}
+.quality-category {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--ink);
+  cursor: pointer;
+}
+.quality-category[aria-pressed='true'] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  font-weight: 700;
+}
 .quality-tool-tabs {
   display: flex;
   padding: 8px 24px 0;
@@ -3325,6 +3516,9 @@ input:focus-visible {
   .app-setting-options {
     grid-template-columns: 1fr;
   }
+  .local-backup-types {
+    grid-template-columns: 1fr;
+  }
   .app-setting-option {
     min-height: 136px;
   }
@@ -3399,16 +3593,27 @@ input:focus-visible {
     font-size: 10px;
   }
   .toolbar {
-    overflow: visible;
-    flex-wrap: wrap;
+    min-height: 48px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    flex-wrap: nowrap;
     gap: 4px;
-    padding: 6px 9px;
+    padding: 5px 9px;
+    scrollbar-width: thin;
+    -webkit-overflow-scrolling: touch;
   }
   .toolbar-button {
     flex: 0 0 auto;
   }
+  .toolbar-search {
+    flex: 0 0 148px;
+  }
+  .analysis-run-control {
+    order: -2;
+    flex: 0 0 auto;
+  }
   .analysis-run-button {
-    margin-left: auto;
+    order: -1;
   }
   .toolbar-divider,
   .toolbar-spacer {
@@ -3479,11 +3684,6 @@ input:focus-visible {
   }
 }
 
-@media (max-width: 480px) {
-  .graph-plot {
-    height: 340px;
-  }
-}
 .analysis-comparison {
   margin-top: 12px;
   padding: 10px;
@@ -3591,6 +3791,382 @@ input:focus-visible {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.stickyboard-dialog {
+  position: fixed;
+  z-index: 61;
+  inset: 0;
+  top: 0;
+  left: 0;
+  transform: none;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: var(--canvas);
+  overflow: hidden;
+}
+.stickyboard-header {
+  display: flex;
+  min-height: 82px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+}
+.stickyboard-header > div:first-child {
+  display: grid;
+  gap: 3px;
+}
+.stickyboard-header > div:first-child span {
+  color: var(--accent);
+  font-family: var(--mono);
+  font-size: 8px;
+  font-weight: 800;
+}
+.stickyboard-header h2 {
+  margin: 0;
+  font-family: Georgia, serif;
+  font-size: 24px;
+  font-weight: 500;
+}
+.stickyboard-header p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 10px;
+}
+.stickyboard-header > div:last-child {
+  display: flex;
+  gap: 6px;
+}
+.stickyboard-header button,
+.stickyboard-tabs button,
+.stickyboard-layout aside button,
+.stickyboard-layout aside input,
+.stickyboard-layout aside textarea,
+.stickyboard-layout aside select {
+  min-height: 38px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 9px;
+}
+.stickyboard-header button,
+.stickyboard-layout aside button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 10px;
+  font-weight: 800;
+}
+.stickyboard-tabs {
+  display: flex;
+  min-height: 42px;
+  gap: 4px;
+  padding: 4px 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+  overflow-x: auto;
+}
+.stickyboard-tabs button {
+  min-width: 120px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+}
+.stickyboard-tabs button.active {
+  border-bottom-color: var(--green);
+  color: var(--green);
+}
+.stickyboard-layout {
+  display: grid;
+  height: calc(100dvh - 124px);
+  grid-template-columns: 280px minmax(0, 1fr);
+}
+.stickyboard-layout aside {
+  overflow-y: auto;
+  padding: 16px;
+  border-right: 1px solid var(--line);
+  background: var(--canvas);
+}
+.stickyboard-layout aside form {
+  display: grid;
+  gap: 9px;
+}
+.stickyboard-note-form {
+  margin-bottom: 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.stickyboard-layout aside .stickyboard-note-form textarea {
+  min-height: 64px;
+}
+.stickyboard-note-form summary {
+  padding: 8px 0;
+  color: var(--ink);
+  font-size: 10px;
+  cursor: pointer;
+}
+.stickyboard-note-form details label + label {
+  margin-top: 9px;
+}
+.stickyboard-layout aside .stickyboard-rename {
+  margin-bottom: 16px;
+}
+.stickyboard-template,
+.stickyboard-search,
+.stickyboard-selection,
+.stickyboard-actions,
+.stickyboard-edit,
+.stickyboard-text-form,
+.stickyboard-text-size {
+  margin-bottom: 12px;
+}
+.stickyboard-text-form {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.stickyboard-layout aside .stickyboard-text-form textarea {
+  min-height: 60px;
+}
+.stickyboard-text-size {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.stickyboard-actions,
+.stickyboard-selection {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.stickyboard-selection span {
+  color: var(--muted);
+  font-size: 10px;
+}
+.stickyboard-error {
+  color: #b42318;
+}
+.stickyboard-layout aside label {
+  display: grid;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 9px;
+}
+.stickyboard-layout aside textarea,
+.stickyboard-layout aside input,
+.stickyboard-layout aside select {
+  width: 100%;
+  padding: 8px;
+  background: var(--paper);
+}
+.stickyboard-layout aside textarea {
+  min-height: 120px;
+  resize: vertical;
+}
+.stickyboard-layout aside button {
+  background: var(--green);
+  color: #fff;
+  border-color: var(--green);
+}
+.stickyboard-layout aside button:disabled {
+  opacity: 0.45;
+}
+.stickyboard-layout main {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  align-content: start;
+  gap: 10px;
+  overflow-y: auto;
+  padding: 16px;
+}
+.stickyboard-canvas {
+  display: block !important;
+  position: relative;
+  min-height: 100%;
+  overflow: auto;
+  background:
+    radial-gradient(circle, color-mix(in srgb, var(--ink) 10%, transparent) 1px, transparent 1px),
+    var(--canvas);
+  background-size: 24px 24px;
+}
+.stickyboard-group {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-height: 180px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+}
+.stickyboard-group > div:first-child {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 34px;
+  color: var(--accent);
+  font-family: var(--mono);
+  font-size: 8px;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+.stickyboard-group > div:last-child {
+  display: grid;
+  gap: 8px;
+}
+.sticky-note {
+  position: absolute;
+  min-width: 140px;
+  min-height: 90px;
+  padding: 12px;
+  border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+  border-radius: 3px;
+  box-shadow: 0 8px 18px rgba(20, 44, 34, 0.08);
+  color: #18352c;
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+}
+.sticky-note-yellow {
+  background: #fff1a8;
+}
+.sticky-note-green {
+  background: #bfe3c7;
+}
+.sticky-note-blue {
+  background: #b9d7e8;
+}
+.sticky-note-pink {
+  background: #f1bfc7;
+}
+.sticky-note-violet {
+  background: #d4c4eb;
+}
+.sticky-note p {
+  height: calc(100% - 74px);
+  overflow: auto;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.sticky-note-category {
+  display: block;
+  margin-bottom: 5px;
+  font-family: var(--mono);
+  font-size: 7px;
+  font-weight: 800;
+  text-transform: uppercase;
+  opacity: 0.72;
+}
+.sticky-note-selected {
+  outline: 3px solid var(--green);
+}
+.stickyboard-text {
+  position: absolute;
+  min-width: 80px;
+  min-height: 40px;
+  padding: 4px 24px 12px 4px;
+  color: var(--ink);
+  line-height: 1.2;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.stickyboard-text-heading {
+  font-weight: 800;
+}
+.stickyboard-text-selected {
+  outline: 2px dashed var(--green);
+}
+.stickyboard-text-content {
+  max-height: 100%;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.stickyboard-text-select {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  cursor: pointer;
+}
+.stickyboard-text .sticky-note-resize {
+  border-color: var(--ink);
+}
+.sticky-note-select {
+  float: right;
+  cursor: pointer;
+}
+.sticky-note-resize {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  width: 14px;
+  height: 14px;
+  border: 0;
+  border-right: 2px solid rgba(24, 53, 44, 0.48);
+  border-bottom: 2px solid rgba(24, 53, 44, 0.48);
+  background: transparent;
+  cursor: nwse-resize;
+  touch-action: none;
+}
+.sticky-note footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+}
+.sticky-note footer button {
+  min-height: 30px;
+  border: 1px solid rgba(24, 53, 44, 0.18);
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.45);
+  color: #18352c;
+  font-size: 8px;
+  font-weight: 800;
+  padding: 0 7px;
+}
+.stickyboard-empty {
+  display: grid;
+  min-height: 260px;
+  place-items: center;
+  align-content: center;
+  grid-column: 1 / -1;
+  gap: 6px;
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+  color: var(--muted);
+  text-align: center;
+}
+@media (max-width: 560px) {
+  .stickyboard-layout {
+    height: calc(100dvh - 124px);
+    grid-template-columns: 1fr;
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .stickyboard-layout aside {
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+    max-height: 38dvh;
+  }
+  .stickyboard-layout main {
+    grid-template-columns: 1fr;
+  }
+  .stickyboard-header h2 {
+    font-size: 18px;
+  }
+  .stickyboard-header p {
+    display: none;
+  }
+}
 .innovation-portfolio-dialog {
   position: fixed;
   z-index: 61;
@@ -3642,9 +4218,32 @@ input:focus-visible {
   color: var(--muted);
   font-size: 10px;
 }
+.innovation-portfolio-view-tabs {
+  display: flex;
+  height: 42px;
+  align-items: stretch;
+  gap: 2px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+  overflow-x: auto;
+}
+.innovation-portfolio-view-tabs button {
+  min-width: 88px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: 9px;
+  font-weight: 800;
+}
+.innovation-portfolio-view-tabs button.active {
+  border-bottom-color: var(--green);
+  color: var(--green);
+}
 .innovation-portfolio-layout {
   display: grid;
-  height: calc(100dvh - 82px);
+  height: calc(100dvh - 124px);
   grid-template-columns: 340px minmax(0, 1fr);
   min-height: 0;
 }
@@ -3848,6 +4447,1206 @@ input:focus-visible {
   align-items: center;
   gap: 5px;
   color: var(--green);
+  font-size: 9px;
+}
+.innovation-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.innovation-kpi-grid article,
+.innovation-stage-health,
+.innovation-duplicate-review,
+.innovation-executive-list,
+.innovation-report-grid article,
+.innovation-report-center {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+}
+.innovation-kpi-grid article {
+  display: grid;
+  min-height: 108px;
+  align-content: center;
+  gap: 4px;
+  padding: 14px;
+  background: var(--canvas);
+}
+.innovation-kpi-grid article span,
+.innovation-report-grid article span {
+  color: var(--accent);
+  font-family: var(--mono);
+  font-size: 8px;
+  font-weight: 800;
+}
+.innovation-kpi-grid article strong {
+  font-family: Georgia, serif;
+  font-size: 27px;
+  font-weight: 500;
+}
+.innovation-kpi-grid article small {
+  color: var(--muted);
+  font-size: 8px;
+}
+.innovation-overview-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 0.75fr);
+  gap: 8px;
+  margin-bottom: 10px;
+}
+.innovation-stage-health,
+.innovation-duplicate-review,
+.innovation-executive-list,
+.innovation-report-center {
+  padding: 14px;
+}
+.innovation-stage-bars {
+  display: grid;
+  gap: 8px;
+  margin-top: 12px;
+}
+.innovation-stage-bars > div {
+  display: grid;
+  grid-template-columns: 78px minmax(0, 1fr) 24px;
+  align-items: center;
+  gap: 8px;
+  font-size: 9px;
+}
+.innovation-stage-bars > div > div {
+  height: 7px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--canvas);
+}
+.innovation-stage-bars b {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--green);
+}
+.innovation-stage-bars strong {
+  text-align: right;
+  font-family: var(--mono);
+  font-size: 9px;
+}
+.innovation-duplicate-review {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+}
+.innovation-quality-ok,
+.innovation-duplicate-review article {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 54px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--canvas);
+  color: var(--muted);
+  font-size: 9px;
+}
+.innovation-quality-ok svg {
+  color: var(--green);
+}
+.innovation-duplicate-review article > div {
+  display: grid;
+  gap: 3px;
+}
+.innovation-duplicate-review article strong {
+  color: var(--ink);
+  font-size: 9px;
+}
+.innovation-duplicate-review article small {
+  color: var(--muted);
+  font-size: 8px;
+}
+.innovation-executive-list {
+  display: grid;
+  gap: 7px;
+}
+.innovation-executive-list article {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 120px 42px;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--canvas);
+}
+.innovation-executive-list article > div {
+  display: grid;
+  grid-template-columns: 70px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+}
+.innovation-executive-list article > div span {
+  color: var(--green);
+  font-size: 8px;
+}
+.innovation-executive-list article > div strong,
+.innovation-executive-list article small {
+  font-size: 9px;
+}
+.innovation-executive-list article b {
+  font-family: var(--mono);
+  text-align: right;
+}
+.innovation-portfolio-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 120px;
+  gap: 7px;
+  margin-bottom: 10px;
+}
+.innovation-portfolio-toolbar label {
+  display: flex;
+  min-height: 38px;
+  align-items: center;
+  gap: 7px;
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--paper);
+  color: var(--muted);
+}
+.innovation-portfolio-toolbar input,
+.innovation-portfolio-toolbar select {
+  width: 100%;
+  min-height: 36px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 9px;
+}
+.innovation-portfolio-toolbar select {
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  padding: 0 8px;
+  background: var(--paper);
+}
+.innovation-report-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 12px 0;
+}
+.innovation-report-grid article {
+  display: grid;
+  gap: 6px;
+  min-height: 150px;
+  align-content: center;
+  padding: 16px;
+  background: var(--canvas);
+}
+.innovation-report-grid article strong {
+  font-family: Georgia, serif;
+  font-size: 20px;
+  font-weight: 500;
+}
+.innovation-report-grid article p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 9px;
+  line-height: 1.5;
+}
+.innovation-report-actions {
+  display: flex;
+  gap: 7px;
+}
+.innovation-report-actions button {
+  display: inline-flex;
+  min-height: 38px;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 9px;
+  font-weight: 800;
+  padding: 0 10px;
+}
+.innovation-campaign-layout {
+  display: grid;
+  grid-template-columns: 340px minmax(0, 1fr);
+  gap: 10px;
+  min-height: 520px;
+}
+.innovation-campaign-form,
+.innovation-campaign-list,
+.innovation-workflow-center,
+.innovation-scenario-grid article,
+.innovation-conflict-review {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+}
+.innovation-campaign-form {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  padding: 14px;
+  background: var(--canvas);
+}
+.innovation-campaign-form label,
+.innovation-campaign-form-row label {
+  display: grid;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 9px;
+}
+.innovation-campaign-form input,
+.innovation-campaign-form textarea,
+.innovation-campaign-form select {
+  min-height: 38px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--paper);
+  color: var(--ink);
+  padding: 8px;
+  font-size: 10px;
+}
+.innovation-campaign-form textarea {
+  min-height: 110px;
+  resize: vertical;
+}
+.innovation-campaign-form-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.innovation-campaign-form > button {
+  display: inline-flex;
+  min-height: 42px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 1px solid var(--green);
+  border-radius: 5px;
+  background: var(--green);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+}
+.innovation-campaign-form > button:disabled {
+  opacity: 0.45;
+}
+.innovation-campaign-list {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 14px;
+  overflow-y: auto;
+}
+.innovation-campaign-list article {
+  display: grid;
+  gap: 7px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--canvas);
+}
+.innovation-campaign-list article > div:first-child {
+  display: grid;
+  gap: 3px;
+}
+.innovation-campaign-list article > div:first-child span {
+  color: var(--green);
+  font-family: var(--mono);
+  font-size: 8px;
+}
+.innovation-campaign-list article p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 9px;
+  line-height: 1.5;
+}
+.innovation-campaign-list article small {
+  color: var(--accent);
+  font-size: 8px;
+}
+.innovation-campaign-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.innovation-campaign-meta b,
+.innovation-campaign-meta span {
+  padding: 4px 6px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--paper);
+  color: var(--muted);
+  font-size: 8px;
+}
+.innovation-campaign-list article > button {
+  min-height: 34px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 9px;
+  font-weight: 800;
+}
+.innovation-submission-layout,
+.innovation-discussion-center,
+.innovation-activity-center,
+.innovation-financial-center {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--canvas);
+  padding: 14px;
+}
+.innovation-submission-layout {
+  display: grid;
+  grid-template-columns: 340px minmax(0, 1fr);
+  gap: 10px;
+  min-height: 520px;
+}
+.innovation-submission-form,
+.innovation-comment-form {
+  display: grid;
+  align-content: start;
+  gap: 9px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--paper);
+}
+.innovation-submission-form label,
+.innovation-comment-form label {
+  display: grid;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 9px;
+}
+.innovation-submission-form input,
+.innovation-submission-form textarea,
+.innovation-submission-form select,
+.innovation-comment-form input,
+.innovation-comment-form textarea,
+.innovation-comment-form select {
+  min-height: 38px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--canvas);
+  color: var(--ink);
+  padding: 8px;
+  font-size: 10px;
+}
+.innovation-submission-form textarea,
+.innovation-comment-form textarea {
+  min-height: 100px;
+  resize: vertical;
+}
+.innovation-submission-form button,
+.innovation-comment-form button {
+  min-height: 42px;
+  border: 1px solid var(--green);
+  border-radius: 5px;
+  background: var(--green);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+}
+.innovation-submission-form button:disabled,
+.innovation-comment-form button:disabled {
+  opacity: 0.45;
+}
+.innovation-submission-list,
+.innovation-comment-list,
+.innovation-activity-list {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-width: 0;
+}
+.innovation-submission-list article,
+.innovation-comment-list article,
+.innovation-activity-list article {
+  display: grid;
+  gap: 6px;
+  padding: 11px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--paper);
+}
+.innovation-submission-list article > div,
+.innovation-comment-list article {
+  display: grid;
+  gap: 4px;
+}
+.innovation-submission-list article > div span,
+.innovation-comment-list article span,
+.innovation-activity-list article span {
+  color: var(--green);
+  font-family: var(--mono);
+  font-size: 8px;
+}
+.innovation-submission-list article strong,
+.innovation-comment-list article p,
+.innovation-activity-list article p {
+  font-size: 9px;
+}
+.innovation-submission-list article p,
+.innovation-comment-list article p,
+.innovation-activity-list article p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.innovation-submission-list article small,
+.innovation-comment-list article small,
+.innovation-activity-list article small {
+  color: var(--muted);
+  font-size: 8px;
+}
+.innovation-submission-list article button {
+  min-height: 34px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--canvas);
+  color: var(--ink);
+  font-size: 9px;
+  font-weight: 800;
+}
+.innovation-discussion-center {
+  display: grid;
+  grid-template-columns: 340px minmax(0, 1fr);
+  gap: 10px;
+}
+.innovation-comment-list section {
+  display: grid;
+  gap: 7px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--paper);
+}
+.innovation-comment-list section article {
+  background: var(--canvas);
+}
+.innovation-activity-list article strong {
+  font-size: 10px;
+}
+.innovation-financial-controls {
+  display: grid;
+  grid-template-columns: minmax(240px, 1fr) 150px minmax(240px, 1fr);
+  gap: 8px;
+  margin: 12px 0;
+}
+.innovation-financial-controls label {
+  display: grid;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 9px;
+}
+.innovation-financial-controls input,
+.innovation-financial-controls select {
+  min-height: 38px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--paper);
+  color: var(--ink);
+  padding: 8px;
+  font-size: 10px;
+}
+.innovation-financial-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.innovation-financial-kpis article {
+  display: grid;
+  min-height: 110px;
+  align-content: center;
+  gap: 6px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--paper);
+}
+.innovation-financial-kpis article span {
+  color: var(--accent);
+  font-family: var(--mono);
+  font-size: 8px;
+  font-weight: 800;
+}
+.innovation-financial-kpis article strong {
+  font-family: Georgia, serif;
+  font-size: 21px;
+  font-weight: 500;
+}
+.innovation-template-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 2px;
+}
+.innovation-template-grid > .innovation-portfolio-section-heading {
+  grid-column: 1 / -1;
+}
+.innovation-template-grid article {
+  display: grid;
+  gap: 6px;
+  padding: 11px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--paper);
+}
+.innovation-template-grid article p,
+.innovation-template-grid article small {
+  margin: 0;
+  color: var(--muted);
+  font-size: 8px;
+  line-height: 1.45;
+}
+.innovation-template-grid article button {
+  min-height: 34px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--canvas);
+  color: var(--ink);
+  font-size: 9px;
+  font-weight: 800;
+}
+.innovation-dependency-editor {
+  display: grid;
+  gap: 8px;
+  margin-top: 10px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--paper);
+}
+.innovation-dependency-controls {
+  display: grid;
+  grid-template-columns: minmax(150px, 1fr) 150px minmax(150px, 1fr) 150px;
+  gap: 7px;
+}
+.innovation-dependency-controls select,
+.innovation-dependency-controls button {
+  min-height: 38px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--canvas);
+  color: var(--ink);
+  padding: 7px;
+  font-size: 9px;
+}
+.innovation-dependency-controls button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-weight: 800;
+}
+.innovation-dependency-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 140px minmax(0, 1fr) 34px;
+  align-items: center;
+  gap: 7px;
+  min-height: 42px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--canvas);
+  font-size: 9px;
+}
+.innovation-dependency-row b {
+  color: var(--green);
+  text-align: center;
+  font-size: 8px;
+}
+.innovation-dependency-row button {
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--paper);
+}
+.innovation-strategy-center {
+  display: grid;
+  gap: 10px;
+}
+.innovation-strategy-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.innovation-strategy-grid > section,
+.innovation-kpi-history,
+.innovation-decision-session,
+.innovation-submission-clusters {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  padding: 12px;
+}
+.innovation-strategy-grid > section {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-height: 300px;
+  background: var(--canvas);
+}
+.innovation-strategy-grid form,
+.innovation-kpi-history,
+.innovation-decision-session {
+  display: grid;
+  gap: 7px;
+}
+.innovation-strategy-grid form {
+  grid-template-columns: minmax(0, 1fr) 76px 76px auto;
+  align-items: end;
+}
+.innovation-strategy-grid section:nth-child(n + 2) form {
+  grid-template-columns: minmax(0, 1fr) 120px auto;
+}
+.innovation-strategy-grid input,
+.innovation-strategy-grid form select,
+.innovation-decision-session input,
+.innovation-decision-session select {
+  min-height: 36px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--paper);
+  color: var(--ink);
+  padding: 7px;
+  font-size: 9px;
+}
+.innovation-strategy-grid form button,
+.innovation-kpi-history > button,
+.innovation-decision-session form button {
+  min-height: 36px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 9px;
+  font-weight: 800;
+}
+.innovation-strategy-grid article {
+  display: grid;
+  gap: 5px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper);
+}
+.innovation-strategy-grid article > div:first-child {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 9px;
+}
+.innovation-progress-track {
+  height: 7px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--canvas);
+}
+.innovation-progress-track b {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--green);
+}
+.innovation-strategy-grid article small {
+  color: var(--muted);
+  font-size: 8px;
+}
+.innovation-kpi-history > div,
+.innovation-decision-session {
+  margin-top: 8px;
+}
+.innovation-kpi-history article,
+.innovation-decision-session article {
+  display: grid;
+  grid-template-columns: 100px minmax(0, 1fr);
+  gap: 7px;
+  min-height: 44px;
+  align-items: center;
+  padding: 7px 8px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--canvas);
+  font-size: 9px;
+}
+.innovation-decision-session form {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) 150px 120px minmax(180px, 1fr) 130px;
+  gap: 7px;
+}
+.innovation-decision-session article b {
+  color: var(--green);
+  grid-column: 2;
+  grid-row: 1;
+  text-align: right;
+}
+.innovation-decision-session article small {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 8px;
+}
+.innovation-submission-clusters {
+  display: grid;
+  gap: 7px;
+  margin-top: 8px;
+  background: var(--canvas);
+}
+.innovation-submission-clusters article {
+  display: grid;
+  gap: 3px;
+  padding: 7px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--paper);
+  font-size: 9px;
+}
+.innovation-submission-clusters article small {
+  color: var(--muted);
+  font-size: 8px;
+}
+.innovation-import-backup {
+  display: inline-flex;
+  min-height: 38px;
+  align-items: center;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 9px;
+  font-weight: 800;
+  padding: 0 10px;
+  cursor: pointer;
+}
+.innovation-import-backup input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+.innovation-encrypted-backup {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.innovation-encrypted-backup input {
+  min-height: 38px;
+  width: 180px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--paper);
+  color: var(--ink);
+  padding: 7px 9px;
+  font-size: 9px;
+}
+.innovation-encrypted-backup button {
+  display: inline-flex;
+  min-height: 38px;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 9px;
+  font-weight: 800;
+  padding: 0 10px;
+}
+.innovation-critical-path {
+  display: grid;
+  gap: 7px;
+  margin: 10px 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+}
+.innovation-critical-path article {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 100px 90px;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 7px 8px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--canvas);
+  font-size: 9px;
+}
+.innovation-critical-path article b {
+  color: var(--accent);
+  text-align: right;
+  font-size: 8px;
+}
+.innovation-collaboration-center,
+.innovation-whiteboard-center,
+.innovation-engagement-center {
+  display: grid;
+  grid-template-columns: 340px minmax(0, 1fr);
+  gap: 10px;
+  min-height: 520px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--canvas);
+}
+.innovation-collaboration-center > form,
+.innovation-whiteboard-center > form {
+  display: grid;
+  align-content: start;
+  gap: 9px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--paper);
+}
+.innovation-collaboration-center form label,
+.innovation-whiteboard-center form label {
+  display: grid;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 9px;
+}
+.innovation-collaboration-center input,
+.innovation-collaboration-center select,
+.innovation-whiteboard-center input,
+.innovation-whiteboard-center textarea,
+.innovation-whiteboard-center select {
+  min-height: 38px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--canvas);
+  color: var(--ink);
+  padding: 8px;
+  font-size: 10px;
+}
+.innovation-whiteboard-center textarea {
+  min-height: 110px;
+  resize: vertical;
+}
+.innovation-collaboration-center form button,
+.innovation-whiteboard-center form button {
+  min-height: 42px;
+  border: 1px solid var(--green);
+  border-radius: 5px;
+  background: var(--green);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+}
+.innovation-participant-list,
+.innovation-capture-list,
+.innovation-leaderboard-list,
+.innovation-aging-list {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  min-width: 0;
+}
+.innovation-participant-list article,
+.innovation-capture-list article,
+.innovation-leaderboard-list article,
+.innovation-aging-list article {
+  display: grid;
+  gap: 5px;
+  align-items: center;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--paper);
+  font-size: 9px;
+}
+.innovation-participant-list article {
+  grid-template-columns: minmax(0, 1fr) 90px 80px 34px;
+}
+.innovation-participant-list article span,
+.innovation-participant-list article small,
+.innovation-capture-list article small {
+  color: var(--muted);
+  font-size: 8px;
+}
+.innovation-participant-list article button,
+.innovation-capture-list article button {
+  min-height: 34px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--canvas);
+  color: var(--ink);
+  font-size: 9px;
+  font-weight: 800;
+}
+.innovation-capture-list article p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 9px;
+  line-height: 1.5;
+}
+.innovation-engagement-center {
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 0.45fr);
+  grid-template-rows: auto auto 1fr;
+}
+.innovation-engagement-center > .innovation-portfolio-section-heading {
+  grid-column: 1 / -1;
+}
+.innovation-leaderboard-list article {
+  grid-template-columns: 34px minmax(0, 1fr) 80px 120px 90px;
+}
+.innovation-leaderboard-list article b {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  font-family: var(--mono);
+}
+.innovation-leaderboard-list article em {
+  color: var(--green);
+  font-size: 8px;
+  font-style: normal;
+  text-align: right;
+}
+.innovation-aging-list article {
+  grid-template-columns: minmax(0, 1fr) 70px 70px;
+}
+.innovation-aging-list article b {
+  text-align: right;
+  font-size: 8px;
+}
+.aging-healthy {
+  color: var(--green);
+}
+.aging-watch,
+.aging-stalled {
+  color: var(--accent);
+}
+.innovation-overcapacity,
+.innovation-overdue {
+  display: grid;
+  gap: 5px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--paper);
+  font-size: 9px;
+}
+.innovation-workflow-center {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  background: var(--canvas);
+}
+.innovation-workflow-routes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.innovation-workflow-routes article {
+  display: grid;
+  align-content: start;
+  gap: 7px;
+  min-height: 260px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--paper);
+}
+.innovation-workflow-routes article > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 42px;
+  border-bottom: 1px solid var(--line);
+}
+.innovation-workflow-routes article > div span {
+  color: var(--accent);
+  font-size: 9px;
+  font-weight: 800;
+}
+.innovation-workflow-routes article > div strong {
+  font-family: var(--mono);
+  font-size: 18px;
+}
+.innovation-workflow-routes article button {
+  display: grid;
+  gap: 3px;
+  min-height: 58px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--canvas);
+  color: var(--ink);
+  text-align: left;
+  padding: 8px;
+}
+.innovation-workflow-routes article button b {
+  font-size: 9px;
+}
+.innovation-workflow-routes article button small {
+  color: var(--muted);
+  font-size: 8px;
+}
+.innovation-scenario-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.innovation-scenario-grid article {
+  display: grid;
+  gap: 5px;
+  min-height: 108px;
+  align-content: center;
+  padding: 12px;
+  background: var(--paper);
+}
+.innovation-scenario-grid article span {
+  color: var(--accent);
+  font-family: var(--mono);
+  font-size: 8px;
+  font-weight: 800;
+}
+.innovation-scenario-grid article strong {
+  font-family: Georgia, serif;
+  font-size: 18px;
+  font-weight: 500;
+}
+.innovation-scenario-grid article small,
+.innovation-scenario-grid article b {
+  color: var(--muted);
+  font-size: 8px;
+}
+.innovation-conflict-review {
+  display: grid;
+  gap: 7px;
+  padding: 12px;
+  background: var(--paper);
+}
+.innovation-conflict-review article {
+  display: flex;
+  gap: 8px;
+  min-height: 48px;
+  align-items: center;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--canvas);
+}
+.innovation-conflict-review article svg {
+  color: var(--accent);
+}
+.innovation-conflict-review article div {
+  display: grid;
+  gap: 3px;
+}
+.innovation-conflict-review article strong,
+.innovation-conflict-review article small {
+  font-size: 8px;
+}
+.innovation-trend-radar,
+.innovation-roadmap,
+.innovation-gate-review {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--canvas);
+  padding: 14px;
+}
+.innovation-radar-grid,
+.innovation-roadmap-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+.innovation-radar-grid > div,
+.innovation-roadmap-grid > div {
+  display: grid;
+  align-content: start;
+  gap: 7px;
+  min-height: 260px;
+  padding: 9px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--paper);
+}
+.innovation-radar-grid > div > span,
+.innovation-roadmap-grid > div > span {
+  color: var(--accent);
+  font-family: var(--mono);
+  font-size: 8px;
+  font-weight: 800;
+}
+.innovation-radar-grid button {
+  display: grid;
+  position: relative;
+  grid-template-columns: 38px minmax(0, 1fr);
+  gap: 5px;
+  min-height: 58px;
+  align-items: center;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--canvas);
+  color: var(--ink);
+  text-align: left;
+  padding: 7px;
+}
+.innovation-radar-grid button b {
+  height: 38px;
+  max-width: 38px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--green) 22%, var(--canvas));
+}
+.innovation-radar-grid button span,
+.innovation-radar-grid button small {
+  grid-column: 2;
+}
+.innovation-radar-grid button span {
+  font-size: 9px;
+  font-weight: 800;
+}
+.innovation-radar-grid button small {
+  color: var(--muted);
+  font-size: 8px;
+}
+.innovation-roadmap-grid article {
+  display: grid;
+  gap: 5px;
+  min-height: 72px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--canvas);
+}
+.innovation-roadmap-grid article strong {
+  font-size: 9px;
+}
+.innovation-roadmap-grid article small,
+.innovation-roadmap-empty {
+  color: var(--muted);
+  font-size: 8px;
+}
+.innovation-gate-review-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+.innovation-gate-review-list label {
+  display: grid;
+  grid-template-columns: 16px 70px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+  min-height: 54px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--paper);
   font-size: 9px;
 }
 .innovation-portfolio-stages {
@@ -4081,6 +5880,82 @@ input:focus-visible {
   background: var(--green);
   transition: width 0.25s ease;
 }
+.innovation-journey {
+  display: grid;
+  flex: 0 0 auto;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 7px;
+  padding: 9px 20px;
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+}
+.innovation-journey-step {
+  display: grid;
+  min-width: 0;
+  min-height: 66px;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  align-content: center;
+  align-items: center;
+  gap: 3px 7px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--canvas);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.innovation-journey-step:hover,
+.innovation-journey-step:focus-visible {
+  border-color: var(--green);
+  outline: 2px solid color-mix(in srgb, var(--green) 28%, transparent);
+  outline-offset: 1px;
+}
+.innovation-journey-step.complete {
+  border-color: color-mix(in srgb, var(--green) 38%, var(--line));
+}
+.innovation-journey-step.next {
+  background: color-mix(in srgb, var(--green) 7%, var(--paper));
+}
+.innovation-journey-step > span {
+  grid-column: 1;
+  grid-row: 1;
+  color: var(--accent);
+  font-family: var(--mono);
+  font-size: 8px;
+  font-weight: 800;
+}
+.innovation-journey-step strong {
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
+  font-size: 10px;
+}
+.innovation-journey-step small {
+  grid-column: 2 / 4;
+  grid-row: 2;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 8px;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+}
+.innovation-journey-step em {
+  grid-column: 3;
+  grid-row: 1;
+  color: var(--muted);
+  font-size: 7px;
+  font-style: normal;
+  white-space: nowrap;
+}
+.innovation-journey-step.next em {
+  color: var(--green);
+  font-weight: 800;
+}
 .innovation-workbench-layout {
   display: grid;
   flex: 1;
@@ -4179,7 +6054,8 @@ input:focus-visible {
   font-size: 9px;
 }
 .innovation-workbench-main input,
-.innovation-workbench-main textarea {
+.innovation-workbench-main textarea,
+.innovation-portfolio-link select {
   width: 100%;
   min-height: 38px;
   border: 1px solid var(--line);
@@ -4192,6 +6068,55 @@ input:focus-visible {
 .innovation-workbench-main textarea {
   min-height: 88px;
   resize: vertical;
+}
+.innovation-portfolio-link {
+  margin-top: 16px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--canvas);
+}
+.innovation-portfolio-link h3 {
+  margin: 0;
+  font-size: 13px;
+}
+.innovation-portfolio-link p {
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.5;
+}
+.innovation-portfolio-link [role='alert'] {
+  color: var(--accent);
+}
+.innovation-portfolio-link button {
+  min-height: 38px;
+  padding: 0 12px;
+  border: 1px solid var(--green);
+  border-radius: 5px;
+  background: var(--green);
+  color: white;
+  cursor: pointer;
+}
+.innovation-portfolio-link button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.innovation-portfolio-list details {
+  margin: 10px 0;
+}
+.innovation-portfolio-list summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+.innovation-portfolio-list dt {
+  margin-top: 8px;
+  color: var(--muted);
+  font-weight: 700;
+}
+.innovation-portfolio-list dd {
+  margin: 3px 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .innovation-principle-search {
   position: sticky;
@@ -5559,7 +7484,7 @@ input:focus-visible {
 }
 .innovation-evidence-summary {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
   margin-bottom: 14px;
 }
@@ -5754,13 +7679,16 @@ input:focus-visible {
     min-height: 72px;
     padding: 10px 12px;
   }
+  .innovation-portfolio-view-tabs {
+    height: 42px;
+  }
   .innovation-portfolio-header h2 {
     font-size: 18px;
   }
   .innovation-portfolio-layout {
     grid-template-columns: 1fr;
     grid-template-rows: auto minmax(0, 1fr);
-    height: calc(100dvh - 72px);
+    height: calc(100dvh - 114px);
   }
   .innovation-portfolio-submit {
     max-height: 40dvh;
@@ -5785,6 +7713,45 @@ input:focus-visible {
   }
   .innovation-signal-list {
     grid-template-columns: 1fr;
+  }
+  .innovation-kpi-grid,
+  .innovation-overview-grid,
+  .innovation-report-grid,
+  .innovation-radar-grid,
+  .innovation-roadmap-grid,
+  .innovation-campaign-layout,
+  .innovation-workflow-routes,
+  .innovation-scenario-grid,
+  .innovation-submission-layout,
+  .innovation-discussion-center,
+  .innovation-financial-controls,
+  .innovation-financial-kpis,
+  .innovation-template-grid,
+  .innovation-dependency-controls,
+  .innovation-strategy-grid,
+  .innovation-decision-session form,
+  .innovation-collaboration-center,
+  .innovation-whiteboard-center,
+  .innovation-engagement-center,
+  .innovation-gate-review-list {
+    grid-template-columns: 1fr;
+  }
+  .innovation-kpi-grid article {
+    min-height: 82px;
+  }
+  .innovation-executive-list article,
+  .innovation-executive-list article > div {
+    grid-template-columns: 64px minmax(0, 1fr);
+  }
+  .innovation-executive-list article small,
+  .innovation-executive-list article b {
+    display: none;
+  }
+  .innovation-portfolio-toolbar {
+    grid-template-columns: 1fr;
+  }
+  .innovation-report-actions {
+    flex-direction: column;
   }
   .innovation-express-alternatives-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -5945,6 +7912,23 @@ input:focus-visible {
   }
   .innovation-workbench-header h2 {
     font-size: 18px;
+  }
+  .innovation-journey {
+    display: flex;
+    gap: 6px;
+    padding: 8px 12px;
+    overflow-x: auto;
+    scroll-padding-inline: 12px;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+  }
+  .innovation-journey::-webkit-scrollbar {
+    display: none;
+  }
+  .innovation-journey-step {
+    flex: 0 0 132px;
+    min-height: 62px;
+    scroll-snap-align: start;
   }
   .innovation-workbench-layout {
     grid-template-columns: 1fr;
@@ -6465,6 +8449,41 @@ input:focus-visible {
   align-items: center;
   gap: 14px;
 }
+.offline-status {
+  position: relative;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+.offline-status summary {
+  cursor: pointer;
+}
+.offline-status-detail {
+  position: absolute;
+  z-index: 20;
+  top: 100%;
+  right: 0;
+  width: 240px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: 400;
+}
+.statusbar .offline-status-detail {
+  top: auto;
+  right: auto;
+  bottom: 100%;
+  left: 0;
+}
+.offline-status-ready {
+  color: var(--green);
+}
+.offline-status-unavailable,
+.offline-status-update {
+  color: var(--accent);
+}
 .home-local-badge {
   display: inline-flex;
   align-items: center;
@@ -6653,6 +8672,59 @@ input:focus-visible {
   padding-top: 21px;
   border-top: 1px solid var(--line);
 }
+.home-guides {
+  margin-top: 40px;
+  padding-top: 21px;
+  border-top: 1px solid var(--line);
+}
+.home-guides-all {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--green);
+  font-size: 11px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+.home-guide-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 16px;
+}
+.home-guide-grid a {
+  display: grid;
+  min-height: 78px;
+  align-content: center;
+  gap: 6px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--paper);
+  color: var(--ink);
+}
+.home-guide-grid a:hover,
+.home-guide-grid a:focus-visible {
+  border-color: var(--green);
+}
+.home-guide-grid strong {
+  color: var(--green);
+  font-size: 12px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.home-guide-grid span {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.4;
+}
+@media (max-width: 560px) {
+  .home-guide-grid {
+    grid-template-columns: 1fr;
+  }
+}
 .home-section-heading {
   display: flex;
   align-items: flex-end;
@@ -6804,6 +8876,21 @@ input:focus-visible {
 .home-privacy-note strong {
   font-size: 10px;
 }
+.home-privacy-note a {
+  color: #e4a77f;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.15em;
+}
+.home-privacy-note a:hover {
+  color: #f0c39e;
+}
+.home-privacy-note a:focus-visible {
+  border-radius: 2px;
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+}
 .home-method-dialog {
   width: min(620px, calc(100vw - 48px));
 }
@@ -6915,7 +9002,11 @@ input:focus-visible {
     display: none;
   }
   .home-header-actions {
-    gap: 0;
+    gap: 6px;
+  }
+  .home-header-actions .offline-status {
+    max-width: 90px;
+    font-size: 10px;
   }
   .home-install-button {
     min-height: 34px;

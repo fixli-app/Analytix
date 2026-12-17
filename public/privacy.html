@@ -21,7 +21,13 @@
   <body>
     <header>
       <div class="bar">
-        <a class="brand" href="/">MeanStat</a>
+        <a class="brand" href="/">
+          <img class="brand-mark" src="/meanstat-icon.svg" alt="" width="38" height="38" />
+          <span
+            ><strong>Mean<span>Stat</span></strong
+            ><small>Statistical Analysis &amp; Quality Tools</small></span
+          >
+        </a>
         <nav aria-label="Main navigation">
           <a href="/">Open app</a><a href="/guides/local-statistical-analysis.html">Statistics</a
           ><a href="/guides/meanstat-and-spss.html">Comparison</a>
@@ -41,11 +47,23 @@
         workspaces use localStorage. Browser storage belongs to the current browser and device; it
         can be unavailable or cleared by the user, browser settings or private browsing.
       </p>
+      <h2>Project files and complete backups</h2>
+      <p>
+        A .meanstat project file contains the workbook only. A complete local backup also contains
+        MeanStat data saved for this site in the current browser, such as analysis history and tool
+        workspaces; it does not include browser caches, other sites or temporary undo history.
+        Restoring it replaces the saved MeanStat data for this site and reloads the app.
+      </p>
+      <p>
+        Complete local backup files are JSON and are not encrypted or password-protected. Their
+        integrity check does not encrypt the contents. Anyone with access to an exported file can
+        read it, so store backups securely and use your organization's approved storage and sharing
+        policies. Offline availability is not a backup.
+      </p>
       <h2>Exports and sharing</h2>
       <p>
-        You can export workbook data, projects and reports as files. Anyone you choose to share
-        those files with can access their contents. Keep your own backups and use your
-        organization's approved storage and sharing policies.
+        You can also export workbook data and reports as files. Anyone you choose to share those
+        files with can access their contents.
       </p>
       <h2>Website requests and device security</h2>
       <p>

@@ -20,7 +20,7 @@ export function pairedT(
   alpha = 0.05,
 ): PairedTResult {
   if (firstValues.length !== secondValues.length) {
-    throw new Error('Parade kolumner måste ha lika många rader.')
+    throw new Error('Paired columns must have the same number of rows.')
   }
 
   const differences: number[] = []
@@ -29,7 +29,7 @@ export function pairedT(
     const second = secondValues[index]
     if (first === null || first === undefined || second === null || second === undefined) continue
     if (!Number.isFinite(first) || !Number.isFinite(second)) {
-      throw new Error('Parade kolumner innehåller värden som inte är ändliga tal.')
+      throw new Error('Paired columns contain non-finite values.')
     }
     differences.push(first - second)
   }

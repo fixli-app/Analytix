@@ -1,7 +1,151 @@
 import { describe, expect, it } from 'vitest'
-import { buildGraph } from '../graphData'
+import { buildGraph, englishLegacyGraph, type GraphModel } from '../graphData'
 
 describe('buildGraph', () => {
+  it('displays generated legacy graph labels in English without changing user data', () => {
+    const input = { kind: 'pareto' as const, categories: ['Mätvärden', 'B', 'B'] }
+    const saved = buildGraph({ ...input, language: 'sv' })
+    const displayed = englishLegacyGraph(saved)
+    const english = buildGraph({ ...input, language: 'en' })
+
+    expect(displayed).toMatchObject(english)
+    expect(saved.data[0].name).toBe('Frekvens')
+    expect(displayed.data[0].x).toContain('Mätvärden')
+  })
+
+  it('converts legacy table headings while retaining cells and custom graph titles', () => {
+    const table = buildGraph({ kind: 'table', categories: ['Kategori'], language: 'sv' })
+    const displayed = englishLegacyGraph(table)
+    expect(displayed.title).toBe('Table')
+    expect(displayed.data[0]).toMatchObject({
+      headers: ['Category', 'Count'],
+      cells: [['Kategori', 1]],
+    })
+    expect(table.data[0].headers).toEqual(['Kategori', 'Antal'])
+    const custom = { ...table, title: 'My chart' }
+    expect(englishLegacyGraph(custom)).toBe(custom)
+  })
+
+  it('preserves a user-defined boxplot group even when it resembles a default label', () => {
+    const graph = buildGraph({
+      kind: 'boxplot',
+      categories: ['Mätvärden', 'Mätvärden'],
+      values: [1, 2],
+      language: 'sv',
+    })
+    expect(englishLegacyGraph(graph).data[0].name).toBe('Mätvärden')
+  })
+
+  it('displays generated legacy analysis graphs in English without translating group data', () => {
+    const graph = (values: Partial<GraphModel>): GraphModel => ({
+      kind: 'powerCurve',
+      title: 'Powerkurva',
+      xTitle: 'Stickprovsstorlek per grupp',
+      yTitle: 'Power',
+      sampleCount: 1,
+      cumulativeAxis: false,
+      data: [{ type: 'scatter', name: 'Uppnådd power', x: [1], y: [0.5] }],
+      ...values,
+    })
+    const power = graph({})
+    expect(englishLegacyGraph(power)).toMatchObject({
+      title: 'Power curve',
+      xTitle: 'Sample size per group',
+      data: [{ name: 'Achieved power' }],
+    })
+    expect(power.title).toBe('Powerkurva')
+    const survival = graph({
+      kind: 'survival',
+      title: 'Kaplan–Meier-överlevnad',
+      xTitle: 'Tid',
+      yTitle: 'Överlevnadssannolikhet',
+      data: [
+        { type: 'scatter', mode: 'lines', name: 'Censurerad · Grupp A' },
+        { type: 'scatter', mode: 'markers', showLegend: false, name: 'Censurerad · Grupp A' },
+      ],
+    })
+    expect(englishLegacyGraph(survival)).toMatchObject({
+      title: 'Kaplan-Meier survival',
+      xTitle: 'Time',
+      yTitle: 'Survival probability',
+      data: [{ name: 'Censurerad · Grupp A' }, { name: 'Censored · Grupp A' }],
+    })
+    expect(
+      englishLegacyGraph(
+        graph({
+          kind: 'autocorrelation',
+          title: 'ACF / PACF',
+          xTitle: 'Lagg',
+        }),
+      ).xTitle,
+    ).toBe('Lag')
+    expect(
+      englishLegacyGraph(
+        graph({
+          kind: 'timeSeries',
+          title: 'Tidsserieanalys',
+          xTitle: 'Observation',
+          yTitle: 'Mätvärde',
+          data: [
+            { type: 'scatter', name: 'Observerat' },
+            { type: 'scatter', name: 'Prognos' },
+          ],
+        }),
+      ),
+    ).toMatchObject({
+      title: 'Time-series analysis',
+      yTitle: 'Value',
+      data: [{ name: 'Observed' }, { name: 'Forecast' }],
+    })
+  })
+
+  it('translates legacy control chart and acceptance curve labels without changing custom text', () => {
+    const control: GraphModel = {
+      kind: 'timeSeries',
+      title: 'P-diagram',
+      xTitle: 'Subgrupp',
+      yTitle: 'P-diagram',
+      sampleCount: 1,
+      cumulativeAxis: false,
+      data: [
+        { type: 'scatter', name: 'P-diagram' },
+        { type: 'scatter', name: 'Centrumlinje' },
+      ],
+    }
+    expect(englishLegacyGraph(control)).toMatchObject({
+      title: 'P chart',
+      xTitle: 'Subgroup',
+      yTitle: 'P chart',
+      data: [{ name: 'P chart' }, { name: 'Center line' }],
+    })
+    const acceptance: GraphModel = {
+      ...control,
+      kind: 'ocCurve',
+      title: 'OC-kurva',
+      xTitle: 'Andel defekta (%)',
+      yTitle: 'Sannolikhet att acceptera',
+      sampleLabel: 'Stickprovsstorlek n = 50, acceptanstal c = 2',
+      data: [{ type: 'scatter', name: 'Sannolikhet att acceptera' }],
+    }
+    expect(englishLegacyGraph(acceptance)).toMatchObject({
+      title: 'OC curve',
+      xTitle: 'Percent defective (%)',
+      yTitle: 'Probability of acceptance',
+      sampleLabel: 'Sample size n = 50, acceptance number c = 2',
+      data: [{ name: 'Probability of acceptance' }],
+    })
+    const custom = { ...acceptance, title: 'My chart', sampleLabel: 'Min egen text' }
+    expect(englishLegacyGraph(custom)).toBe(custom)
+  })
+
+  it('uses English titles and table headings for English graphs', () => {
+    const table = buildGraph({ kind: 'table', categories: ['A', 'B', 'A'], language: 'en' })
+    expect(table.title).toBe('Table')
+    expect(table.data[0]).toMatchObject({ headers: ['Category', 'Count'] })
+    expect(buildGraph({ kind: 'pie', categories: ['A'], language: 'en' }).title).toBe('Pie chart')
+    expect(buildGraph({ kind: 'area', values: [1, 2], language: 'en' }).title).toBe('Area chart')
+  })
+
   it('builds a histogram from complete numeric observations', () => {
     const graph = buildGraph({ kind: 'histogram', values: [1, null, 2, 3], language: 'sv' })
 
@@ -86,14 +230,14 @@ describe('buildGraph', () => {
         categoryCounts: [{ category: 'A', count: 1.5 }],
         language: 'sv',
       }),
-    ).toThrow('Paretofrekvenser måste vara icke-negativa heltal.')
+    ).toThrow('Pareto frequencies must be non-negative integers.')
     expect(() =>
       buildGraph({
         kind: 'pareto',
         categoryCounts: [{ category: ' ', count: 1 }],
         language: 'sv',
       }),
-    ).toThrow('Varje positiv Paretofrekvens måste ha en kategori.')
+    ).toThrow('Every positive Pareto frequency must have a category.')
   })
 
   it('builds native proportion, waterfall, KPI, and table visual models', () => {
@@ -107,7 +251,7 @@ describe('buildGraph', () => {
     expect(doughnut.data[0]).toMatchObject({ hole: 0.55 })
     expect(waterfall.data[0]).toMatchObject({ type: 'waterfall', values: [10, -3, 5] })
     expect(card.data[0]).toMatchObject({ type: 'indicator', value: 20 })
-    expect(table.data[0]).toMatchObject({ type: 'table', headers: ['Kategori', 'Antal'] })
+    expect(table.data[0]).toMatchObject({ type: 'table', headers: ['Category', 'Count'] })
   })
 
   it('builds ordered ECDF and time series points', () => {
@@ -186,13 +330,13 @@ describe('buildGraph', () => {
 
   it('rejects empty and non-finite input', () => {
     expect(() => buildGraph({ kind: 'histogram', values: [null], language: 'sv' })).toThrow(
-      'Minst ett numeriskt värde krävs för diagrammet.',
+      'At least one numeric value is required for the chart.',
     )
     expect(() => buildGraph({ kind: 'bar', categories: [], language: 'sv' })).toThrow(
-      'Minst en kategorisk observation krävs för diagrammet.',
+      'At least one categorical observation is required for the chart.',
     )
     expect(() => buildGraph({ kind: 'histogram', values: [Number.NaN], language: 'sv' })).toThrow(
-      'Diagrammet innehåller värden som inte är ändliga tal.',
+      'The chart contains non-finite values.',
     )
   })
 })

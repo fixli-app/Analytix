@@ -31,14 +31,14 @@ describe('twoProportions', () => {
 
   it('rejects invalid alpha, non-binary data, empty groups, and zero pooled variance', () => {
     expect(() => twoProportions([0, 1], [1, 0], 1)).toThrow(
-      'Alfa måste vara större än 0 och mindre än 1.',
+      'Alpha must be greater than 0 and less than 1.',
     )
-    expect(() => twoProportions([0, 2], [1, 0])).toThrow(
-      'Grupperna måste bara innehålla värdena 0 och 1.',
+    expect(() => twoProportions([0, 2], [1, 0])).toThrow('The groups must contain only 0 and 1.')
+    expect(() => twoProportions([], [1])).toThrow(
+      'At least one observation is required in each group.',
     )
-    expect(() => twoProportions([], [1])).toThrow('Minst en observation krävs i varje grupp.')
     expect(() => twoProportions([1, 1], [1, 1])).toThrow(
-      'Det poolade utfallet har ingen variation under H₀.',
+      'The pooled outcome has no variation under H₀.',
     )
   })
 })

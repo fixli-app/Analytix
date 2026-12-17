@@ -91,7 +91,7 @@ function edge(id: string, source: string, target: string, label = ''): Edge {
 
 export function createCreativeTemplate(
   kind: CreativeTemplateKind,
-  isSwedish = true,
+  isSwedish = false,
 ): CreativeTemplateResult {
   if (kind === 'fishbone') {
     const groups = isSwedish

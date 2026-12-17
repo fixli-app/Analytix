@@ -16,18 +16,18 @@ export function normalKolmogorovSmirnov(
   hypothesizedStandardDeviation: number,
 ): NormalKsResult {
   if (!Number.isFinite(hypothesizedMean)) {
-    throw new Error('Det hypotetiska medelvärdet måste vara ett ändligt tal.')
+    throw new Error('The hypothesized mean must be a finite number.')
   }
   if (!Number.isFinite(hypothesizedStandardDeviation) || hypothesizedStandardDeviation <= 0) {
-    throw new Error('Hypotetisk standardavvikelse måste vara större än 0.')
+    throw new Error('The hypothesized standard deviation must be greater than 0.')
   }
 
   const observations = values.filter((value) => value !== null && value !== undefined)
   if (observations.some((value) => !Number.isFinite(value))) {
-    throw new Error('Kolumnen innehåller värden som inte är ändliga tal.')
+    throw new Error('The column contains non-finite values.')
   }
   if (observations.length < 2) {
-    throw new Error('Minst två observationer krävs för Kolmogorov-Smirnov-testet.')
+    throw new Error('At least two observations are required for the Kolmogorov-Smirnov test.')
   }
 
   const ordered = [...observations].sort((left, right) => left - right)

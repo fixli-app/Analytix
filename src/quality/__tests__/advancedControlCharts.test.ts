@@ -25,7 +25,7 @@ describe('attributeControlChart', () => {
     const np = attributeControlChart('np', defectCounts, [100, 100, 100, 100])
     expect(np.centerLine).toBeCloseTo(7.75, 12)
     expect(np.points[3].signal).toBe(true)
-    expect(() => attributeControlChart('np', [2, 3], [10, 20])).toThrow('samma stickprovsstorlek')
+    expect(() => attributeControlChart('np', [2, 3], [10, 20])).toThrow('same sample size')
 
     const c = attributeControlChart('c', defectCounts)
     expect(c.centerLine).toBeCloseTo(7.75, 12)
@@ -74,15 +74,15 @@ describe('attributeControlChart', () => {
 
   it('rejects Laney charts without estimable standardized variation', () => {
     expect(() => attributeControlChart('pPrime', [2, 2, 2], [100, 100, 100])).toThrow(
-      'varierande standardiserade värden',
+      'varying standardized values',
     )
   })
 
   it('rejects invalid counts, denominators, and insufficient subgroups', () => {
-    expect(() => attributeControlChart('c', [1])).toThrow('Minst två')
-    expect(() => attributeControlChart('p', [1.5, 2], [10, 10])).toThrow('heltal')
-    expect(() => attributeControlChart('p', [11, 2], [10, 10])).toThrow('överstiga')
-    expect(() => attributeControlChart('u', [1, 2], [1, 0])).toThrow('större än 0')
+    expect(() => attributeControlChart('c', [1])).toThrow('At least two')
+    expect(() => attributeControlChart('p', [1.5, 2], [10, 10])).toThrow('integers')
+    expect(() => attributeControlChart('p', [11, 2], [10, 10])).toThrow('exceed')
+    expect(() => attributeControlChart('u', [1, 2], [1, 0])).toThrow('greater than 0')
   })
 })
 

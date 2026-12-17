@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Control Charts and Process Variation Guide | MeanStat</title>
+    <meta
+      name="description"
+      content="Learn how control charts help investigate process variation, how control limits differ from specifications, and how to start in MeanStat."
+    />
+    <link rel="canonical" href="https://www.meanstat.com/guides/control-charts.html" />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="MeanStat" />
+    <meta property="og:url" content="https://www.meanstat.com/guides/control-charts.html" />
+    <meta property="og:title" content="Control Charts and Process Variation Guide | MeanStat" />
+    <meta
+      property="og:description"
+      content="Understand process variation, control limits and how to investigate signals."
+    />
+    <meta property="og:image" content="https://www.meanstat.com/meanstat-og.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Control Charts and Process Variation Guide | MeanStat" />
+    <meta
+      name="twitter:description"
+      content="Understand process variation, control limits and how to investigate signals."
+    />
+    <meta name="twitter:image" content="https://www.meanstat.com/meanstat-og.png" />
+    <link rel="icon" href="/meanstat-icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/guides/guide.css" />
+  </head>
+  <body>
+    <header>
+      <div class="bar">
+        <a class="brand" href="/">
+          <img class="brand-mark" src="/meanstat-icon.svg" alt="" width="38" height="38" />
+          <span
+            ><strong>Mean<span>Stat</span></strong
+            ><small>Statistical Analysis &amp; Quality Tools</small></span
+          >
+        </a>
+        <nav aria-label="Main navigation">
+          <a href="/">Open app</a><a href="/guides/index.html">All guides</a
+          ><a href="/privacy.html">Privacy</a>
+        </nav>
+      </div>
+    </header>
+    <main>
+      <p class="eyebrow">Statistical process control</p>
+      <h1>Understand control charts and process variation</h1>
+      <p class="lead">
+        A control chart displays data in time order and helps distinguish routine variation from
+        patterns worth investigating.
+      </p>
+      <h2>Control limits are not specification limits</h2>
+      <p>
+        Control limits are estimated from process data and describe variation under the chart's
+        model. Specification limits describe what is required or acceptable for a product or
+        process. A process can be stable but not capable of meeting specifications, or appear
+        capable while changing over time.
+      </p>
+      <h2>Choose a chart for the data</h2>
+      <ul>
+        <li>
+          <strong>Individuals and moving range (I-MR):</strong> use for individual numeric
+          measurements collected in order.
+        </li>
+        <li>
+          <strong>Xbar-R or Xbar-S:</strong> use for appropriately defined, balanced rational
+          subgroups of numeric measurements; choose the chart to match the subgroup design.
+        </li>
+        <li>
+          <strong>Attribute charts:</strong> depend on whether the data are counts of defective
+          units or defects and on the sampling structure. Confirm the chart's assumptions and
+          inputs.
+        </li>
+      </ul>
+      <h2>Explore a process in MeanStat</h2>
+      <ol>
+        <li>
+          Collect measurements in their actual time order and document changes in equipment, shifts
+          and measurement methods.
+        </li>
+        <li>
+          Enter or import the data into the worksheet. Check missing values, units and subgroup
+          structure.
+        </li>
+        <li>
+          Open an appropriate control chart from the Graphs or Quality menu, select the data and
+          inspect the center line, limits and displayed signals.
+        </li>
+        <li>
+          Investigate unusual points in context. Record possible causes and verify changes before
+          adjusting the process.
+        </li>
+      </ol>
+      <h2>What should a signal tell you?</h2>
+      <p>
+        A point beyond a limit or a displayed run-rule signal is a reason to investigate, not proof
+        of a particular cause. Limit calculations and available rules vary by chart. Do not
+        recalculate limits merely to hide a signal; understand the process and the purpose of the
+        baseline first.
+      </p>
+      <p class="notice">
+        A chart cannot establish measurement-system quality or process capability on its own. Review
+        the app's method and verification status and validate important results independently.
+      </p>
+      <h2>Continue learning</h2>
+      <p>
+        <a href="/guides/process-capability.html">Explore Cp and Cpk</a> ·
+        <a href="/guides/dmaic-root-cause.html">Use DMAIC and root-cause tools</a> ·
+        <a href="/guides/index.html">All guides</a>
+      </p>
+      <p><a class="guide-cta" href="/">Open MeanStat</a></p>
+    </main>
+    <footer>
+      <a href="/">Open MeanStat</a> · <a href="/guides/index.html">All guides</a> ·
+      <a href="/privacy.html">Data privacy</a>
+    </footer>
+  </body>
+</html>

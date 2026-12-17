@@ -72,6 +72,7 @@ export interface InnovationProject {
   improvingParameter: string
   worseningParameter: string
   selectedPrinciples: string[]
+  selectedIdea?: string
   resources: string[]
   experiment: string
   evidence: string

@@ -20,18 +20,18 @@ export function oneSampleZ(
   alpha = 0.05,
 ): OneSampleZResult {
   if (!Number.isFinite(hypothesizedMean)) {
-    throw new Error('Det hypotetiska medelvärdet måste vara ett ändligt tal.')
+    throw new Error('The hypothesized mean must be a finite number.')
   }
   if (!Number.isFinite(knownStandardDeviation) || knownStandardDeviation <= 0) {
-    throw new Error('Känd populationsstandardavvikelse måste vara större än 0.')
+    throw new Error('The known population standard deviation must be greater than 0.')
   }
   if (!Number.isFinite(alpha) || alpha <= 0 || alpha >= 1) {
-    throw new Error('Alfa måste vara större än 0 och mindre än 1.')
+    throw new Error('Alpha must be greater than 0 and less than 1.')
   }
 
   const observations = values.filter((value) => value !== null && value !== undefined)
   if (observations.some((value) => !Number.isFinite(value))) {
-    throw new Error('Kolumnen innehåller värden som inte är ändliga tal.')
+    throw new Error('The column contains non-finite values.')
   }
   const summary = describe(observations)
   const standardError = knownStandardDeviation / Math.sqrt(summary.count)

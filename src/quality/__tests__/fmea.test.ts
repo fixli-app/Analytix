@@ -13,10 +13,10 @@ describe('calculateRiskPriorityNumber', () => {
 
   it('rejects scores outside the defined integer scale', () => {
     expect(() => calculateRiskPriorityNumber({ severity: 0, occurrence: 2, detection: 3 })).toThrow(
-      'severity måste vara ett heltal mellan 1 och 10.',
+      'severity must be an integer between 1 and 10.',
     )
     expect(() =>
       calculateRiskPriorityNumber({ severity: 1, occurrence: 1.5, detection: 3 }),
-    ).toThrow('occurrence måste vara ett heltal mellan 1 och 10.')
+    ).toThrow('occurrence must be an integer between 1 and 10.')
   })
 })

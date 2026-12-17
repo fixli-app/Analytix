@@ -80,6 +80,65 @@ function normalRangeCdf(range: number, groupCount: number): number {
   return Math.min(1, Math.max(0, simpsonIntegral(integrand, -8, 8, 128)))
 }
 
+function normalSurvival(value: number): number {
+  if (value < 5) return jStat.normal.cdf(-value, 0, 1)
+  let fraction = 0
+  for (let index = 80; index >= 1; index--) {
+    fraction = index / (value + fraction)
+  }
+  return Math.exp((-value * value) / 2) / (Math.sqrt(2 * Math.PI) * (value + fraction))
+}
+
+function normalRangeSurvival(range: number, groupCount: number): number {
+  if (range <= 0) return 1
+  if (range > 80) return 0
+  const integrand = (minimum: number) => {
+    const tail = normalSurvival(minimum)
+    if (tail === 0) return 0
+    const ratio = Math.min(1, normalSurvival(minimum + range) / tail)
+    const exceedance = -Math.expm1((groupCount - 1) * Math.log1p(-ratio))
+    return (
+      (groupCount * Math.exp((-minimum * minimum) / 2) * tail ** (groupCount - 1) * exceedance) /
+      Math.sqrt(2 * Math.PI)
+    )
+  }
+  return Math.min(1, Math.max(0, simpsonIntegral(integrand, -range / 2 - 8, 8, 256)))
+}
+
+function integrateStudentizedRange(
+  q: number,
+  groupCount: number,
+  degreesOfFreedom: number,
+  normalRangeProbability: (range: number, groups: number) => number,
+): number {
+  const standardDeviation = Math.sqrt(2 * degreesOfFreedom)
+  const lower = Math.sqrt(Math.max(0, degreesOfFreedom - 14 * standardDeviation))
+  const upper = Math.sqrt(degreesOfFreedom + 14 * standardDeviation + 50)
+  const density = (rootVariance: number) => {
+    if (rootVariance <= 0) return 0
+    const variance = rootVariance * rootVariance
+    const shape = degreesOfFreedom / 2
+    const chiSquareDensity = Math.exp(
+      (shape - 1) * Math.log(variance) - variance / 2 - shape * Math.log(2) - logGamma(shape),
+    )
+    return chiSquareDensity * 2 * rootVariance
+  }
+  const integrand = (rootVariance: number) =>
+    normalRangeProbability((q * rootVariance) / Math.sqrt(degreesOfFreedom), groupCount) *
+    density(rootVariance)
+  // Resolve the narrow low-variance region at large q and normalize quadrature weights.
+  const split = (12 * Math.sqrt(degreesOfFreedom)) / q
+  const integrate = (fn: (value: number) => number) =>
+    split > lower && split < upper
+      ? simpsonIntegral(fn, lower, split, 128) + simpsonIntegral(fn, split, upper, 256)
+      : simpsonIntegral(fn, lower, upper, 256)
+  const weight = integrate(density)
+  if (!Number.isFinite(weight) || weight <= 0) {
+    throw new Error('The studentized range could not be calculated.')
+  }
+  return Math.min(1, Math.max(0, integrate(integrand) / weight))
+}
+
 export function studentizedRangeCdf(
   q: number,
   groupCount: number,
@@ -90,24 +149,43 @@ export function studentizedRangeCdf(
     return Math.max(0, Math.min(1, 2 * jStat.studentt.cdf(q / Math.SQRT2, degreesOfFreedom) - 1))
   }
   if (degreesOfFreedom > 20_000) return normalRangeCdf(q, groupCount)
-  const standardDeviation = Math.sqrt(2 * degreesOfFreedom)
-  const lower = Math.max(-8, -degreesOfFreedom / standardDeviation)
-  const integrand = (standardizedVariance: number) => {
-    const variance = degreesOfFreedom + standardDeviation * standardizedVariance
-    if (variance <= 0) return 0
-    const shape = degreesOfFreedom / 2
-    const chiSquareDensity =
-      variance === 0
-        ? shape === 1
-          ? 0.5
-          : 0
-        : Math.exp(
-            (shape - 1) * Math.log(variance) - variance / 2 - shape * Math.log(2) - logGamma(shape),
-          )
-    const range = q * Math.sqrt(variance / degreesOfFreedom)
-    return normalRangeCdf(range, groupCount) * chiSquareDensity * standardDeviation
+  return integrateStudentizedRange(q, groupCount, degreesOfFreedom, normalRangeCdf)
+}
+
+export function studentizedRangeSurvival(
+  q: number,
+  groupCount: number,
+  degreesOfFreedom: number,
+): number {
+  if (!Number.isFinite(q)) {
+    throw new Error('The Tukey p-value exceeds the supported numerical range.')
   }
-  return Math.min(1, Math.max(0, simpsonIntegral(integrand, lower, 8, 128)))
+  if (q <= 0) return 1
+  const pairProbability = Math.min(1, 2 * jStat.studentt.cdf(-q / Math.SQRT2, degreesOfFreedom))
+  if (groupCount === 2) {
+    if (!Number.isFinite(pairProbability) || pairProbability <= 0) {
+      throw new Error('The Tukey p-value exceeds the supported numerical range.')
+    }
+    return pairProbability
+  }
+  const probability = integrateStudentizedRange(
+    q,
+    groupCount,
+    degreesOfFreedom,
+    normalRangeSurvival,
+  )
+  // The range event contains any one pair's event and is contained in their union.
+  const upperBound = (pairProbability * groupCount * (groupCount - 1)) / 2
+  if (
+    !Number.isFinite(probability) ||
+    probability <= 0 ||
+    !Number.isFinite(pairProbability) ||
+    (pairProbability > 0 &&
+      (probability < pairProbability * 0.999 || probability > upperBound * 1.001))
+  ) {
+    throw new Error('The Tukey p-value exceeds the supported numerical range.')
+  }
+  return probability
 }
 
 function studentizedRangeQuantile(
@@ -122,6 +200,9 @@ function studentizedRangeQuantile(
   let upper = 16
   while (studentizedRangeCdf(upper, groupCount, degreesOfFreedom) < probability && upper < 128) {
     upper *= 2
+  }
+  if (studentizedRangeCdf(upper, groupCount, degreesOfFreedom) < probability) {
+    throw new Error('The requested confidence level exceeds the supported numerical range.')
   }
   for (let iteration = 0; iteration < 32; iteration++) {
     const midpoint = (lower + upper) / 2
@@ -138,6 +219,9 @@ export function oneWayAnova(
 ): OneWayAnovaResult {
   if (!Number.isFinite(alpha) || alpha <= 0 || alpha >= 1) {
     throw new Error('Alpha must be greater than 0 and less than 1.')
+  }
+  if (1 - alpha === 1) {
+    throw new Error('The requested confidence level exceeds the supported numerical range.')
   }
   if (values.length !== groupLabels.length) {
     throw new Error('Measurement and group columns must have the same number of rows.')
@@ -171,11 +255,17 @@ export function oneWayAnova(
   const groupMeans = groups.map(
     (group) => group.values.reduce((sum, value) => sum + value, 0) / group.values.length,
   )
+  if (![grandMean, ...groupMeans].every(Number.isFinite)) {
+    throw new Error('Values are too large to calculate a finite ANOVA result.')
+  }
   const withinGroupSumSquares = groups.reduce(
     (total, group, groupIndex) =>
       total + group.values.reduce((sum, value) => sum + (value - groupMeans[groupIndex]) ** 2, 0),
     0,
   )
+  if (!Number.isFinite(withinGroupSumSquares)) {
+    throw new Error('Values are too large to calculate a finite ANOVA result.')
+  }
   if (withinGroupSumSquares <= 0) {
     throw new Error('Within-group variation must be greater than zero for ANOVA.')
   }
@@ -189,6 +279,18 @@ export function oneWayAnova(
   const betweenGroupMeanSquare = betweenGroupSumSquares / betweenGroupDegreesOfFreedom
   const withinGroupMeanSquare = withinGroupSumSquares / withinGroupDegreesOfFreedom
   const fStatistic = betweenGroupMeanSquare / withinGroupMeanSquare
+  if (![betweenGroupSumSquares, totalSumSquares, fStatistic].every(Number.isFinite)) {
+    throw new Error('Values are too large to calculate a finite ANOVA result.')
+  }
+  const pValue = jStat.ibeta(
+    withinGroupDegreesOfFreedom /
+      (withinGroupDegreesOfFreedom + betweenGroupDegreesOfFreedom * fStatistic),
+    withinGroupDegreesOfFreedom / 2,
+    betweenGroupDegreesOfFreedom / 2,
+  )
+  if (typeof pValue !== 'number' || !Number.isFinite(pValue)) {
+    throw new Error('The ANOVA p-value could not be calculated.')
+  }
   const etaSquared = betweenGroupSumSquares / totalSumSquares
   const omegaSquared = Math.max(
     0,
@@ -200,6 +302,9 @@ export function oneWayAnova(
     groups.length,
     withinGroupDegreesOfFreedom,
   )
+  if (!Number.isFinite(criticalRange)) {
+    throw new Error('The requested confidence level exceeds the supported numerical range.')
+  }
   const pairwise: TukeyPairwiseResult[] = []
 
   for (let first = 0; first < groups.length; first++) {
@@ -212,12 +317,10 @@ export function oneWayAnova(
           (1 / firstGroup.values.length + 1 / secondGroup.values.length),
       )
       const qStatistic = Math.abs(meanDifference) / standardError
-      const adjustedPValue = Math.min(
-        1,
-        Math.max(
-          0,
-          1 - studentizedRangeCdf(qStatistic, groups.length, withinGroupDegreesOfFreedom),
-        ),
+      const adjustedPValue = studentizedRangeSurvival(
+        qStatistic,
+        groups.length,
+        withinGroupDegreesOfFreedom,
       )
       const halfWidth = criticalRange * standardError
       pairwise.push({
@@ -254,10 +357,7 @@ export function oneWayAnova(
     betweenGroupMeanSquare,
     withinGroupMeanSquare,
     fStatistic,
-    pValue: Math.max(
-      0,
-      1 - jStat.centralF.cdf(fStatistic, betweenGroupDegreesOfFreedom, withinGroupDegreesOfFreedom),
-    ),
+    pValue,
     etaSquared,
     omegaSquared,
     alpha,

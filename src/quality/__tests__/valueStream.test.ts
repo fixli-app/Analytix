@@ -47,8 +47,10 @@ describe('calculateValueStream', () => {
   })
 
   it('rejects invalid demand, missing steps, and invalid process observations', () => {
-    expect(() => calculateValueStream({ ...fixture, demandPerShift: 0 })).toThrow('Kundbehov')
-    expect(() => calculateValueStream({ ...fixture, steps: [] })).toThrow('minst ett processteg')
+    expect(() => calculateValueStream({ ...fixture, demandPerShift: 0 })).toThrow('Customer demand')
+    expect(() => calculateValueStream({ ...fixture, steps: [] })).toThrow(
+      'at least one process step',
+    )
     expect(() =>
       calculateValueStream({
         ...fixture,

@@ -26,15 +26,13 @@ describe('oneProportion', () => {
   })
 
   it('rejects non-binary, undersized, invalid null proportion, and invalid alpha', () => {
-    expect(() => oneProportion([0, 2, 1], 0.5)).toThrow(
-      'Kolumnen måste bara innehålla värdena 0 och 1.',
-    )
-    expect(() => oneProportion([1], 0.5)).toThrow('Minst två binära observationer krävs.')
+    expect(() => oneProportion([0, 2, 1], 0.5)).toThrow('The column must contain only 0 and 1.')
+    expect(() => oneProportion([1], 0.5)).toThrow('At least two binary observations are required.')
     expect(() => oneProportion([0, 1], 0)).toThrow(
-      'Den hypotetiska andelen måste vara större än 0 och mindre än 1.',
+      'The hypothesized proportion must be greater than 0 and less than 1.',
     )
     expect(() => oneProportion([0, 1], 0.5, 1)).toThrow(
-      'Alfa måste vara större än 0 och mindre än 1.',
+      'Alpha must be greater than 0 and less than 1.',
     )
   })
 })

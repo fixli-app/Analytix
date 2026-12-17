@@ -28,29 +28,30 @@ export interface ValueStreamResult {
 export function calculateValueStream(input: ValueStreamInput): ValueStreamResult {
   const { availableProductionTime, demandPerShift, steps } = input
   if (!Number.isFinite(availableProductionTime) || availableProductionTime <= 0) {
-    throw new Error('Tillgänglig produktionstid per skift måste vara större än 0.')
+    throw new Error('Available production time per shift must be greater than 0.')
   }
   if (!Number.isInteger(demandPerShift) || demandPerShift <= 0) {
-    throw new Error('Kundbehov per skift måste vara ett positivt heltal.')
+    throw new Error('Customer demand per shift must be a positive integer.')
   }
-  if (steps.length === 0) throw new Error('Värdeflödet måste innehålla minst ett processteg.')
+  if (steps.length === 0)
+    throw new Error('The value stream must contain at least one process step.')
   steps.forEach((step, index) => {
-    if (!step.name.trim()) throw new Error(`Processteg ${index + 1} saknar namn.`)
+    if (!step.name.trim()) throw new Error(`Process step ${index + 1} needs a name.`)
     if (!Number.isFinite(step.cycleTime) || step.cycleTime <= 0) {
-      throw new Error(`Cykeltid för processteg ${index + 1} måste vara större än 0.`)
+      throw new Error(`Cycle time for process step ${index + 1} must be greater than 0.`)
     }
     if (!Number.isFinite(step.changeoverTime) || step.changeoverTime < 0) {
-      throw new Error(`Ställtid för processteg ${index + 1} måste vara minst 0.`)
+      throw new Error(`Changeover time for process step ${index + 1} must be at least 0.`)
     }
     if (
       !Number.isFinite(step.uptimePercent) ||
       step.uptimePercent < 0 ||
       step.uptimePercent > 100
     ) {
-      throw new Error(`Uptime för processteg ${index + 1} måste vara mellan 0 och 100%.`)
+      throw new Error(`Uptime for process step ${index + 1} must be between 0 and 100%.`)
     }
     if (!Number.isInteger(step.inventoryBefore) || step.inventoryBefore < 0) {
-      throw new Error(`WIP före processteg ${index + 1} måste vara ett icke-negativt heltal.`)
+      throw new Error(`WIP before process step ${index + 1} must be a non-negative integer.`)
     }
   })
 

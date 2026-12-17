@@ -52,31 +52,31 @@ describe('poissonGoodnessOfFit', () => {
 
   it('rejects invalid counts, empty/zero-rate data, alpha, pooling threshold, and insufficient classes', () => {
     expect(() => poissonGoodnessOfFit([1, 1.5, 2])).toThrow(
-      'Poisson-data måste vara icke-negativa heltalsräkningar.',
+      'Poisson data must be non-negative integer counts.',
     )
     expect(() => poissonGoodnessOfFit([1, -1, 2])).toThrow(
-      'Poisson-data måste vara icke-negativa heltalsräkningar.',
+      'Poisson data must be non-negative integer counts.',
     )
     expect(() => poissonGoodnessOfFit([Number.NaN, 1])).toThrow(
-      'Poisson-data innehåller värden som inte är ändliga tal.',
+      'Poisson data contain non-finite values.',
     )
     expect(() => poissonGoodnessOfFit([null, undefined])).toThrow(
-      'Minst en Poisson-observation krävs.',
+      'At least one Poisson observation is required.',
     )
     expect(() => poissonGoodnessOfFit([0, 0, 0])).toThrow(
-      'Poisson-goodness-of-fit kräver en positiv skattad hastighet.',
+      'Poisson goodness-of-fit requires a positive estimated rate.',
     )
     expect(() => poissonGoodnessOfFit(poissonTwoFixture(), 1)).toThrow(
-      'Alfa måste vara större än 0 och mindre än 1.',
+      'Alpha must be greater than 0 and less than 1.',
     )
     expect(() => poissonGoodnessOfFit(poissonTwoFixture(), 0.05, 0)).toThrow(
-      'Minsta förväntade antal måste vara större än 0.',
+      'The minimum expected count must be greater than 0.',
     )
     expect(() => poissonGoodnessOfFit(poissonTwoFixture(), 0.05, 5, 0)).toThrow(
-      'Specificerad Poisson-hastighet måste vara större än 0.',
+      'The specified Poisson rate must be greater than 0.',
     )
     expect(() => poissonGoodnessOfFit([0, 0, 0, 0, 0, 1, 1, 1, 1, 1])).toThrow(
-      'För få kategorier återstår efter sammanslagning för ett Poisson-chi-två-test.',
+      'Too few categories remain after pooling for a Poisson chi-square test.',
     )
   })
 })

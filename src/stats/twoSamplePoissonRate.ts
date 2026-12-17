@@ -32,16 +32,16 @@ export function twoSamplePoissonRate(
     !Number.isFinite(exposurePerObservation2) ||
     exposurePerObservation2 <= 0
   ) {
-    throw new Error('Exponeringen per observation måste vara större än 0.')
+    throw new Error('Exposure per observation must be greater than 0.')
   }
   if (!Number.isFinite(alpha) || alpha <= 0 || alpha >= 1) {
-    throw new Error('Alfa måste vara större än 0 och mindre än 1.')
+    throw new Error('Alpha must be greater than 0 and less than 1.')
   }
 
   const observations1 = completeCounts(counts1)
   const observations2 = completeCounts(counts2)
   if (observations1.length === 0 || observations2.length === 0) {
-    throw new Error('Minst en observation krävs i varje grupp.')
+    throw new Error('At least one observation is required in each group.')
   }
 
   const eventCount1 = observations1.reduce((total, count) => total + count, 0)
@@ -53,7 +53,7 @@ export function twoSamplePoissonRate(
   const pooledRate = (eventCount1 + eventCount2) / (totalExposure1 + totalExposure2)
   const nullStandardError = Math.sqrt(pooledRate * (1 / totalExposure1 + 1 / totalExposure2))
   if (nullStandardError === 0) {
-    throw new Error('Den poolade hastigheten har ingen variation under H₀.')
+    throw new Error('The pooled rate has no variation under H₀.')
   }
 
   const difference = rate1 - rate2
@@ -90,7 +90,7 @@ function completeCounts(values: readonly (number | null | undefined)[]): number[
   if (
     observations.some((value) => !Number.isFinite(value) || value < 0 || !Number.isInteger(value))
   ) {
-    throw new Error('Poisson-data måste vara icke-negativa heltalsräkningar.')
+    throw new Error('Poisson data must be non-negative integer counts.')
   }
   return observations
 }

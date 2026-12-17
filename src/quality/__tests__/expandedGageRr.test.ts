@@ -65,7 +65,7 @@ describe('expandedGageRr', () => {
   it('rejects missing factors, unbalanced cells, and invalid tolerance', () => {
     const fixture = expandedFixture()
     expect(() => expandedGageRr({ ...fixture, conditions: fixture.conditions.slice(1) })).toThrow(
-      'samma antal rader',
+      'same number of rows',
     )
     expect(() =>
       expandedGageRr({
@@ -74,7 +74,7 @@ describe('expandedGageRr', () => {
         conditions: [...fixture.conditions, fixture.conditions[0]],
         measurements: [...fixture.measurements, fixture.measurements[0]],
       }),
-    ).toThrow('balanserat faktoriellt')
-    expect(() => expandedGageRr({ ...fixture, tolerance: 0 })).toThrow('Tolerans')
+    ).toThrow('balanced factorial')
+    expect(() => expandedGageRr({ ...fixture, tolerance: 0 })).toThrow('Tolerance')
   })
 })

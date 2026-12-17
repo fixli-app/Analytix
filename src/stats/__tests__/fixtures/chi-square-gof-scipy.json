@@ -1,0 +1,32 @@
+{
+  "source": "SciPy 1.18.1 scipy.stats.chisquare",
+  "cases": [
+    {
+      "id": "equal_probabilities",
+      "observed": [4, 3, 1],
+      "probabilities": null,
+      "expected": [2.6666666666666665, 2.6666666666666665, 2.6666666666666665],
+      "statistic": 1.75,
+      "degreesOfFreedom": 2,
+      "pValue": 0.41686201967850856
+    },
+    {
+      "id": "specified_probabilities_with_zero_observed_category",
+      "observed": [50, 30, 20, 0],
+      "probabilities": [0.4, 0.3, 0.2, 0.1],
+      "expected": [40, 30, 20, 10],
+      "statistic": 12.5,
+      "degreesOfFreedom": 3,
+      "pValue": 0.005852662593326735
+    },
+    {
+      "id": "specified_probabilities_small_tail",
+      "observed": [100, 0],
+      "probabilities": [0.5, 0.5],
+      "expected": [50, 50],
+      "statistic": 100,
+      "degreesOfFreedom": 1,
+      "pValue": 1.5239706048320995e-23
+    }
+  ]
+}

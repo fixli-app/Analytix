@@ -1,4 +1,4 @@
-import jStat from 'jstat'
+import { chiSquareSurvival } from './chiSquareDistribution'
 
 export interface ChiSquareIndependenceResult {
   count: number
@@ -21,10 +21,10 @@ export function chiSquareIndependence(
   alpha = 0.05,
 ): ChiSquareIndependenceResult {
   if (!Number.isFinite(alpha) || alpha <= 0 || alpha >= 1) {
-    throw new Error('Alfa måste vara större än 0 och mindre än 1.')
+    throw new Error('Alpha must be greater than 0 and less than 1.')
   }
   if (firstValues.length !== secondValues.length) {
-    throw new Error('Korstabellskolumner måste ha lika många rader.')
+    throw new Error('Contingency table columns must have the same number of rows.')
   }
 
   const pairs: [string, string][] = []
@@ -36,12 +36,12 @@ export function chiSquareIndependence(
       (typeof first === 'number' && !Number.isFinite(first)) ||
       (typeof second === 'number' && !Number.isFinite(second))
     ) {
-      throw new Error('Korstabellen innehåller värden som inte är ändliga tal.')
+      throw new Error('The contingency table contains non-finite values.')
     }
     pairs.push([String(first), String(second)])
   }
   if (pairs.length === 0) {
-    throw new Error('Inga kompletta observationer finns för korstabellen.')
+    throw new Error('There are no complete observations for the contingency table.')
   }
 
   const rowLabels = [...new Set(pairs.map(([value]) => value))].sort((a, b) =>
@@ -51,7 +51,9 @@ export function chiSquareIndependence(
     a.localeCompare(b, 'sv'),
   )
   if (rowLabels.length < 2 || columnLabels.length < 2) {
-    throw new Error('Chi-två-test för samband kräver minst två kategorier i varje kolumn.')
+    throw new Error(
+      'The chi-square test of independence requires at least two categories in each column.',
+    )
   }
 
   const rowIndexes = new Map(rowLabels.map((label, index) => [label, index]))
@@ -83,7 +85,7 @@ export function chiSquareIndependence(
   })
 
   const degreesOfFreedom = (rowLabels.length - 1) * (columnLabels.length - 1)
-  const pValue = Math.max(0, 1 - jStat.chisquare.cdf(statistic, degreesOfFreedom))
+  const pValue = chiSquareSurvival(statistic, degreesOfFreedom)
   const smallerDimension = Math.min(rowLabels.length - 1, columnLabels.length - 1)
 
   return {

@@ -20,16 +20,16 @@ describe('normalKolmogorovSmirnov', () => {
 
   it('rejects invalid mean, standard deviation, undersized, and non-finite data', () => {
     expect(() => normalKolmogorovSmirnov([1, 2], Number.NaN, 1)).toThrow(
-      'Det hypotetiska medelvärdet måste vara ett ändligt tal.',
+      'The hypothesized mean must be a finite number.',
     )
     expect(() => normalKolmogorovSmirnov([1, 2], 0, 0)).toThrow(
-      'Hypotetisk standardavvikelse måste vara större än 0.',
+      'The hypothesized standard deviation must be greater than 0.',
     )
     expect(() => normalKolmogorovSmirnov([1], 0, 1)).toThrow(
-      'Minst två observationer krävs för Kolmogorov-Smirnov-testet.',
+      'At least two observations are required for the Kolmogorov-Smirnov test.',
     )
     expect(() => normalKolmogorovSmirnov([1, Number.NaN], 0, 1)).toThrow(
-      'Kolumnen innehåller värden som inte är ändliga tal.',
+      'The column contains non-finite values.',
     )
   })
 })

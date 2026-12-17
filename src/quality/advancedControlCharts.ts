@@ -263,9 +263,9 @@ export function attributeControlChart(
   sampleSizes?: readonly number[],
 ): AttributeControlChartResult {
   if (defectCounts.length < 2)
-    throw new Error('Minst två subgrupper krävs för ett attributdiagram.')
+    throw new Error('At least two subgroups are required for an attribute chart.')
   if (defectCounts.some((count) => !Number.isInteger(count) || count < 0)) {
-    throw new Error('Defektantal måste vara icke-negativa heltal.')
+    throw new Error('Defect counts must be non-negative integers.')
   }
 
   if (kind === 'c') {
@@ -285,18 +285,18 @@ export function attributeControlChart(
   }
 
   if (!sampleSizes || sampleSizes.length !== defectCounts.length) {
-    throw new Error('Varje subgrupp måste ha ett giltigt stickprovs- eller enhetsantal.')
+    throw new Error('Each subgroup must have a valid sample size or unit count.')
   }
   if (sampleSizes.some((size) => !Number.isFinite(size) || size <= 0)) {
-    throw new Error('Stickprovsstorlekar eller enhetsantal måste vara ändliga och större än 0.')
+    throw new Error('Sample sizes or unit counts must be finite and greater than 0.')
   }
 
   if (kind === 'pPrime' || kind === 'uPrime') {
     if (kind === 'pPrime' && sampleSizes.some((size) => !Number.isInteger(size))) {
-      throw new Error('Stickprovsstorlekar måste vara heltal för P-diagram.')
+      throw new Error('Sample sizes must be integers for P charts.')
     }
     if (kind === 'pPrime' && defectCounts.some((count, index) => count > sampleSizes[index])) {
-      throw new Error('Antalet defekta enheter får inte överstiga stickprovsstorleken.')
+      throw new Error('The number of defective units cannot exceed the sample size.')
     }
     const totalUnits = sampleSizes.reduce((sum, size) => sum + size, 0)
     const centerProportion = defectCounts.reduce((sum, count) => sum + count, 0) / totalUnits
@@ -305,7 +305,7 @@ export function attributeControlChart(
         ? centerProportion
         : defectCounts.reduce((sum, count) => sum + count, 0) / totalUnits
     if (centerLine === 0) {
-      throw new Error('Laney-diagram kräver minst en observerad defekt för att skatta sigma-z.')
+      throw new Error('Laney charts require at least one observed defect to estimate sigma-z.')
     }
     const standardized = defectCounts.map((count, index) => {
       const observedRate = count / sampleSizes[index]
@@ -322,9 +322,7 @@ export function attributeControlChart(
       (standardized.length - 1)
     const dispersionMultiplier = averageMovingRange / 1.128
     if (!Number.isFinite(dispersionMultiplier) || dispersionMultiplier <= 0) {
-      throw new Error(
-        'Laney-diagram kräver varierande standardiserade värden för att skatta sigma-z.',
-      )
+      throw new Error('Laney charts require varying standardized values to estimate sigma-z.')
     }
     const limits = (size: number) => {
       const standardError =
@@ -340,13 +338,13 @@ export function attributeControlChart(
 
   if (kind === 'p' || kind === 'np') {
     if (sampleSizes.some((size) => !Number.isInteger(size))) {
-      throw new Error('Stickprovsstorlekar måste vara heltal för P- och NP-diagram.')
+      throw new Error('Sample sizes must be integers for P and NP charts.')
     }
     if (defectCounts.some((count, index) => count > sampleSizes[index])) {
-      throw new Error('Antalet defekta enheter får inte överstiga stickprovsstorleken.')
+      throw new Error('The number of defective units cannot exceed the sample size.')
     }
     if (kind === 'np' && sampleSizes.some((size) => size !== sampleSizes[0])) {
-      throw new Error('NP-diagram kräver samma stickprovsstorlek i varje subgrupp.')
+      throw new Error('NP charts require the same sample size in every subgroup.')
     }
     const totalUnits = sampleSizes.reduce((sum, size) => sum + size, 0)
     const centerProportion = defectCounts.reduce((sum, count) => sum + count, 0) / totalUnits

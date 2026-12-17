@@ -24,21 +24,23 @@ export interface DefectMetrics {
 export function calculateDefectMetrics(input: DefectMetricsInput): DefectMetrics {
   const { units, defectiveUnits, defects, opportunitiesPerUnit, sigmaShift } = input
   if (!Number.isInteger(units) || units <= 0) {
-    throw new Error('Antal enheter måste vara ett positivt heltal.')
+    throw new Error('Number of units must be a positive integer.')
   }
   if (!Number.isInteger(defectiveUnits) || defectiveUnits < 0 || defectiveUnits > units) {
-    throw new Error('Antal defekta enheter måste vara ett heltal mellan 0 och antal enheter.')
+    throw new Error(
+      'Number of defective units must be an integer between 0 and the number of units.',
+    )
   }
   if (!Number.isInteger(defects) || defects < defectiveUnits) {
     throw new Error(
-      'Antal defekter måste vara ett heltal och minst lika stort som antal defekta enheter.',
+      'Number of defects must be an integer at least as large as the number of defective units.',
     )
   }
   if (!Number.isInteger(opportunitiesPerUnit) || opportunitiesPerUnit <= 0) {
-    throw new Error('Möjligheter per enhet måste vara ett positivt heltal.')
+    throw new Error('Opportunities per unit must be a positive integer.')
   }
   if (!Number.isFinite(sigmaShift) || sigmaShift < 0) {
-    throw new Error('Sigma-skiftet måste vara ett ändligt, icke-negativt tal.')
+    throw new Error('Sigma shift must be a finite, non-negative number.')
   }
 
   const totalOpportunities = units * opportunitiesPerUnit

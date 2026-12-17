@@ -1,0 +1,77 @@
+{
+  "reference": "SciPy 1.18.1",
+  "cases": {
+    "positive": {
+      "first": [1, 2, 3, 4, 5, 6],
+      "second": [2, 3, 5, 4, 7, 9],
+      "alpha": 0.05,
+      "count": 6,
+      "correlation": 0.9429080709444057,
+      "covariance": 4.6000000000000005,
+      "statistic": 5.662208585049291,
+      "degreesOfFreedom": 4,
+      "pValue": 0.00479618730573633,
+      "confidenceInterval": [0.5594645578145244, 0.993905415010667]
+    },
+    "negativeMissing": {
+      "first": [1, 2, null, 4, 5, 6],
+      "second": [8, 6, 3, 5, 2, 1],
+      "alpha": 0.1,
+      "count": 5,
+      "correlation": -0.9708557778785578,
+      "covariance": -5.8,
+      "statistic": -7.016357195345967,
+      "degreesOfFreedom": 3,
+      "pValue": 0.00594640973731125,
+      "confidenceInterval": [-0.9971155955243067, -0.7370071744045915]
+    },
+    "zeroCorrelation": {
+      "first": [1, 2, 3, 4, 5, 6, 7, 8],
+      "second": [1, -1, -1, 1, 1, -1, -1, 1],
+      "alpha": 0.05,
+      "count": 8,
+      "correlation": 0,
+      "covariance": 0,
+      "statistic": 0,
+      "degreesOfFreedom": 6,
+      "pValue": 1,
+      "confidenceInterval": [-0.7046729284359304, 0.7046729284359304]
+    },
+    "minimumN": {
+      "first": [1, 2, 3, 4],
+      "second": [1, 4, 2, 3],
+      "alpha": 0.05,
+      "count": 4,
+      "correlation": 0.4,
+      "covariance": 0.6666666666666666,
+      "statistic": 0.6172133998483678,
+      "degreesOfFreedom": 2,
+      "pValue": 0.6000000000000001,
+      "confidenceInterval": [-0.9114990786715159, 0.9831355366777352]
+    },
+    "perfect": {
+      "first": [1, 2, 3, 4],
+      "second": [2, 4, 6, 8],
+      "alpha": 0.05,
+      "count": 4,
+      "correlation": 1,
+      "covariance": 3.333333333333333,
+      "statistic": null,
+      "degreesOfFreedom": 2,
+      "pValue": 0,
+      "confidenceInterval": [1, 1]
+    },
+    "smallP": {
+      "first": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+      "second": [1, 2.1, 2.9, 4.2, 4.8, 6.1, 6.9, 8.2, 8.8, 10.1],
+      "alpha": 0.05,
+      "count": 10,
+      "correlation": 0.9987327864214304,
+      "covariance": 9.149999999999999,
+      "statistic": 56.12960984226294,
+      "degreesOfFreedom": 8,
+      "pValue": 1.126462562499585e-11,
+      "confidenceInterval": [0.9944363072515002, 0.9997118526587428]
+    }
+  }
+}

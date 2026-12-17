@@ -1,11 +1,14 @@
 import {
   Fragment,
+  lazy,
+  Suspense,
   useEffect,
   useMemo,
   useRef,
   useState,
   type ClipboardEvent,
   type KeyboardEvent,
+  type ReactNode,
 } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import * as Dialog from '@radix-ui/react-dialog'
@@ -46,21 +49,30 @@ import {
   useWorkbookStore,
   type SheetColumn,
   type SheetRow,
-  type WorkbookDocument,
-  type WorkbookSnapshot,
   type WorksheetSnapshot,
 } from './store/workbook'
+import { isWorkbookDocument, isWorkbookSnapshot } from './utils/workbookValidation'
 import { statsWorker } from './workers/client'
-import { deleteAutosave, loadAutosave, saveAutosave } from './utils/projects'
+import { AutosaveConflictError, deleteAutosave, loadAutosave, saveAutosave } from './utils/projects'
 import { workbookDocument } from './store/workbook'
+import { LocalBackupPanel } from './components/LocalBackupPanel'
+import { OfflineStatus } from './components/OfflineStatus'
+import { VerificationEvidence } from './components/VerificationEvidence'
+import {
+  removeLocalStorage,
+  protectStorageKey,
+  storageFailures,
+  useStorageFailures,
+  writeLocalStorage,
+} from './utils/localStorageStatus'
 import { filterRowIndexes } from './utils/filterRows'
 import { selectionBounds, selectionToTsv } from './utils/worksheetSelection'
 import type { DescriptiveSummary } from './stats/descriptive'
-import { ReportBuilderDialog, type ReportSection } from './dialogs/ReportBuilderDialog'
+import type { ReportSection } from './dialogs/ReportBuilderDialog'
 import { MacroDialog } from './dialogs/MacroDialog'
 import { DecisionGuideDialog } from './dialogs/DecisionGuideDialog'
 import { loadMacros, saveMacros, type MacroAction, type MacroRecording } from './utils/macros'
-import { verificationRecords } from './stats/verification'
+import { verificationDescription, verificationRecords } from './stats/verification'
 import {
   fingerprintSource,
   incompatibleComparisonReason,
@@ -112,7 +124,7 @@ import type {
 } from './stats/processCapability'
 import type { BinomialCapabilityResult, PoissonCapabilityResult } from './stats/attributeCapability'
 import type { ControlChartSignal, ImrControlChartResult, ImrRuleSet } from './stats/imrControlChart'
-import type { GraphModel, GraphTrace } from './charts/graphData'
+import { englishLegacyGraph, type GraphModel, type GraphTrace } from './charts/graphData'
 import { powerCurveGraph, survivalGraph, timeSeriesGraph } from './charts/analysisGraphs'
 import type { GageRrResult } from './quality/gageRr'
 import type { ExpandedGageRrResult } from './quality/expandedGageRr'
@@ -137,9 +149,9 @@ import type { TwoWayAnovaResult } from './stats/twoWayAnova'
 import type { GeneralLinearModelResult } from './stats/generalLinearModel'
 import type { TwoLevelFactorialAnalysis } from './doe/twoLevelFactorial'
 import { createTwoLevelFactorial } from './doe/twoLevelFactorial'
+import type { FractionalFactorialAnalysis } from './doe/fractionalFactorialAnalysis'
 import type { ResponseSurfaceResult } from './doe/responseSurface'
 import { ResponseSurfaceDialog } from './dialogs/ResponseSurfaceDialog'
-import { createFractionalFactorial } from './doe/fractionalFactorial'
 import type { LinearRegressionResult } from './stats/linearRegression'
 import type { RegressionModelCandidate } from './stats/regressionModel'
 import type { RegressionDiagnosticsResult } from './stats/regressionDiagnostics'
@@ -159,8 +171,6 @@ import { TimeSeriesDialog } from './dialogs/TimeSeriesDialog'
 import { PowerDialog } from './dialogs/PowerDialog'
 import { FlowchartEditor } from './diagrams/FlowchartEditor'
 import type { CreativeTemplateKind } from './diagrams/creativeTemplates'
-import { InnovationWorkbenchDialog } from './dialogs/InnovationWorkbenchDialog'
-import { InnovationPortfolioDialog } from './dialogs/InnovationPortfolioDialog'
 import type { NonparametricResult, NonparametricRequest } from './dialogs/NonparametricDialog'
 import type { ResamplingRequest, ResamplingResult } from './dialogs/ResamplingDialog'
 import { OneSampleTDialog } from './dialogs/OneSampleTDialog'
@@ -192,7 +202,6 @@ import {
   type DashboardBlock,
   type DashboardGraphSource,
 } from './dialogs/DashboardDialog'
-import { QualityStudioDialog } from './dialogs/QualityStudioDialog'
 import { AcceptanceSamplingDialog } from './dialogs/AcceptanceSamplingDialog'
 import { GageRrDialog, type GageRrRequest } from './dialogs/GageRrDialog'
 import { GageStudyDialog, type GageStudyRequest } from './dialogs/GageStudyDialog'
@@ -221,6 +230,32 @@ import {
   TwoLevelFactorialDialog,
   type TwoLevelFactorialRequest,
 } from './dialogs/TwoLevelFactorialDialog'
+
+const LazyReportBuilderDialog = lazy(() =>
+  import('./dialogs/ReportBuilderDialog').then(({ ReportBuilderDialog }) => ({
+    default: ReportBuilderDialog,
+  })),
+)
+const LazyQualityStudioDialog = lazy(() =>
+  import('./dialogs/QualityStudioDialog').then(({ QualityStudioDialog }) => ({
+    default: QualityStudioDialog,
+  })),
+)
+const LazyInnovationPortfolioDialog = lazy(() =>
+  import('./dialogs/InnovationPortfolioDialog').then(({ InnovationPortfolioDialog }) => ({
+    default: InnovationPortfolioDialog,
+  })),
+)
+const LazyInnovationWorkbenchDialog = lazy(() =>
+  import('./dialogs/InnovationWorkbenchDialog').then(({ InnovationWorkbenchDialog }) => ({
+    default: InnovationWorkbenchDialog,
+  })),
+)
+const LazyStickyBoardDialog = lazy(() =>
+  import('./dialogs/StickyBoardDialog').then(({ StickyBoardDialog }) => ({
+    default: StickyBoardDialog,
+  })),
+)
 
 const menuKeys = [
   'file',
@@ -312,6 +347,7 @@ const menuContent: Record<string, string[]> = {
   creativeTools: [
     'innovationPortfolio',
     'innovationWorkbench',
+    'stickyBoard',
     'fishboneTool',
     'manMachinesTool',
     'ctoTool',
@@ -385,6 +421,7 @@ const actionLabelKeys: Record<string, string> = {
   flowchartEditor: 'flowchartEditor',
   innovationPortfolio: 'innovationPortfolio',
   innovationWorkbench: 'innovationWorkbench',
+  stickyBoard: 'stickyBoard',
   fishboneTool: 'fishboneTool',
   manMachinesTool: 'manMachinesTool',
   ctoTool: 'ctoTool',
@@ -475,8 +512,18 @@ interface SessionResult {
   nonparametric?: NonparametricResult
   resampling?: ResamplingResult
   twoLevelFactorial?: TwoLevelFactorialAnalysis
+  fractionalDoeAnalysis?: FractionalFactorialAnalysis
   responseSurface?: ResponseSurfaceResult
   advancedDoe?: { name: string; runCount: number; factorCount: number }
+  fractionalDoe?: {
+    factorCount: number
+    fractionLevel: number
+    standardRuns: number
+    resolution: number
+    generators: string[]
+    definingRelation: string[]
+    aliases: string[]
+  }
   linearRegression?: LinearRegressionResult
   regressionCandidates?: RegressionModelCandidate[]
   regressionDiagnostics?: RegressionDiagnosticsResult
@@ -491,6 +538,48 @@ interface SessionResult {
   survivalGraph?: GraphModel
   timeSeriesGraph?: GraphModel
   createdAt: Date
+}
+
+const legacyAnalysisTitles: Record<string, readonly [keyof SessionResult, string]> = {
+  'Beskrivande statistik': ['summary', 'Descriptive statistics'],
+  'Icke-parametriskt test': ['nonparametric', 'Nonparametric test'],
+  Resamplingstest: ['resampling', 'Resampling analysis'],
+  '1-urvals t-test': ['oneSampleT', 'One-sample t-test'],
+  '1-urvals Z-test': ['oneSampleZ', 'One-sample Z-test'],
+  '2-urvals Z-test': ['twoSampleZ', 'Two-sample Z-test'],
+  'Kolmogorov-Smirnov mot normal': ['normalKS', 'Kolmogorov-Smirnov normality test'],
+  'I-MR-styrdiagram': ['imrControlChart', 'I-MR control chart'],
+  'Xbar-R-styrdiagram': ['subgroupControlChart', 'Xbar-R control chart'],
+  'Xbar-S-styrdiagram': ['subgroupControlChart', 'Xbar-S control chart'],
+  'P-diagram': ['advancedControlChart', 'P chart'],
+  'P′-diagram (Laney)': ['advancedControlChart', 'P′ chart (Laney)'],
+  'NP-diagram': ['advancedControlChart', 'NP chart'],
+  'C-diagram': ['advancedControlChart', 'C chart'],
+  'U-diagram': ['advancedControlChart', 'U chart'],
+  'U′-diagram (Laney)': ['advancedControlChart', 'U′ chart (Laney)'],
+  'Fishers exakta test': ['fisherExact', "Fisher's exact test"],
+  '2-urvals t-test (Welch)': ['twoSampleT', 'Two-sample t-test (Welch)'],
+  'Parat t-test': ['pairedT', 'Paired t-test'],
+  'Korrelation och kovarians': ['correlation', 'Correlation and covariance'],
+  '1-urvals Poisson-hastighet': ['oneSamplePoissonRate', 'One-sample Poisson rate'],
+  '2-urvals Poisson-hastighet': ['twoSamplePoissonRate', 'Two-sample Poisson rate'],
+  Attributöverensstämmelse: ['attributeAgreement', 'Attribute Agreement Analysis'],
+  'Envägs-ANOVA': ['oneWayAnova', 'One-way ANOVA'],
+  'Tvåvägs-ANOVA': ['twoWayAnova', 'Two-way ANOVA'],
+  'Multipel linjär regression': ['linearRegression', 'Multiple linear regression'],
+  Överlevnadsanalys: ['survival', 'Survival analysis'],
+  Tidsserieanalys: ['timeSeries', 'Time-series analysis'],
+  'Power och stickprovsstorlek': ['power', 'Power and sample size'],
+  '2-nivåers faktorförsök': ['twoLevelFactorial', 'Two-level factorial DOE'],
+}
+
+function sessionTitle(result: SessionResult): string {
+  const legacy = Object.prototype.hasOwnProperty.call(legacyAnalysisTitles, result.title)
+    ? legacyAnalysisTitles[result.title]
+    : undefined
+  if (legacy && result[legacy[0]]) return legacy[1]
+  if (result.graph?.title === result.title) return englishLegacyGraph(result.graph).title
+  return result.title
 }
 
 interface AppCommand {
@@ -559,6 +648,7 @@ const commandSearchTerms: Record<string, string> = {
   '4sTool': '4s 4 s se strukturera standardisera säkerställ',
   creativeTools:
     'creative solutions kreativ lösning kreativa verktyg workshop innovation workshop tools',
+  stickyBoard: 'stickyboard sticky board klisterlappar workshop brainstorming votes',
   '8pTool': '8p 8 p produkt pris plats kampanj process personal paket prestanda',
   acceptanceSampling: 'acceptance sampling oc curve lot inspection',
   chartBuilder: 'graph graphing chart plot violin bubble 3d contour heatmap line histogram',
@@ -800,17 +890,19 @@ function englishSheetName(name: string): string {
 function loadAnalysisHistory(): SessionHistoryEntry[] {
   try {
     const saved = JSON.parse(localStorage.getItem(analysisHistoryStorageKey) ?? '[]')
-    if (!Array.isArray(saved)) return []
-    return saved
-      .filter(
-        (entry): entry is SessionHistoryEntry =>
-          Boolean(entry) &&
-          typeof entry === 'object' &&
-          typeof entry.id === 'string' &&
-          typeof entry.result === 'object' &&
-          entry.source &&
-          typeof entry.source.sheetId === 'string',
-      )
+    if (!Array.isArray(saved)) throw new Error('Invalid analysis history.')
+    const valid = saved.filter(
+      (entry): entry is SessionHistoryEntry =>
+        Boolean(entry) &&
+        typeof entry === 'object' &&
+        typeof entry.id === 'string' &&
+        typeof entry.result === 'object' &&
+        entry.source &&
+        typeof entry.source.sheetId === 'string' &&
+        typeof entry.source.sheetName === 'string',
+    )
+    if (valid.length !== saved.length) throw new Error('Invalid analysis history.')
+    return valid
       .map((entry) => ({
         ...entry,
         source: {
@@ -827,6 +919,10 @@ function loadAnalysisHistory(): SessionHistoryEntry[] {
       }))
       .slice(0, 40)
   } catch {
+    protectStorageKey(
+      analysisHistoryStorageKey,
+      'Could not read analysis history. Existing data was not overwritten.',
+    )
     return []
   }
 }
@@ -838,8 +934,8 @@ function loadDashboardBlocks(): DashboardBlock[] {
       localStorage.getItem('statlab-dashboard-blocks') ??
       localStorage.getItem('moreanalys-dashboard-blocks')
     const saved: unknown = JSON.parse(savedValue ?? '[]')
-    if (!Array.isArray(saved)) return []
-    return saved.filter(
+    if (!Array.isArray(saved)) throw new Error('Invalid dashboard data.')
+    const valid = saved.filter(
       (block): block is DashboardBlock =>
         Boolean(block) &&
         typeof block === 'object' &&
@@ -847,7 +943,13 @@ function loadDashboardBlocks(): DashboardBlock[] {
         'kind' in block &&
         (block.kind === 'text' || block.kind === 'chart' || block.kind === 'comparison'),
     )
+    if (valid.length !== saved.length) throw new Error('Invalid dashboard data.')
+    return valid
   } catch {
+    protectStorageKey(
+      dashboardStorageKey,
+      'Could not read dashboard data. Existing data was not overwritten.',
+    )
     return []
   }
 }
@@ -870,6 +972,16 @@ function comparisonMetrics(result: SessionResult): {
   interval: string
   decision: string
 } {
+  if (result.fractionalDoeAnalysis) {
+    const analysis = result.fractionalDoeAnalysis
+    return {
+      estimate: `${analysis.mainEffects.length} aliased main-effect contrasts`,
+      statistic: `Resolution ${analysis.resolution}; ${analysis.standardRuns} standard runs; ${analysis.replicates} replicate(s)`,
+      pValue: 'Not computed (descriptive screening)',
+      interval: 'Not computed',
+      decision: 'Aliased contrasts only; no inferential decision',
+    }
+  }
   if (result.equivalence) {
     const equivalence = result.equivalence
     return {
@@ -1384,7 +1496,7 @@ function GridCell({
   return (
     <input
       ref={inputRef}
-      aria-label={`${column.name}, rad ${rowIndex + 1}`}
+      aria-label={`${column.name}, row ${rowIndex + 1}`}
       className={`cell-input${column.type === 'text' ? ' text-cell' : ''}${value === '' ? ' missing' : ''}${isSelected ? ' selected' : ''}`}
       data-column={column.id}
       data-row={rowIndex}
@@ -1464,7 +1576,7 @@ function inferColumnType(values: string[]): SheetColumn['type'] {
 function parseTable(data: unknown[][]): { columns: SheetColumn[]; rows: SheetRow[] } | null {
   const nonEmpty = data.filter((row) => row.some((value) => String(value ?? '').trim() !== ''))
   if (nonEmpty.length < 2) return null
-  const headers = nonEmpty[0].map((value, index) => String(value || `Variabel ${index + 1}`))
+  const headers = nonEmpty[0].map((value, index) => String(value || `Variable ${index + 1}`))
   const body = nonEmpty.slice(1).map((row) => headers.map((_, index) => String(row[index] ?? '')))
   const columns = headers.map((name, index): SheetColumn => ({
     id: `C${index + 1}`,
@@ -1477,73 +1589,32 @@ function parseTable(data: unknown[][]): { columns: SheetColumn[]; rows: SheetRow
   return { columns, rows }
 }
 
-function isWorkbookSnapshot(value: unknown): value is WorkbookSnapshot {
-  if (typeof value !== 'object' || value === null) return false
-  const candidate = value as Record<string, unknown>
+function DialogChunkBoundary({ language, children }: { language: string; children: ReactNode }) {
   return (
-    Array.isArray(candidate.columns) &&
-    candidate.columns.every(
-      (column) =>
-        typeof column === 'object' &&
-        column !== null &&
-        typeof (column as SheetColumn).id === 'string' &&
-        typeof (column as SheetColumn).name === 'string' &&
-        ['text', 'numeric', 'date'].includes((column as SheetColumn).type),
-    ) &&
-    Array.isArray(candidate.rows) &&
-    candidate.rows.every(
-      (row) =>
-        typeof row === 'object' &&
-        row !== null &&
-        !Array.isArray(row) &&
-        Object.values(row).every((cell) => typeof cell === 'string'),
-    ) &&
-    new Set((candidate.columns as SheetColumn[]).map((column) => column.id)).size ===
-      (candidate.columns as SheetColumn[]).length &&
-    (candidate.rows as SheetRow[]).every((row) =>
-      Object.keys(row).every((columnId) =>
-        (candidate.columns as SheetColumn[]).some((column) => column.id === columnId),
-      ),
-    )
-  )
-}
-
-function isWorkbookDocument(value: unknown): value is WorkbookDocument {
-  if (typeof value !== 'object' || value === null) return false
-  const candidate = value as Record<string, unknown>
-  if (
-    candidate.version !== 1 ||
-    typeof candidate.activeSheetId !== 'string' ||
-    !Array.isArray(candidate.sheets) ||
-    candidate.sheets.length === 0
-  ) {
-    return false
-  }
-  const sheets = candidate.sheets as unknown[]
-  return (
-    sheets.every(
-      (sheet) =>
-        typeof sheet === 'object' &&
-        sheet !== null &&
-        typeof (sheet as WorksheetSnapshot).id === 'string' &&
-        typeof (sheet as WorksheetSnapshot).name === 'string' &&
-        isWorkbookSnapshot(sheet),
-    ) &&
-    sheets.some((sheet) => (sheet as WorksheetSnapshot).id === candidate.activeSheetId) &&
-    new Set(sheets.map((sheet) => (sheet as WorksheetSnapshot).id)).size === sheets.length
+    <Suspense
+      fallback={<div role="status">{language === 'sv' ? 'Laddar verktyg…' : 'Loading tool…'}</div>}
+    >
+      {children}
+    </Suspense>
   )
 }
 
 function App() {
   const language: string = 'en'
+  const storageErrors = useStorageFailures()
   const [projectName, setProjectName] = useState(() => {
-    const savedName =
-      localStorage.getItem('meanstat-project-name') ??
-      localStorage.getItem('statlab-project-name') ??
-      localStorage.getItem('moreanalys-project-name')
-    return savedName && savedName !== 'Nytt projekt' && savedName !== 'Productionsanalys'
-      ? savedName
-      : 'New project'
+    try {
+      const savedName =
+        localStorage.getItem('meanstat-project-name') ??
+        localStorage.getItem('statlab-project-name') ??
+        localStorage.getItem('moreanalys-project-name')
+      return savedName && savedName !== 'Nytt projekt' && savedName !== 'Productionsanalys'
+        ? savedName
+        : 'New project'
+    } catch {
+      protectStorageKey('meanstat-project-name', 'Could not read the local project name.')
+      return 'New project'
+    }
   })
   const [hasEnteredWorkspace, setHasEnteredWorkspace] = useState(false)
   const t = (key: string) => i18n.t(key, { lng: language })
@@ -1598,19 +1669,28 @@ function App() {
     try {
       return localStorage.getItem(activeAnalysisStorageKey)
     } catch {
+      protectStorageKey(activeAnalysisStorageKey, 'Could not read the active analysis.')
       return null
     }
   })
   const [comparisonIds, setComparisonIds] = useState<string[]>(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(analysisComparisonStorageKey) ?? '[]')
-      return Array.isArray(saved) ? saved.filter((id): id is string => typeof id === 'string') : []
+      if (!Array.isArray(saved) || !saved.every((id: unknown) => typeof id === 'string')) {
+        throw new Error('Invalid comparison data.')
+      }
+      return saved as string[]
     } catch {
+      protectStorageKey(
+        analysisComparisonStorageKey,
+        'Could not read comparison data. Existing data was not overwritten.',
+      )
       return []
     }
   })
   const [dashboardOpen, setDashboardOpen] = useState(false)
   const [reportBuilderOpen, setReportBuilderOpen] = useState(false)
+  const [reportBuilderRequested, setReportBuilderRequested] = useState(false)
   const [macroDialogOpen, setMacroDialogOpen] = useState(false)
   const [decisionGuideOpen, setDecisionGuideOpen] = useState(false)
   const [macros, setMacros] = useState<MacroRecording[]>(loadMacros)
@@ -1631,6 +1711,7 @@ function App() {
   const [imrControlChartDialogOpen, setImrControlChartDialogOpen] = useState(false)
   const [graphDialogOpen, setGraphDialogOpen] = useState(false)
   const [qualityStudioOpen, setQualityStudioOpen] = useState(false)
+  const [qualityStudioRequested, setQualityStudioRequested] = useState(false)
   const [acceptanceSamplingDialogOpen, setAcceptanceSamplingDialogOpen] = useState(false)
   const [gageRrDialogOpen, setGageRrDialogOpen] = useState(false)
   const [gageStudyDialogOpen, setGageStudyDialogOpen] = useState(false)
@@ -1665,7 +1746,11 @@ function App() {
   const [powerDialogOpen, setPowerDialogOpen] = useState(false)
   const [flowchartEditorOpen, setFlowchartEditorOpen] = useState(false)
   const [innovationWorkbenchOpen, setInnovationWorkbenchOpen] = useState(false)
+  const [innovationWorkbenchRequested, setInnovationWorkbenchRequested] = useState(false)
   const [innovationPortfolioOpen, setInnovationPortfolioOpen] = useState(false)
+  const [innovationPortfolioRequested, setInnovationPortfolioRequested] = useState(false)
+  const [stickyBoardOpen, setStickyBoardOpen] = useState(false)
+  const [stickyBoardRequested, setStickyBoardRequested] = useState(false)
   const [flowchartInitialTemplate, setFlowchartInitialTemplate] =
     useState<CreativeTemplateKind | null>(null)
   const [sampleDataDialogOpen, setSampleDataDialogOpen] = useState(false)
@@ -1683,17 +1768,30 @@ function App() {
   const [commandQuery, setCommandQuery] = useState('')
   const [commandIndex, setCommandIndex] = useState(0)
   const [appDialog, setAppDialog] = useState<'settings' | 'about' | 'analysis' | null>(null)
+  const [localBackupOpen, setLocalBackupOpen] = useState(false)
   const [toast, setToast] = useState('')
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
-    const savedTheme =
-      localStorage.getItem('meanstat-theme') ??
-      localStorage.getItem('statlab-theme') ??
-      localStorage.getItem('moreanalys-theme')
-    return savedTheme === 'dark' ? 'dark' : 'light'
+    try {
+      const savedTheme =
+        localStorage.getItem('meanstat-theme') ??
+        localStorage.getItem('statlab-theme') ??
+        localStorage.getItem('moreanalys-theme')
+      return savedTheme === 'dark' ? 'dark' : 'light'
+    } catch {
+      protectStorageKey('meanstat-theme', 'Could not read the local theme.')
+      return 'light'
+    }
   })
   const [savedAt, setSavedAt] = useState<Date | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [workbookReady, setWorkbookReady] = useState(false)
+  const [workbookLoadFailed, setWorkbookLoadFailed] = useState(false)
+  const [workbookSaveState, setWorkbookSaveState] = useState<
+    'loading' | 'saving' | 'saved' | 'error'
+  >('loading')
+  const restoreInProgressRef = useRef(false)
+  const saveRevisionRef = useRef(0)
+  const pendingWorkbookSaveRef = useRef(false)
   const [isDeletingProject, setIsDeletingProject] = useState(false)
   const suppressNextAutosaveRef = useRef(false)
   const analysisRequestRef = useRef(0)
@@ -1727,8 +1825,13 @@ function App() {
       actions: macroRecording,
     }
     const next = [...macros, macro]
+    try {
+      saveMacros(next)
+    } catch {
+      setToast('Could not save the macro locally.')
+      return
+    }
     setMacros(next)
-    saveMacros(next)
     setMacroRecording([])
     setIsRecordingMacro(false)
     setToast(`Macro saved: ${name}`)
@@ -1817,6 +1920,19 @@ function App() {
         const panel = document.getElementById('session')
         if (panel && window.innerWidth <= 1120) {
           panel.scrollIntoView({ behavior: 'smooth', block: 'start' })
+        }
+      }, 220)
+    } else {
+      window.setTimeout(() => {
+        const panel = document.getElementById('session')
+        if (panel && window.innerWidth <= 700) {
+          panel.focus({ preventScroll: true })
+          panel.scrollIntoView({
+            behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
+              ? 'instant'
+              : 'smooth',
+            block: 'start',
+          })
         }
       }, 220)
     }
@@ -1910,10 +2026,11 @@ function App() {
     const sources: DashboardGraphSource[] = []
     sessionHistory.forEach(({ id, result }) => {
       graphsForSession(result, language).forEach((graph, index) => {
+        const displayedGraph = language === 'sv' ? graph : englishLegacyGraph(graph)
         sources.push({
           id: `${id}:${index}`,
-          label: `${result.title} · ${graph.title}`,
-          graph,
+          label: `${sessionTitle(result)} · ${displayedGraph.title}`,
+          graph: displayedGraph,
         })
       })
     })
@@ -1942,36 +2059,20 @@ function App() {
   }, [activeSessionId, sessionHistory])
 
   useEffect(() => {
-    try {
-      if (activeSessionId) localStorage.setItem(activeAnalysisStorageKey, activeSessionId)
-      else localStorage.removeItem(activeAnalysisStorageKey)
-    } catch {
-      return
-    }
+    if (activeSessionId) writeLocalStorage(activeAnalysisStorageKey, activeSessionId)
+    else removeLocalStorage(activeAnalysisStorageKey)
   }, [activeSessionId])
 
   useEffect(() => {
-    try {
-      localStorage.setItem(analysisComparisonStorageKey, JSON.stringify(comparisonIds))
-    } catch {
-      return
-    }
+    writeLocalStorage(analysisComparisonStorageKey, JSON.stringify(comparisonIds))
   }, [comparisonIds])
 
   useEffect(() => {
-    try {
-      localStorage.setItem(analysisHistoryStorageKey, JSON.stringify(sessionHistory))
-    } catch {
-      return
-    }
+    writeLocalStorage(analysisHistoryStorageKey, JSON.stringify(sessionHistory))
   }, [sessionHistory])
 
   useEffect(() => {
-    try {
-      localStorage.setItem(dashboardStorageKey, JSON.stringify(dashboardBlocks))
-    } catch {
-      return
-    }
+    writeLocalStorage(dashboardStorageKey, JSON.stringify(dashboardBlocks))
   }, [dashboardBlocks])
 
   const virtualizer = useVirtualizer({
@@ -2039,16 +2140,16 @@ function App() {
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme
-    localStorage.setItem('meanstat-theme', theme)
+    writeLocalStorage('meanstat-theme', theme)
   }, [theme])
 
   useEffect(() => {
-    localStorage.setItem('meanstat-language', 'en')
+    writeLocalStorage('meanstat-language', 'en')
     void i18n.changeLanguage('en')
   }, [])
 
   useEffect(() => {
-    localStorage.setItem('meanstat-project-name', projectName)
+    writeLocalStorage('meanstat-project-name', projectName)
   }, [projectName])
 
   useEffect(() => {
@@ -2056,12 +2157,18 @@ function App() {
     void loadAutosave()
       .then((saved) => {
         if (!active) return
-        if (saved) replaceWorkbook(saved)
+        if (saved) {
+          suppressNextAutosaveRef.current = true
+          replaceWorkbook(saved)
+        }
+        setWorkbookSaveState(saved ? 'saved' : 'saving')
         setWorkbookReady(true)
       })
       .catch(() => {
         if (active) {
           setSaveError('Local workbook could not be restored. Browser storage may be unavailable.')
+          setWorkbookLoadFailed(true)
+          setWorkbookSaveState('error')
           setWorkbookReady(true)
         }
       })
@@ -2071,32 +2178,63 @@ function App() {
   }, [replaceWorkbook])
 
   useEffect(() => {
-    if (!workbookReady || isDeletingProject) return
+    if (!workbookReady || workbookLoadFailed || isDeletingProject) return
     if (suppressNextAutosaveRef.current) {
       suppressNextAutosaveRef.current = false
       return
     }
+    const revision = ++saveRevisionRef.current
+    pendingWorkbookSaveRef.current = true
+    setWorkbookSaveState('saving')
     const timer = window.setTimeout(() => {
+      if (restoreInProgressRef.current) return
       const state = useWorkbookStore.getState()
       void saveAutosave(workbookDocument(state))
         .then(() => {
+          if (revision !== saveRevisionRef.current) return
+          pendingWorkbookSaveRef.current = false
           setSavedAt(new Date())
           setSaveError(null)
+          setWorkbookSaveState('saved')
         })
-        .catch(() =>
+        .catch((error: unknown) => {
+          if (revision !== saveRevisionRef.current) return
           setSaveError(
-            'Autosave could not be written. Check browser storage permissions or quota.',
-          ),
-        )
+            error instanceof AutosaveConflictError
+              ? error.message
+              : 'Autosave could not be written. Check browser storage permissions or quota.',
+          )
+          setWorkbookSaveState('error')
+        })
     }, 700)
     return () => window.clearTimeout(timer)
-  }, [activeSheetId, columns, isDeletingProject, rows, workbookReady, worksheets])
+  }, [
+    activeSheetId,
+    columns,
+    isDeletingProject,
+    rows,
+    workbookReady,
+    workbookLoadFailed,
+    worksheets,
+  ])
 
   useEffect(() => {
-    if (!workbookReady) return
+    if (!workbookReady || workbookLoadFailed) return
     const flushAutosave = () => {
-      if (suppressNextAutosaveRef.current) return
-      void saveAutosave(workbookDocument(useWorkbookStore.getState())).catch(() => undefined)
+      if (
+        suppressNextAutosaveRef.current ||
+        restoreInProgressRef.current ||
+        !pendingWorkbookSaveRef.current
+      )
+        return
+      void saveAutosave(workbookDocument(useWorkbookStore.getState())).catch((error: unknown) => {
+        setSaveError(
+          error instanceof AutosaveConflictError
+            ? error.message
+            : 'Autosave could not be written. Check browser storage permissions or quota.',
+        )
+        setWorkbookSaveState('error')
+      })
     }
     window.addEventListener('pagehide', flushAutosave)
     window.addEventListener('beforeunload', flushAutosave)
@@ -2104,7 +2242,24 @@ function App() {
       window.removeEventListener('pagehide', flushAutosave)
       window.removeEventListener('beforeunload', flushAutosave)
     }
-  }, [workbookReady])
+  }, [workbookReady, workbookLoadFailed])
+
+  useEffect(() => {
+    const warnUnsaved = (event: BeforeUnloadEvent) => {
+      if (restoreInProgressRef.current) return
+      if (
+        saveError ||
+        hasDraft ||
+        pendingWorkbookSaveRef.current ||
+        Object.keys(storageFailures()).length > 0
+      ) {
+        event.preventDefault()
+        event.returnValue = ''
+      }
+    }
+    window.addEventListener('beforeunload', warnUnsaved)
+    return () => window.removeEventListener('beforeunload', warnUnsaved)
+  }, [saveError, hasDraft])
 
   useEffect(() => {
     if (!menuOpen) return
@@ -2228,13 +2383,13 @@ function App() {
     try {
       const summary = await statsWorker.describe(values)
       setSession({
-        title: 'Beskrivande statistik',
+        title: 'Descriptive statistics',
         columnName: column.name,
         summary,
         createdAt: new Date(),
       })
     } catch (error) {
-      setToast(error instanceof Error ? error.message : 'Analysen kunde inte genomföras.')
+      setToast(error instanceof Error ? error.message : 'The analysis could not be completed.')
     }
   }
 
@@ -2438,9 +2593,9 @@ function App() {
         name,
         result.values.map((value) => (value === null ? '' : String(value))),
       )
-      setToast(`${name} lagrad i ${newColumnId}.`)
+      setToast(`${name} saved in ${newColumnId}.`)
     } catch (error) {
-      setToast(error instanceof Error ? error.message : 'Kolumnen kunde inte standardiseras.')
+      setToast(error instanceof Error ? error.message : 'The column could not be standardized.')
     }
   }
 
@@ -2473,14 +2628,14 @@ function App() {
         statsWorker.describe(values),
       ])
       setSession({
-        title: '1-urvals t-test',
+        title: 'One-sample t-test',
         columnName: column.name,
         summary,
         oneSampleT: result,
         createdAt: new Date(),
       })
     } catch (error) {
-      setToast(error instanceof Error ? error.message : 'T-testet kunde inte genomföras.')
+      setToast(error instanceof Error ? error.message : 'The t-test could not be completed.')
     }
   }
 
@@ -2505,14 +2660,14 @@ function App() {
         statsWorker.describe(values),
       ])
       setSession({
-        title: '1-urvals Z-test',
+        title: 'One-sample Z-test',
         columnName: column.name,
         summary,
         oneSampleZ: result,
         createdAt: new Date(),
       })
     } catch (error) {
-      setToast(error instanceof Error ? error.message : 'Z-testet kunde inte genomföras.')
+      setToast(error instanceof Error ? error.message : 'The Z-test could not be completed.')
     }
   }
 
@@ -2544,14 +2699,14 @@ function App() {
         statsWorker.describe(values1),
       ])
       setSession({
-        title: '2-urvals Z-test',
+        title: 'Two-sample Z-test',
         columnName: `${column1.name} − ${column2.name}`,
         summary,
         twoSampleZ: result,
         createdAt: new Date(),
       })
     } catch (error) {
-      setToast(error instanceof Error ? error.message : 'Z-testet kunde inte genomföras.')
+      setToast(error instanceof Error ? error.message : 'The Z-test could not be completed.')
     }
   }
 
@@ -2598,14 +2753,16 @@ function App() {
         statsWorker.describe(values),
       ])
       setSession({
-        title: 'Kolmogorov-Smirnov mot normal',
+        title: 'Kolmogorov-Smirnov normality test',
         columnName: column.name,
         summary,
         normalKS: result,
         createdAt: new Date(),
       })
     } catch (error) {
-      setToast(error instanceof Error ? error.message : 'Normalitetstestet kunde inte genomföras.')
+      setToast(
+        error instanceof Error ? error.message : 'The normality test could not be completed.',
+      )
     }
   }
 
@@ -2633,7 +2790,9 @@ function App() {
       })
     } catch (error) {
       setToast(
-        error instanceof Error ? error.message : 'Anderson-Darling-testet kunde inte genomföras.',
+        error instanceof Error
+          ? error.message
+          : 'The Anderson-Darling test could not be completed.',
       )
     }
   }
@@ -2769,7 +2928,7 @@ function App() {
       })
     } catch (error) {
       setToast(
-        error instanceof Error ? error.message : 'Kapabilitetsanalysen kunde inte genomföras.',
+        error instanceof Error ? error.message : 'The capability analysis could not be completed.',
       )
     }
   }
@@ -2787,13 +2946,13 @@ function App() {
     try {
       const result = await statsWorker.imrControlChart(values, ruleSet)
       setSession({
-        title: 'I-MR-styrdiagram',
+        title: 'I-MR control chart',
         columnName: column.name,
         imrControlChart: result,
         createdAt: new Date(),
       })
     } catch (error) {
-      setToast(error instanceof Error ? error.message : 'I-MR-diagrammet kunde inte beräknas.')
+      setToast(error instanceof Error ? error.message : 'The I-MR chart could not be calculated.')
     }
   }
 
@@ -2837,7 +2996,9 @@ function App() {
           createdAt: new Date(),
         })
       } catch (error) {
-        setToast(error instanceof Error ? error.message : 'Expanded Gage R&R kunde inte beräknas.')
+        setToast(
+          error instanceof Error ? error.message : 'Expanded Gage R&R could not be calculated.',
+        )
       }
       return
     }
@@ -2893,7 +3054,7 @@ function App() {
         createdAt: new Date(),
       })
     } catch (error) {
-      setToast(error instanceof Error ? error.message : 'Gage R&R kunde inte beräknas.')
+      setToast(error instanceof Error ? error.message : 'Gage R&R could not be calculated.')
     }
   }
 
@@ -3108,13 +3269,15 @@ function App() {
     try {
       const result = await statsWorker.subgroupControlChart(groups, measurements, kind)
       setSession({
-        title: kind === 'xbar-r' ? 'Xbar-R-styrdiagram' : 'Xbar-S-styrdiagram',
+        title: kind === 'xbar-r' ? 'Xbar-R control chart' : 'Xbar-S control chart',
         columnName: `${measurementColumn.name} · ${groupColumn.name}`,
         subgroupControlChart: result,
         createdAt: new Date(),
       })
     } catch (error) {
-      setToast(error instanceof Error ? error.message : 'Subgroupdiagrammet kunde inte beräknas.')
+      setToast(
+        error instanceof Error ? error.message : 'The subgroup chart could not be calculated.',
+      )
     }
   }
 
@@ -3200,12 +3363,12 @@ function App() {
       }
 
       const chartLabels: Record<AttributeControlChartKind, string> = {
-        p: 'P-diagram',
-        pPrime: 'P′-diagram (Laney)',
-        np: 'NP-diagram',
-        c: 'C-diagram',
-        u: 'U-diagram',
-        uPrime: 'U′-diagram (Laney)',
+        p: 'P chart',
+        pPrime: 'P′ chart (Laney)',
+        np: 'NP chart',
+        c: 'C chart',
+        u: 'U chart',
+        uPrime: 'U′ chart (Laney)',
       }
       const title =
         advancedControlChart.kind === 'attribute'
@@ -3222,7 +3385,9 @@ function App() {
         createdAt: new Date(),
       })
     } catch (error) {
-      setToast(error instanceof Error ? error.message : 'Styrdiagrammet kunde inte beräknas.')
+      setToast(
+        error instanceof Error ? error.message : 'The control chart could not be calculated.',
+      )
     }
   }
 
@@ -3284,7 +3449,7 @@ function App() {
         })
       }
     } catch (error) {
-      setToast(error instanceof Error ? error.message : 'Diagrammet kunde inte skapas.')
+      setToast(error instanceof Error ? error.message : 'The chart could not be created.')
     }
   }
 
@@ -3316,7 +3481,9 @@ function App() {
         createdAt: new Date(),
       })
     } catch (error) {
-      setToast(error instanceof Error ? error.message : 'Chi-två-testet kunde inte genomföras.')
+      setToast(
+        error instanceof Error ? error.message : 'The chi-square test could not be completed.',
+      )
     }
   }
 
@@ -3338,15 +3505,15 @@ function App() {
       setSession({
         title:
           result.probabilitySource === 'equal'
-            ? 'Chi-två goodness-of-fit (lika andelar)'
-            : 'Chi-två goodness-of-fit (angivna sannolikheter)',
+            ? 'Chi-square goodness-of-fit (equal proportions)'
+            : 'Chi-square goodness-of-fit (specified probabilities)',
         columnName: column.name,
         chiSquareGoodnessOfFit: result,
         createdAt: new Date(),
       })
     } catch (error) {
       setToast(
-        error instanceof Error ? error.message : 'Goodness-of-fit-testet kunde inte genomföras.',
+        error instanceof Error ? error.message : 'The goodness-of-fit test could not be completed.',
       )
     }
   }
@@ -3373,15 +3540,17 @@ function App() {
       setSession({
         title:
           specifiedRate === null
-            ? 'Poisson goodness-of-fit (λ skattad)'
-            : 'Poisson goodness-of-fit (λ specificerad)',
+            ? 'Poisson goodness-of-fit (estimated λ)'
+            : 'Poisson goodness-of-fit (specified λ)',
         columnName: column.name,
         summary,
         poissonGoodnessOfFit: result,
         createdAt: new Date(),
       })
     } catch (error) {
-      setToast(error instanceof Error ? error.message : 'Poisson goodness-of-fit kunde inte köras.')
+      setToast(
+        error instanceof Error ? error.message : 'Poisson goodness-of-fit could not be completed.',
+      )
     }
   }
 
@@ -3398,13 +3567,13 @@ function App() {
         rows.map((row) => row[column2.id] ?? null),
       )
       setSession({
-        title: 'Fishers exakta test',
+        title: "Fisher's exact test",
         columnName: `${column1.name} · ${column2.name}`,
         fisherExact: result,
         createdAt: new Date(),
       })
     } catch (error) {
-      setToast(error instanceof Error ? error.message : 'Fishers test kunde inte genomföras.')
+      setToast(error instanceof Error ? error.message : 'Fisher exact test could not be completed.')
     }
   }
 
@@ -3434,14 +3603,14 @@ function App() {
         statsWorker.describe(values1),
       ])
       setSession({
-        title: '2-urvals t-test (Welch)',
+        title: 'Two-sample t-test (Welch)',
         columnName: `${column1.name} − ${column2.name}`,
         summary,
         twoSampleT: result,
         createdAt: new Date(),
       })
     } catch (error) {
-      setToast(error instanceof Error ? error.message : 'T-testet kunde inte genomföras.')
+      setToast(error instanceof Error ? error.message : 'The t-test could not be completed.')
     }
   }
 
@@ -3471,16 +3640,14 @@ function App() {
         statsWorker.describe(values1),
       ])
       setSession({
-        title: 'Parat t-test',
+        title: 'Paired t-test',
         columnName: `${column1.name} − ${column2.name}`,
         summary,
         pairedT: result,
         createdAt: new Date(),
       })
     } catch (error) {
-      setToast(
-        error instanceof Error ? error.message : 'Det parade t-testet kunde inte genomföras.',
-      )
+      setToast(error instanceof Error ? error.message : 'The paired t-test could not be completed.')
     }
   }
 
@@ -3572,7 +3739,9 @@ function App() {
         createdAt: new Date(),
       })
     } catch (error) {
-      setToast(error instanceof Error ? error.message : 'Proportionstestet kunde inte genomföras.')
+      setToast(
+        error instanceof Error ? error.message : 'The proportion test could not be completed.',
+      )
     }
   }
 
@@ -3604,7 +3773,9 @@ function App() {
         createdAt: new Date(),
       })
     } catch (error) {
-      setToast(error instanceof Error ? error.message : 'Proportionstestet kunde inte genomföras.')
+      setToast(
+        error instanceof Error ? error.message : 'The proportion test could not be completed.',
+      )
     }
   }
 
@@ -3629,7 +3800,7 @@ function App() {
         statsWorker.describe(values1),
       ])
       setSession({
-        title: 'Korrelation och kovarians',
+        title: 'Correlation and covariance',
         columnName: `${column1.name} · ${column2.name}`,
         summary,
         correlation: result,
@@ -3637,7 +3808,7 @@ function App() {
       })
     } catch (error) {
       setToast(
-        error instanceof Error ? error.message : 'Korrelationsanalysen kunde inte genomföras.',
+        error instanceof Error ? error.message : 'The correlation analysis could not be completed.',
       )
     }
   }
@@ -3663,14 +3834,14 @@ function App() {
         statsWorker.describe(counts),
       ])
       setSession({
-        title: '1-urvals Poisson-hastighet',
+        title: 'One-sample Poisson rate',
         columnName: column.name,
         summary,
         oneSamplePoissonRate: result,
         createdAt: new Date(),
       })
     } catch (error) {
-      setToast(error instanceof Error ? error.message : 'Poisson-testet kunde inte genomföras.')
+      setToast(error instanceof Error ? error.message : 'The Poisson test could not be completed.')
     }
   }
 
@@ -3707,14 +3878,14 @@ function App() {
         statsWorker.describe(counts1),
       ])
       setSession({
-        title: '2-urvals Poisson-hastighet',
+        title: 'Two-sample Poisson rate',
         columnName: `${column1.name} − ${column2.name}`,
         summary,
         twoSamplePoissonRate: result,
         createdAt: new Date(),
       })
     } catch (error) {
-      setToast(error instanceof Error ? error.message : 'Poisson-testet kunde inte genomföras.')
+      setToast(error instanceof Error ? error.message : 'The Poisson test could not be completed.')
     }
   }
 
@@ -3746,7 +3917,9 @@ function App() {
         createdAt: new Date(),
       })
     } catch (error) {
-      setToast(error instanceof Error ? error.message : 'Variansjämförelsen kunde inte genomföras.')
+      setToast(
+        error instanceof Error ? error.message : 'The variance comparison could not be completed.',
+      )
     }
   }
 
@@ -4547,7 +4720,7 @@ function App() {
           return
         }
         const design = request.fractionLevel
-          ? createFractionalFactorial(
+          ? await statsWorker.createFractionalFactorial(
               request.factors,
               request.fractionLevel,
               request.randomize,
@@ -4563,24 +4736,55 @@ function App() {
         const runCount = 'totalRuns' in design ? design.totalRuns : design.standardRuns
         createWorksheet('DOE')
         replaceData(design.columns, design.rows)
+        if ('resolution' in design) {
+          setSession({
+            title: 'Fractional factorial design',
+            columnName: `${design.factorCount} factors`,
+            fractionalDoe: {
+              factorCount: design.factorCount,
+              fractionLevel: design.fractionLevel,
+              standardRuns: design.standardRuns,
+              resolution: design.resolution,
+              generators: design.generators,
+              definingRelation: design.definingRelation,
+              aliases: design.aliases,
+            },
+            createdAt: new Date(),
+          })
+        }
         setToast(
           `DOE worksheet created with ${runCount} runs and ${request.factors.length} factors.`,
         )
         return
       }
-      const result = await statsWorker.analyzeTwoLevelFactorial(
-        rows,
-        columns,
-        request.responseColumnId,
-        request.factorColumnIds,
-        request.alpha,
-      )
-      setSession({
-        title: language === 'sv' ? '2-nivåers faktorförsök' : 'Two-level factorial DOE',
-        columnName: result.responseName,
-        twoLevelFactorial: result,
-        createdAt: new Date(),
-      })
+      if (request.kind === 'analyze-fractional') {
+        const result = await statsWorker.analyzeFractionalFactorial(
+          rows,
+          columns,
+          request.responseColumnId,
+          request.factorColumnIds,
+        )
+        setSession({
+          title: language === 'sv' ? 'Fraktionell DOE-screening' : 'Fractional DOE screening',
+          columnName: result.responseName,
+          fractionalDoeAnalysis: result,
+          createdAt: new Date(),
+        })
+      } else {
+        const result = await statsWorker.analyzeTwoLevelFactorial(
+          rows,
+          columns,
+          request.responseColumnId,
+          request.factorColumnIds,
+          request.alpha,
+        )
+        setSession({
+          title: language === 'sv' ? '2-nivåers faktorförsök' : 'Two-level factorial DOE',
+          columnName: result.responseName,
+          twoLevelFactorial: result,
+          createdAt: new Date(),
+        })
+      }
     } catch (error) {
       setToast(error instanceof Error ? error.message : 'DOE analysis could not be completed.')
     }
@@ -4599,8 +4803,14 @@ function App() {
       setProjectName('New project')
       setSavedAt(null)
       setToast(t('projectDeleted'))
-    } catch {
-      setToast(t('projectDeleteFailed'))
+    } catch (error) {
+      if (error instanceof AutosaveConflictError) {
+        setSaveError(error.message)
+        setWorkbookSaveState('error')
+        setToast(error.message)
+      } else {
+        setToast(t('projectDeleteFailed'))
+      }
     } finally {
       setIsDeletingProject(false)
     }
@@ -4656,7 +4866,7 @@ function App() {
         )
       }
     } else if (action === 'replaceMissing' && activeColumn) {
-      const replacement = window.prompt(`Ersätt saknade värden i ${activeColumn.name} med:`, '0')
+      const replacement = window.prompt(`Replace missing values in ${activeColumn.name} with:`, '0')
       if (replacement !== null) replaceMissing(activeColumn.id, replacement)
     } else if (action === 'dataOperations') setDataOperationsDialogOpen(true)
     else if (action === 'missingData') setMissingDataDialogOpen(true)
@@ -4694,8 +4904,10 @@ function App() {
     else if (action === 'imrControlChart') setImrControlChartDialogOpen(true)
     else if (action === 'chartBuilder') setGraphDialogOpen(true)
     else if (action === 'dashboard') setDashboardOpen(true)
-    else if (action === 'qualityStudio') setQualityStudioOpen(true)
-    else if (action === 'acceptanceSampling') setAcceptanceSamplingDialogOpen(true)
+    else if (action === 'qualityStudio') {
+      setQualityStudioRequested(true)
+      setQualityStudioOpen(true)
+    } else if (action === 'acceptanceSampling') setAcceptanceSamplingDialogOpen(true)
     else if (action === 'gageRr') setGageRrDialogOpen(true)
     else if (action === 'gageStudy') setGageStudyDialogOpen(true)
     else if (action === 'subgroupControlChart') setSubgroupControlChartDialogOpen(true)
@@ -4726,9 +4938,16 @@ function App() {
     else if (action === 'coxRegression') setCoxRegressionDialogOpen(true)
     else if (action === 'timeSeriesAnalysis') setTimeSeriesDialogOpen(true)
     else if (action === 'powerSampleSize') setPowerDialogOpen(true)
-    else if (action === 'innovationPortfolio') setInnovationPortfolioOpen(true)
-    else if (action === 'innovationWorkbench') setInnovationWorkbenchOpen(true)
-    else if (action === 'flowchartEditor') {
+    else if (action === 'innovationPortfolio') {
+      setInnovationPortfolioRequested(true)
+      setInnovationPortfolioOpen(true)
+    } else if (action === 'innovationWorkbench') {
+      setInnovationWorkbenchRequested(true)
+      setInnovationWorkbenchOpen(true)
+    } else if (action === 'stickyBoard') {
+      setStickyBoardRequested(true)
+      setStickyBoardOpen(true)
+    } else if (action === 'flowchartEditor') {
       setFlowchartInitialTemplate(null)
       setFlowchartEditorOpen(true)
     } else if (
@@ -4758,7 +4977,7 @@ function App() {
       setFlowchartEditorOpen(true)
     } else if (action === 'nonparametricTests') setNonparametricDialogOpen(true)
     else if (action === 'resamplingTests') setResamplingDialogOpen(true)
-    else setToast(`${action}: inte tillgängligt.`)
+    else setToast(`${action}: not available.`)
   }
 
   function exportCsv() {
@@ -4930,6 +5149,7 @@ function App() {
     const importRequestId = ++fileImportRequestRef.current
     try {
       let data: unknown[][]
+      let singleColumnWarning = false
       if (/\.xlsx?$/i.test(file.name)) {
         if (file.size > 25 * 1024 * 1024) {
           throw new Error('Excel files must be smaller than 25 MB.')
@@ -4941,7 +5161,12 @@ function App() {
       } else {
         const text = await file.text()
         const parsed = Papa.parse<unknown[]>(text, { skipEmptyLines: true })
-        if (parsed.errors.length) throw new Error(parsed.errors[0].message)
+        const isSingleColumn = parsed.data.every((row) => row.length === 1)
+        const parseError = parsed.errors.find(
+          (error) => error.code !== 'UndetectableDelimiter' || !isSingleColumn,
+        )
+        if (parseError) throw new Error(parseError.message)
+        singleColumnWarning = parsed.errors.some((error) => error.code === 'UndetectableDelimiter')
         data = parsed.data
       }
       if (importRequestId !== fileImportRequestRef.current) return
@@ -4951,7 +5176,9 @@ function App() {
       setTargetColumn(
         parsed.columns.find((column) => column.type === 'numeric')?.id ?? parsed.columns[0].id,
       )
-      setToast(`${file.name}: ${parsed.rows.length} rows imported.`)
+      setToast(
+        `${file.name}: ${parsed.rows.length} rows imported.${singleColumnWarning ? ' No delimiter was detected; imported as one column. Check the worksheet.' : ''}`,
+      )
     } catch (error) {
       setToast(error instanceof Error ? error.message : 'The file could not be read.')
     }
@@ -4966,17 +5193,20 @@ function App() {
       if (isWorkbookDocument(value)) replaceWorkbook(value)
       else if (isWorkbookSnapshot(value)) replaceWorkbook(value)
       else throw new Error('Invalid project file format.')
+      setWorkbookLoadFailed(false)
+      setSaveError(null)
       setSession(null)
       setFilterQuery('')
       setProjectName(file.name.replace(/\.(meanstat|statlab|json)$/i, ''))
       setHasEnteredWorkspace(true)
       setToast(`Opened ${file.name}.`)
     } catch (error) {
-      setToast(error instanceof Error ? error.message : 'Projektet kunde inte öppnas.')
+      setToast(error instanceof Error ? error.message : 'The project could not be opened.')
     }
   }
 
   function handlePaste(event: ClipboardEvent<HTMLDivElement>) {
+    if (event.target instanceof HTMLInputElement && !event.target.matches('.cell-input')) return
     const text = event.clipboardData.getData('text/plain')
     if (!text.includes('\t') && !text.includes('\n')) return
     event.preventDefault()
@@ -4986,9 +5216,7 @@ function App() {
       .split('\n')
       .map((line) => line.split('\t'))
     pasteCells(activeCell.row, activeCell.column, values)
-    setToast(
-      `${values.length} rad${values.length === 1 ? '' : 'er'} inklistrad${values.length === 1 ? '' : 'e'}.`,
-    )
+    setToast(`${values.length} row${values.length === 1 ? '' : 's'} pasted.`)
   }
 
   function activateCell(row: number, column: number, extend: boolean) {
@@ -5018,6 +5246,7 @@ function App() {
     const rowCount = selectedBounds.lastRow - selectedBounds.firstRow + 1
     const columnCount = selectedBounds.lastColumn - selectedBounds.firstColumn + 1
     const target = event.target
+    if (target instanceof HTMLInputElement && !target.matches('.cell-input')) return
     if (
       rowCount * columnCount <= 1 &&
       target instanceof HTMLInputElement &&
@@ -5036,6 +5265,7 @@ function App() {
     const rowCount = selectedBounds.lastRow - selectedBounds.firstRow + 1
     const columnCount = selectedBounds.lastColumn - selectedBounds.firstColumn + 1
     const target = event.target
+    if (target instanceof HTMLInputElement && !target.matches('.cell-input')) return
     if (
       rowCount * columnCount <= 1 &&
       target instanceof HTMLInputElement &&
@@ -5064,35 +5294,35 @@ function App() {
     const testResult = session.equivalence
       ? `\nMode: ${session.equivalence.mode}\nDifference: ${formatValue(session.equivalence.difference)}\nEquivalence bounds: [${formatValue(session.equivalence.lowerEquivalenceBound)}, ${formatValue(session.equivalence.upperEquivalenceBound)}]\nLargest TOST p-value: ${formatPValue(session.equivalence.pValue, language)}\nEquivalent: ${session.equivalence.equivalent ? 'Yes' : 'No'}`
       : session.oneSampleT
-        ? `\nt(${session.oneSampleT.degreesOfFreedom}): ${formatValue(session.oneSampleT.statistic)}\ndf: ${session.oneSampleT.degreesOfFreedom}\np-value: ${formatPValue(session.oneSampleT.pValue, language)}\nKI: [${formatValue(session.oneSampleT.confidenceInterval[0])}, ${formatValue(session.oneSampleT.confidenceInterval[1])}]`
+        ? `\nt(${session.oneSampleT.degreesOfFreedom}): ${formatValue(session.oneSampleT.statistic)}\ndf: ${session.oneSampleT.degreesOfFreedom}\np-value: ${formatPValue(session.oneSampleT.pValue, language)}\nCI: [${formatValue(session.oneSampleT.confidenceInterval[0])}, ${formatValue(session.oneSampleT.confidenceInterval[1])}]`
         : session.oneSampleZ
-          ? `\nz: ${formatValue(session.oneSampleZ.statistic)}\nσ: ${formatValue(session.oneSampleZ.knownStandardDeviation)}\np-value: ${formatPValue(session.oneSampleZ.pValue, language)}\nKI: [${formatValue(session.oneSampleZ.confidenceInterval[0])}, ${formatValue(session.oneSampleZ.confidenceInterval[1])}]`
+          ? `\nz: ${formatValue(session.oneSampleZ.statistic)}\nσ: ${formatValue(session.oneSampleZ.knownStandardDeviation)}\np-value: ${formatPValue(session.oneSampleZ.pValue, language)}\nCI: [${formatValue(session.oneSampleZ.confidenceInterval[0])}, ${formatValue(session.oneSampleZ.confidenceInterval[1])}]`
           : session.twoSampleZ
-            ? `\nz: ${formatValue(session.twoSampleZ.statistic)}\nMean difference: ${formatValue(session.twoSampleZ.difference)}\nσ₁ / σ₂: ${formatValue(session.twoSampleZ.knownStandardDeviation1)} / ${formatValue(session.twoSampleZ.knownStandardDeviation2)}\np-value: ${formatPValue(session.twoSampleZ.pValue, language)}\nKI: [${formatValue(session.twoSampleZ.confidenceInterval[0])}, ${formatValue(session.twoSampleZ.confidenceInterval[1])}]`
+            ? `\nz: ${formatValue(session.twoSampleZ.statistic)}\nMean difference: ${formatValue(session.twoSampleZ.difference)}\nσ₁ / σ₂: ${formatValue(session.twoSampleZ.knownStandardDeviation1)} / ${formatValue(session.twoSampleZ.knownStandardDeviation2)}\np-value: ${formatPValue(session.twoSampleZ.pValue, language)}\nCI: [${formatValue(session.twoSampleZ.confidenceInterval[0])}, ${formatValue(session.twoSampleZ.confidenceInterval[1])}]`
             : session.twoSampleT
-              ? `\nt(${formatValue(session.twoSampleT.degreesOfFreedom)}): ${formatValue(session.twoSampleT.statistic)}\nMean difference: ${formatValue(session.twoSampleT.difference)}\np-value: ${formatPValue(session.twoSampleT.pValue, language)}\nKI: [${formatValue(session.twoSampleT.confidenceInterval[0])}, ${formatValue(session.twoSampleT.confidenceInterval[1])}]`
+              ? `\nt(${formatValue(session.twoSampleT.degreesOfFreedom)}): ${formatValue(session.twoSampleT.statistic)}\nMean difference: ${formatValue(session.twoSampleT.difference)}\np-value: ${formatPValue(session.twoSampleT.pValue, language)}\nCI: [${formatValue(session.twoSampleT.confidenceInterval[0])}, ${formatValue(session.twoSampleT.confidenceInterval[1])}]`
               : session.pairedT
-                ? `\nt(${session.pairedT.degreesOfFreedom}): ${formatValue(session.pairedT.statistic)}\nPair count: ${session.pairedT.pairCount}\nMean difference: ${formatValue(session.pairedT.meanDifference)}\np-value: ${formatPValue(session.pairedT.pValue, language)}\nKI: [${formatValue(session.pairedT.confidenceInterval[0])}, ${formatValue(session.pairedT.confidenceInterval[1])}]`
+                ? `\nt(${session.pairedT.degreesOfFreedom}): ${formatValue(session.pairedT.statistic)}\nPair count: ${session.pairedT.pairCount}\nMean difference: ${formatValue(session.pairedT.meanDifference)}\np-value: ${formatPValue(session.pairedT.pValue, language)}\nCI: [${formatValue(session.pairedT.confidenceInterval[0])}, ${formatValue(session.pairedT.confidenceInterval[1])}]`
                 : session.oneProportion
-                  ? `\nz: ${formatValue(session.oneProportion.statistic)}\nProportion: ${formatValue(session.oneProportion.observedProportion)}\np-value: ${formatPValue(session.oneProportion.pValue, language)}\nKI: [${formatValue(session.oneProportion.confidenceInterval[0])}, ${formatValue(session.oneProportion.confidenceInterval[1])}]`
+                  ? `\nz: ${formatValue(session.oneProportion.statistic)}\nProportion: ${formatValue(session.oneProportion.observedProportion)}\np-value: ${formatPValue(session.oneProportion.pValue, language)}\nCI: [${formatValue(session.oneProportion.confidenceInterval[0])}, ${formatValue(session.oneProportion.confidenceInterval[1])}]`
                   : session.twoProportions
-                    ? `\nz: ${formatValue(session.twoProportions.statistic)}\nProportionsskillnad: ${formatValue(session.twoProportions.difference)}\np-value: ${formatPValue(session.twoProportions.pValue, language)}\nKI: [${formatValue(session.twoProportions.confidenceInterval[0])}, ${formatValue(session.twoProportions.confidenceInterval[1])}]`
+                    ? `\nz: ${formatValue(session.twoProportions.statistic)}\nDifference in proportions: ${formatValue(session.twoProportions.difference)}\np-value: ${formatPValue(session.twoProportions.pValue, language)}\nCI: [${formatValue(session.twoProportions.confidenceInterval[0])}, ${formatValue(session.twoProportions.confidenceInterval[1])}]`
                     : session.correlation
-                      ? `\nr: ${formatValue(session.correlation.correlation)}\nCovariance: ${formatValue(session.correlation.covariance)}\nt: ${formatValue(session.correlation.statistic)}\np-value: ${formatPValue(session.correlation.pValue, language)}\nKI: [${formatValue(session.correlation.confidenceInterval[0])}, ${formatValue(session.correlation.confidenceInterval[1])}]`
+                      ? `\nr: ${formatValue(session.correlation.correlation)}\nCovariance: ${formatValue(session.correlation.covariance)}\nt: ${formatValue(session.correlation.statistic)}\np-value: ${formatPValue(session.correlation.pValue, language)}\nCI: [${formatValue(session.correlation.confidenceInterval[0])}, ${formatValue(session.correlation.confidenceInterval[1])}]`
                       : session.oneSamplePoissonRate
-                        ? `\nEvents: ${session.oneSamplePoissonRate.eventCount}\nExponering: ${formatValue(session.oneSamplePoissonRate.totalExposure)}\nHastighet: ${formatValue(session.oneSamplePoissonRate.observedRate)}\nz: ${formatValue(session.oneSamplePoissonRate.statistic)}\np-value: ${formatPValue(session.oneSamplePoissonRate.pValue, language)}\nGarwood-KI: [${formatValue(session.oneSamplePoissonRate.confidenceInterval[0])}, ${formatValue(session.oneSamplePoissonRate.confidenceInterval[1])}]`
+                        ? `\nEvents: ${session.oneSamplePoissonRate.eventCount}\nExposure: ${formatValue(session.oneSamplePoissonRate.totalExposure)}\nRate: ${formatValue(session.oneSamplePoissonRate.observedRate)}\nz: ${formatValue(session.oneSamplePoissonRate.statistic)}\np-value: ${formatPValue(session.oneSamplePoissonRate.pValue, language)}\nGarwood CI: [${formatValue(session.oneSamplePoissonRate.confidenceInterval[0])}, ${formatValue(session.oneSamplePoissonRate.confidenceInterval[1])}]`
                         : session.twoSamplePoissonRate
-                          ? `\nHastighetsskillnad: ${formatValue(session.twoSamplePoissonRate.difference)}\nz: ${formatValue(session.twoSamplePoissonRate.statistic)}\np-value: ${formatPValue(session.twoSamplePoissonRate.pValue, language)}\nKI: [${formatValue(session.twoSamplePoissonRate.confidenceInterval[0])}, ${formatValue(session.twoSamplePoissonRate.confidenceInterval[1])}]`
+                          ? `\nRate difference: ${formatValue(session.twoSamplePoissonRate.difference)}\nz: ${formatValue(session.twoSamplePoissonRate.statistic)}\np-value: ${formatPValue(session.twoSamplePoissonRate.pValue, language)}\nCI: [${formatValue(session.twoSamplePoissonRate.confidenceInterval[0])}, ${formatValue(session.twoSamplePoissonRate.confidenceInterval[1])}]`
                           : session.varianceComparison
                             ? `\nF: ${formatValue(session.varianceComparison.fStatistic)}\nF p-value: ${formatPValue(session.varianceComparison.fPValue, language)}\nBartlett p-value: ${formatPValue(session.varianceComparison.bartlettPValue, language)}\nLevene p-value: ${formatPValue(session.varianceComparison.levenePValue, language)}`
                             : session.chiSquare
                               ? `\nχ²: ${formatValue(session.chiSquare.statistic)}\ndf: ${session.chiSquare.degreesOfFreedom}\np-value: ${formatPValue(session.chiSquare.pValue, language)}\nCramér V: ${formatValue(session.chiSquare.cramersV)}`
                               : session.chiSquareGoodnessOfFit
-                                ? `\nχ²: ${formatValue(session.chiSquareGoodnessOfFit.statistic)}\ndf: ${session.chiSquareGoodnessOfFit.degreesOfFreedom}\np-value: ${formatPValue(session.chiSquareGoodnessOfFit.pValue, language)}\nKategorier: ${session.chiSquareGoodnessOfFit.categories.join(', ')}`
+                                ? `\nχ²: ${formatValue(session.chiSquareGoodnessOfFit.statistic)}\ndf: ${session.chiSquareGoodnessOfFit.degreesOfFreedom}\np-value: ${formatPValue(session.chiSquareGoodnessOfFit.pValue, language)}\nCategories: ${session.chiSquareGoodnessOfFit.categories.join(', ')}`
                                 : session.poissonGoodnessOfFit
                                   ? `\nλ (${session.poissonGoodnessOfFit.rateSource}): ${formatValue(session.poissonGoodnessOfFit.rate)}\nχ²: ${formatValue(session.poissonGoodnessOfFit.statistic)}\ndf: ${session.poissonGoodnessOfFit.degreesOfFreedom}\np-value: ${formatPValue(session.poissonGoodnessOfFit.pValue, language)}`
                                   : session.fisherExact
-                                    ? `\nFishers tvåsidiga p-value: ${formatPValue(session.fisherExact.pValue, language)}\nOddskvot: ${session.fisherExact.oddsRatio === null ? 'odefinierad' : formatValue(session.fisherExact.oddsRatio)}`
+                                    ? `\nFisher's two-sided p-value: ${formatPValue(session.fisherExact.pValue, language)}\nOdds ratio: ${session.fisherExact.oddsRatio === null ? 'undefined' : formatValue(session.fisherExact.oddsRatio)}`
                                     : session.processCapability
                                       ? 'model' in session.processCapability
                                         ? session.processCapability.model === 'binomial'
@@ -5100,17 +5330,17 @@ function App() {
                                           : `\nDPU: ${formatValue(session.processCapability.dpu)}\nPPM: ${formatValue(session.processCapability.ppm)}\nZ-bench: ${formatValue(session.processCapability.zBench)}`
                                         : 'distribution' in session.processCapability
                                           ? `\nDistribution: ${session.processCapability.distribution}\nPpk: ${formatValue(session.processCapability.ppk)}\nObserved PPM: ${formatValue(session.processCapability.observedPpm)}\nExpected PPM: ${formatValue(session.processCapability.expectedPpm)}`
-                                          : `\nCp/Cpk: ${formatValue(session.processCapability.cp)} / ${formatValue(session.processCapability.cpk)}\nPp/Ppk: ${formatValue(session.processCapability.pp)} / ${formatValue(session.processCapability.ppk)}\nZ-bench inom: ${formatValue(session.processCapability.zBenchWithin)}\nObserverade PPM: ${formatValue(session.processCapability.observedPpm)}\nFörväntade PPM (normal): ${formatValue(session.processCapability.expectedOverallPpm)}`
+                                          : `\nCp/Cpk: ${formatValue(session.processCapability.cp)} / ${formatValue(session.processCapability.cpk)}\nPp/Ppk: ${formatValue(session.processCapability.pp)} / ${formatValue(session.processCapability.ppk)}\nWithin Z-bench: ${formatValue(session.processCapability.zBenchWithin)}\nObserved PPM: ${formatValue(session.processCapability.observedPpm)}\nExpected PPM (normal): ${formatValue(session.processCapability.expectedOverallPpm)}`
                                       : session.imrControlChart
-                                        ? `\nI-centrum: ${formatValue(session.imrControlChart.individuals.centerLine)}\nI-LCL/UCL: ${formatValue(session.imrControlChart.individuals.lowerControlLimit)} / ${formatValue(session.imrControlChart.individuals.upperControlLimit)}\nMR̄: ${formatValue(session.imrControlChart.averageMovingRange)}\nMR-UCL: ${formatValue(session.imrControlChart.movingRange.upperControlLimit)}\nRegelsignaler: ${session.imrControlChart.signals.length}`
+                                        ? `\nI-center: ${formatValue(session.imrControlChart.individuals.centerLine)}\nI-LCL/UCL: ${formatValue(session.imrControlChart.individuals.lowerControlLimit)} / ${formatValue(session.imrControlChart.individuals.upperControlLimit)}\nMR̄: ${formatValue(session.imrControlChart.averageMovingRange)}\nMR-UCL: ${formatValue(session.imrControlChart.movingRange.upperControlLimit)}\nRule signals: ${session.imrControlChart.signals.length}`
                                         : session.graph
-                                          ? `\nDiagram: ${session.graph.title}\nn: ${session.graph.sampleCount}`
+                                          ? `\nChart: ${englishLegacyGraph(session.graph).title}\nn: ${session.graph.sampleCount}`
                                           : session.gageRr
                                             ? `\nGage R&R: ${formatValue(session.gageRr.percentStudyVariation.gageRr)} % study variation\n% contribution: ${formatValue(session.gageRr.percentContribution.gageRr)}\nndc: ${session.gageRr.numberOfDistinctCategories}`
                                             : session.subgroupControlChart
-                                              ? `\nSubgrupper: ${session.subgroupControlChart.subgroupCount}\nn/subgrupp: ${session.subgroupControlChart.subgroupSize}\nXbar-centrum: ${formatValue(session.subgroupControlChart.xbar.centerLine)}\n${session.subgroupControlChart.variabilityChart.toUpperCase()}-centrum: ${formatValue(session.subgroupControlChart.variability.centerLine)}\nRegelsignaler: ${session.subgroupControlChart.signals.length}`
+                                              ? `\nSubgroups: ${session.subgroupControlChart.subgroupCount}\nn/subgroup: ${session.subgroupControlChart.subgroupSize}\nXbar center: ${formatValue(session.subgroupControlChart.xbar.centerLine)}\n${session.subgroupControlChart.variabilityChart.toUpperCase()} center: ${formatValue(session.subgroupControlChart.variability.centerLine)}\nRule signals: ${session.subgroupControlChart.signals.length}`
                                               : session.normalAD
-                                                ? `\nA²: ${formatValue(session.normalAD.statistic)}\nJusterad A²: ${formatValue(session.normalAD.adjustedStatistic)}\np-value: ${formatPValue(session.normalAD.pValue, language)}\nα: ${formatValue(session.normalAD.alpha)}`
+                                                ? `\nA²: ${formatValue(session.normalAD.statistic)}\nAdjusted A²: ${formatValue(session.normalAD.adjustedStatistic)}\np-value: ${formatPValue(session.normalAD.pValue, language)}\nα: ${formatValue(session.normalAD.alpha)}`
                                                 : session.normalKS
                                                   ? `\nD+: ${formatValue(session.normalKS.dPlus)}\nD−: ${formatValue(session.normalKS.dMinus)}\nD: ${formatValue(session.normalKS.statistic)}\np-value: ${formatPValue(session.normalKS.pValue, language)}\nμ: ${formatValue(session.normalKS.hypothesizedMean)}\nσ: ${formatValue(session.normalKS.hypothesizedStandardDeviation)}`
                                                   : Object.keys(additionalResults).length > 0
@@ -5119,7 +5349,7 @@ function App() {
     const summaryText = summary
       ? `\nCount: ${summary.count}\nMean: ${formatValue(summary.mean)}\nMedian: ${formatValue(summary.median)}\nStandard deviation: ${formatValue(summary.standardDeviation)}\nVariance: ${formatValue(summary.variance)}\nStandard error: ${formatValue(summary.standardError)}\nQ1 (R-7): ${formatValue(summary.firstQuartile)}\nQ3 (R-7): ${formatValue(summary.thirdQuartile)}\nRange: ${formatValue(summary.range)}\nMin: ${formatValue(summary.minimum)}\nMax: ${formatValue(summary.maximum)}`
       : ''
-    const text = `${session.title}: ${session.columnName}${summaryText}${testResult}\nUnverified analysis.`
+    const text = `${sessionTitle(session)}: ${session.columnName}${summaryText}${testResult}\n${verificationDescription(session)}`
     try {
       await navigator.clipboard.writeText(text)
     } catch {
@@ -5174,14 +5404,64 @@ function App() {
     .filter((entry) => comparisonIds.includes(entry.id))
     .map<AnalysisRecord>((entry) => ({
       id: entry.id,
-      kind: entry.result.title,
-      title: entry.result.title,
+      kind: sessionTitle(entry.result),
+      title: sessionTitle(entry.result),
       columnName: entry.result.columnName,
       createdAt: entry.result.createdAt?.toISOString() ?? new Date(0).toISOString(),
       source: entry.source,
       result: entry.result,
       status: 'success',
     }))
+  const reportSections = useMemo<ReportSection[]>(
+    () =>
+      sessionHistory.map((entry) => {
+        const result = entry.result
+        const metrics = comparisonMetrics(result)
+        const graphs = graphsForSession(result, language).map((graph, index) => {
+          const displayedGraph = language === 'sv' ? graph : englishLegacyGraph(graph)
+          return {
+            id: `${entry.id}:${index}`,
+            alt: `${displayedGraph.title}. ${displayedGraph.sampleCount} observations. ${displayedGraph.xTitle} by ${displayedGraph.yTitle}.`,
+            model: displayedGraph,
+          }
+        })
+        return {
+          id: entry.id,
+          title: `${sessionTitle(result)} · ${result.columnName}`,
+          body: [
+            `Analysis run: ${result.createdAt.toLocaleString('en-US')}`,
+            `Worksheet: ${englishSheetName(entry.source.sheetName)}`,
+            `Rows included: ${entry.source.rowIndexes.length}`,
+            `Variables available: ${entry.source.columns.map((column) => column.name).join(', ') || 'None'}`,
+            `Input fingerprint: ${entry.source.inputHash}`,
+            '',
+            result.summary
+              ? `Descriptive summary\nCount: ${result.summary.count}\nMean: ${formatValue(result.summary.mean)}\nMedian: ${formatValue(result.summary.median)}\nStandard deviation: ${formatValue(result.summary.standardDeviation)}`
+              : 'Descriptive summary: Not available for this analysis.',
+            '',
+            result.fractionalDoeAnalysis
+              ? `Fractional DOE alias contrasts\n${result.fractionalDoeAnalysis.mainEffects
+                  .map(
+                    (effect) =>
+                      `${effect.aliasEquation}: coefficient ${formatValue(effect.coefficient)}, effect ${formatValue(effect.effect)}`,
+                  )
+                  .join(
+                    '\n',
+                  )}\nDefining relation: ${result.fractionalDoeAnalysis.definingRelation.join('; ')}\nNo p-values computed; contrasts are descriptive and alias-confounded.`
+              : '',
+            `Estimate: ${metrics.estimate}`,
+            `Statistic: ${metrics.statistic}`,
+            `p-value: ${metrics.pValue}`,
+            `Interval: ${metrics.interval}`,
+            `Decision: ${metrics.decision}`,
+            '',
+            verificationDescription(result),
+          ].join('\n'),
+          graphs,
+        }
+      }),
+    [language, sessionHistory],
+  )
   const comparisonWarning = incompatibleComparisonReason(comparisonEntries)
   const hasExistingProject =
     rows.length > 0 ||
@@ -5216,6 +5496,11 @@ function App() {
   if (!hasEnteredWorkspace) {
     return (
       <>
+        {(saveError || Object.keys(storageErrors).length > 0) && (
+          <div role="alert">
+            {saveError ?? 'Some local data could not be saved. Open Local backup for details.'}
+          </div>
+        )}
         <HomePage
           projectName={projectName}
           hasExistingProject={hasExistingProject}
@@ -5226,9 +5511,13 @@ function App() {
           onContinue={() => setHasEnteredWorkspace(true)}
           onCreate={beginNewProject}
           onOpen={() => projectInputRef.current?.click()}
+          onLocalBackup={() => setLocalBackupOpen(true)}
           onBrowseSamples={() => setSampleDataDialogOpen(true)}
           onAnalyze={() => setDecisionGuideOpen(true)}
-          onImprove={() => setQualityStudioOpen(true)}
+          onImprove={() => {
+            setQualityStudioRequested(true)
+            setQualityStudioOpen(true)
+          }}
           onVisualize={() => setGraphDialogOpen(true)}
           onStartMethod={(method) => {
             const methodActions: Record<string, string> = {
@@ -5258,6 +5547,36 @@ function App() {
             if (action && beginNewProject()) showMenuAction(action)
           }}
         />
+        <Dialog.Root open={localBackupOpen} onOpenChange={setLocalBackupOpen}>
+          <Dialog.Portal>
+            <Dialog.Overlay className="dialog-overlay" />
+            <Dialog.Content className="dialog-content app-dialog">
+              <Dialog.Title className="app-dialog-title">Local backup</Dialog.Title>
+              <Dialog.Description className="app-dialog-description">
+                Back up or restore this browser's MeanStat data.
+              </Dialog.Description>
+              <Dialog.Close asChild>
+                <button
+                  className="icon-button app-dialog-close"
+                  type="button"
+                  aria-label="Close local backup"
+                >
+                  <X size={15} />
+                </button>
+              </Dialog.Close>
+              <LocalBackupPanel
+                getWorkbook={() => workbookDocument(useWorkbookStore.getState())}
+                workbookAvailable={!workbookLoadFailed}
+                onRestoreStart={() => {
+                  restoreInProgressRef.current = true
+                }}
+                onRestoreFailure={() => {
+                  restoreInProgressRef.current = false
+                }}
+              />
+            </Dialog.Content>
+          </Dialog.Portal>
+        </Dialog.Root>
         <input
           ref={projectInputRef}
           className="hidden-input"
@@ -5281,12 +5600,16 @@ function App() {
           }}
         />
         <DecisionGuideDialog open={decisionGuideOpen} onOpenChange={setDecisionGuideOpen} />
-        <QualityStudioDialog
-          open={qualityStudioOpen}
-          language={language}
-          theme={theme}
-          onOpenChange={setQualityStudioOpen}
-        />
+        {qualityStudioRequested && (
+          <DialogChunkBoundary language={language}>
+            <LazyQualityStudioDialog
+              open={qualityStudioOpen}
+              language={language}
+              theme={theme}
+              onOpenChange={setQualityStudioOpen}
+            />
+          </DialogChunkBoundary>
+        )}
         <GraphDialog
           open={graphDialogOpen}
           initialColumn={targetColumn}
@@ -5311,6 +5634,13 @@ function App() {
           aria-label="MeanStat home"
           onClick={(event) => {
             event.preventDefault()
+            if (
+              (saveError || Object.keys(storageFailures()).length > 0) &&
+              !window.confirm(
+                'Some local changes could not be saved. Leaving may discard them. Continue?',
+              )
+            )
+              return
             setHasEnteredWorkspace(false)
           }}
         >
@@ -5327,9 +5657,20 @@ function App() {
         <div
           className="topbar-workspace-status"
           aria-label={language === 'sv' ? 'Arbetsboksstatus' : 'Workspace status'}
+          data-save-state={
+            saveError ? 'error' : hasDraft || workbookSaveState !== 'saved' ? 'pending' : 'saved'
+          }
         >
           <span className="topbar-status-dot" />
-          <span>{language === 'sv' ? 'Lokalt sparad' : 'Saved locally'}</span>
+          <span>
+            {saveError
+              ? 'Not saved'
+              : hasDraft
+                ? 'Editing, not yet saved'
+                : workbookSaveState === 'saved'
+                  ? 'Workbook saved locally'
+                  : 'Saving workbook…'}
+          </span>
           {activeColumn && (
             <span className="topbar-status-column">
               {activeColumn.id} · {activeColumn.name}
@@ -5494,6 +5835,16 @@ function App() {
         </button>
       </section>
 
+      {saveError && (
+        <div className="workbook-save-warning" role="alert">
+          <span>{saveError}</span>
+          {!workbookLoadFailed && (
+            <button type="button" onClick={saveProject}>
+              Export workbook
+            </button>
+          )}
+        </div>
+      )}
       <div className="workspace">
         <aside className="navigator" aria-label="Project navigator">
           <div className="nav-heading">
@@ -5534,7 +5885,7 @@ function App() {
               }
             >
               <Sigma size={13} />
-              {session.title}
+              {sessionTitle(session)}
             </button>
           )}
           <div className="nav-section">{language === 'sv' ? 'Utdata' : 'Output'}</div>
@@ -5570,7 +5921,7 @@ function App() {
                 })
               : language === 'sv'
                 ? 'nyss'
-                : 'just now'}
+                : 'not yet'}
             <div className="verification-chip">
               <CircleHelp size={11} />
               {t('unverified')}
@@ -5624,8 +5975,16 @@ function App() {
               <button
                 className="icon-button"
                 type="button"
-                title={language === 'sv' ? 'Spara projekt' : 'Save project'}
-                aria-label={language === 'sv' ? 'Spara projekt' : 'Save project'}
+                title={
+                  language === 'sv'
+                    ? 'Exportera projektfil (.meanstat, endast arbetsboken)'
+                    : 'Export workbook project (.meanstat, workbook only)'
+                }
+                aria-label={
+                  language === 'sv'
+                    ? 'Exportera projektfil (.meanstat, endast arbetsboken)'
+                    : 'Export workbook project (.meanstat, workbook only)'
+                }
                 onClick={saveProject}
               >
                 <Save size={15} />
@@ -5790,6 +6149,7 @@ function App() {
             <input
               className="formula-input"
               aria-label="Active cell formula"
+              autoCorrect="off"
               value={formulaDraft}
               onFocus={() => setFormulaEditing(true)}
               onChange={(event) => {
@@ -5834,6 +6194,7 @@ function App() {
           </div>
           <div
             className="sheet-scroll"
+            autoCorrect="off"
             ref={scrollRef}
             onCopy={handleCopy}
             onCut={handleCut}
@@ -5894,29 +6255,42 @@ function App() {
                           </button>
                         </form>
                       ) : (
-                        <button
-                          className="column-label"
-                          type="button"
-                          onClick={() => {
-                            setSelectionAnchor({ row: 0, column: columnIndex })
-                            setActiveCell(Math.max(rows.length - 1, 0), columnIndex)
-                            if (column.type === 'numeric') setTargetColumn(column.id)
-                          }}
-                          onDoubleClick={() => {
-                            setColumnNameDraft(column.name)
-                            setRenamingColumnId(column.id)
-                          }}
-                        >
-                          <span className="column-id">{column.id}</span>
-                          <span className="column-name">{column.name}</span>
-                          <Pencil className="column-edit-icon" size={10} />
-                        </button>
+                        <div className="column-heading">
+                          <button
+                            className="column-label"
+                            type="button"
+                            onClick={() => {
+                              setSelectionAnchor({ row: 0, column: columnIndex })
+                              setActiveCell(Math.max(rows.length - 1, 0), columnIndex)
+                              if (column.type === 'numeric') setTargetColumn(column.id)
+                            }}
+                            onDoubleClick={() => {
+                              setColumnNameDraft(column.name)
+                              setRenamingColumnId(column.id)
+                            }}
+                          >
+                            <span className="column-id">{column.id}</span>
+                            <span className="column-name">{column.name}</span>
+                          </button>
+                          <button
+                            className="column-rename-button"
+                            type="button"
+                            title={`Rename column ${column.name}`}
+                            aria-label={`Rename column ${column.name}`}
+                            onClick={() => {
+                              setColumnNameDraft(column.name)
+                              setRenamingColumnId(column.id)
+                            }}
+                          >
+                            <Pencil size={10} aria-hidden="true" />
+                          </button>
+                        </div>
                       )}
                       <span className="column-type">
                         {column.type === 'numeric'
-                          ? 'numerisk'
+                          ? 'numeric'
                           : column.type === 'date'
-                            ? 'datum/tid'
+                            ? 'date/time'
                             : 'text'}
                       </span>
                     </th>
@@ -6114,11 +6488,7 @@ function App() {
           </div>
           <div className="session-verification-strip">
             <CircleHelp size={13} />
-            <span>
-              {language === 'sv'
-                ? 'Resultat markerade som ej verifierade ska jämföras med en referens före rapportering.'
-                : 'Results marked unverified should be compared with a reference before reporting.'}
-            </span>
+            <span>Reference checks cover selected cases, not every result or its assumptions.</span>
           </div>
           {sessionHistory.length > 0 && (
             <label className="toolbar-search session-history-search">
@@ -6141,7 +6511,7 @@ function App() {
                 .filter((entry) => {
                   const query = sessionSearchQuery.trim().toLocaleLowerCase()
                   if (!query) return true
-                  return `${entry.result.title} ${entry.result.columnName}`
+                  return `${sessionTitle(entry.result)} ${entry.result.columnName}`
                     .toLocaleLowerCase()
                     .includes(query)
                 })
@@ -6153,13 +6523,13 @@ function App() {
                       aria-current={entry.id === activeSessionId ? 'true' : undefined}
                       onClick={() => activateSession(entry)}
                     >
-                      <span>{entry.result.title}</span>
+                      <span>{sessionTitle(entry.result)}</span>
                       <small>{entry.result.columnName}</small>
                     </button>
                     <input
                       type="checkbox"
                       checked={comparisonIds.includes(entry.id)}
-                      aria-label={`Compare ${entry.result.title}`}
+                      aria-label={`Compare ${sessionTitle(entry.result)}`}
                       onChange={() =>
                         setComparisonIds((current) =>
                           current.includes(entry.id)
@@ -6171,7 +6541,7 @@ function App() {
                     <button
                       className="icon-button"
                       type="button"
-                      aria-label={`${language === 'sv' ? 'Ta bort analys' : 'Remove analysis'}: ${entry.result.title}`}
+                      aria-label={`${language === 'sv' ? 'Ta bort analys' : 'Remove analysis'}: ${sessionTitle(entry.result)}`}
                       onClick={() => removeSession(entry.id)}
                     >
                       <Trash2 size={13} />
@@ -6261,6 +6631,17 @@ function App() {
                           </td>
                         ))}
                       </tr>
+                      <tr>
+                        <td>Verification scope</td>
+                        {comparisonEntries.map((entry) => (
+                          <td key={entry.id}>
+                            <VerificationEvidence
+                              result={entry.result as SessionResult}
+                              onOpenRegistry={() => setAppDialog('analysis')}
+                            />
+                          </td>
+                        ))}
+                      </tr>
                     </tbody>
                   </table>
                 </div>
@@ -6285,16 +6666,16 @@ function App() {
                     })}
                   </div>
                   <h3>
-                    {session.title} · {session.columnName}
+                    {sessionTitle(session)} · {session.columnName}
                   </h3>
-                  <div className="unverified-label">
-                    <CircleHelp size={12} />
-                    {t('unverified')}
-                  </div>
+                  <VerificationEvidence
+                    result={session}
+                    onOpenRegistry={() => setAppDialog('analysis')}
+                  />
                   {session.summary && (
                     <div className="stat-grid">
                       <div className="stat-cell">
-                        <span>Antal</span>
+                        <span>Count</span>
                         <strong>{session.summary.count}</strong>
                       </div>
                       <div className="stat-cell">
@@ -6306,15 +6687,15 @@ function App() {
                         <strong>{formatValue(session.summary.median)}</strong>
                       </div>
                       <div className="stat-cell">
-                        <span>Std.avvikelse</span>
+                        <span>Standard deviation</span>
                         <strong>{formatValue(session.summary.standardDeviation)}</strong>
                       </div>
                       <div className="stat-cell">
-                        <span>Varians</span>
+                        <span>Variance</span>
                         <strong>{formatValue(session.summary.variance)}</strong>
                       </div>
                       <div className="stat-cell">
-                        <span>Standardfel</span>
+                        <span>Standard error</span>
                         <strong>{formatValue(session.summary.standardError)}</strong>
                       </div>
                       <div className="stat-cell">
@@ -6326,7 +6707,7 @@ function App() {
                         <strong>{formatValue(session.summary.thirdQuartile)}</strong>
                       </div>
                       <div className="stat-cell">
-                        <span>Variationsbredd</span>
+                        <span>Range</span>
                         <strong>{formatValue(session.summary.range)}</strong>
                       </div>
                       <div className="stat-cell">
@@ -6680,7 +7061,7 @@ function App() {
                           <strong>{formatValue(session.oneSampleT.statistic)}</strong>
                         </div>
                         <div className="stat-cell">
-                          <span>Frihetsgrader</span>
+                          <span>Degrees of freedom</span>
                           <strong>{session.oneSampleT.degreesOfFreedom}</strong>
                         </div>
                         <div className="stat-cell">
@@ -6693,7 +7074,7 @@ function App() {
                         </div>
                       </div>
                       <p className="session-caption">
-                        {100 * (1 - session.oneSampleT.alpha)} % KI: [
+                        {100 * (1 - session.oneSampleT.alpha)}% confidence interval: [
                         {formatValue(session.oneSampleT.confidenceInterval[0])},{' '}
                         {formatValue(session.oneSampleT.confidenceInterval[1])}]
                       </p>
@@ -6740,7 +7121,7 @@ function App() {
                         </div>
                       </div>
                       <p className="session-caption">
-                        {100 * (1 - session.oneSampleZ.alpha)} % KI: [
+                        {100 * (1 - session.oneSampleZ.alpha)}% confidence interval: [
                         {formatValue(session.oneSampleZ.confidenceInterval[0])},{' '}
                         {formatValue(session.oneSampleZ.confidenceInterval[1])}]
                       </p>
@@ -6795,12 +7176,12 @@ function App() {
                           </strong>
                         </div>
                         <div className="stat-cell">
-                          <span>H₀ skillnad</span>
+                          <span>H₀ difference</span>
                           <strong>{formatValue(session.twoSampleZ.hypothesizedDifference)}</strong>
                         </div>
                       </div>
                       <p className="session-caption">
-                        {100 * (1 - session.twoSampleZ.alpha)} % KI för μ₁ − μ₂: [
+                        {100 * (1 - session.twoSampleZ.alpha)}% confidence interval for μ₁ − μ₂: [
                         {formatValue(session.twoSampleZ.confidenceInterval[0])},{' '}
                         {formatValue(session.twoSampleZ.confidenceInterval[1])}]
                       </p>
@@ -6840,7 +7221,7 @@ function App() {
                           <strong>{formatValue(session.twoSampleT.statistic)}</strong>
                         </div>
                         <div className="stat-cell">
-                          <span>Frihetsgrader</span>
+                          <span>Degrees of freedom</span>
                           <strong>{formatValue(session.twoSampleT.degreesOfFreedom)}</strong>
                         </div>
                         <div className="stat-cell">
@@ -6848,12 +7229,12 @@ function App() {
                           <strong>{formatPValue(session.twoSampleT.pValue, language)}</strong>
                         </div>
                         <div className="stat-cell">
-                          <span>H₀ skillnad</span>
+                          <span>H₀ difference</span>
                           <strong>{formatValue(session.twoSampleT.hypothesizedDifference)}</strong>
                         </div>
                       </div>
                       <p className="session-caption">
-                        {100 * (1 - session.twoSampleT.alpha)} % KI för μ₁ − μ₂: [
+                        {100 * (1 - session.twoSampleT.alpha)}% confidence interval for μ₁ − μ₂: [
                         {formatValue(session.twoSampleT.confidenceInterval[0])},{' '}
                         {formatValue(session.twoSampleT.confidenceInterval[1])}]
                       </p>
@@ -6893,7 +7274,7 @@ function App() {
                           <strong>{formatValue(session.pairedT.statistic)}</strong>
                         </div>
                         <div className="stat-cell">
-                          <span>Frihetsgrader</span>
+                          <span>Degrees of freedom</span>
                           <strong>{session.pairedT.degreesOfFreedom}</strong>
                         </div>
                         <div className="stat-cell">
@@ -6901,13 +7282,13 @@ function App() {
                           <strong>{formatPValue(session.pairedT.pValue, language)}</strong>
                         </div>
                         <div className="stat-cell">
-                          <span>H₀ skillnad</span>
+                          <span>H₀ difference</span>
                           <strong>{formatValue(session.pairedT.hypothesizedDifference)}</strong>
                         </div>
                       </div>
                       <p className="session-caption">
-                        {100 * (1 - session.pairedT.alpha)} % KI för parade skillnader: [
-                        {formatValue(session.pairedT.confidenceInterval[0])},{' '}
+                        {100 * (1 - session.pairedT.alpha)}% confidence interval for paired
+                        differences: [{formatValue(session.pairedT.confidenceInterval[0])},{' '}
                         {formatValue(session.pairedT.confidenceInterval[1])}]
                       </p>
                       <p className="session-conclusion">
@@ -6946,7 +7327,7 @@ function App() {
                           <strong>{session.oneProportion.successes}</strong>
                         </div>
                         <div className="stat-cell">
-                          <span>Observerad andel</span>
+                          <span>Observed proportion</span>
                           <strong>{formatValue(session.oneProportion.observedProportion)}</strong>
                         </div>
                         <div className="stat-cell">
@@ -6965,7 +7346,7 @@ function App() {
                         </div>
                       </div>
                       <p className="session-caption">
-                        {100 * (1 - session.oneProportion.alpha)} % Wilson-KI: [
+                        {100 * (1 - session.oneProportion.alpha)}% Wilson confidence interval: [
                         {formatValue(session.oneProportion.confidenceInterval[0])},{' '}
                         {formatValue(session.oneProportion.confidenceInterval[1])}]
                       </p>
@@ -7011,7 +7392,7 @@ function App() {
                           <strong>{formatValue(session.twoProportions.proportion2)}</strong>
                         </div>
                         <div className="stat-cell">
-                          <span>Proportionsskillnad</span>
+                          <span>Difference in proportions</span>
                           <strong>{formatValue(session.twoProportions.difference)}</strong>
                         </div>
                         <div className="stat-cell">
@@ -7024,8 +7405,9 @@ function App() {
                         </div>
                       </div>
                       <p className="session-caption">
-                        {100 * (1 - session.twoProportions.alpha)} % Newcombe-Wilson-KI för p₁ − p₂:
-                        [{formatValue(session.twoProportions.confidenceInterval[0])},{' '}
+                        {100 * (1 - session.twoProportions.alpha)}% Newcombe-Wilson confidence
+                        interval for p₁ − p₂: [
+                        {formatValue(session.twoProportions.confidenceInterval[0])},{' '}
                         {formatValue(session.twoProportions.confidenceInterval[1])}]
                       </p>
                       <p className="session-conclusion">
@@ -7050,7 +7432,7 @@ function App() {
                       <h4>{language === 'sv' ? 'Pearsons korrelation' : 'Pearson correlation'}</h4>
                       <div className="stat-grid t-test-grid">
                         <div className="stat-cell">
-                          <span>Kompletta par</span>
+                          <span>Complete pairs</span>
                           <strong>{session.correlation.count}</strong>
                         </div>
                         <div className="stat-cell">
@@ -7066,7 +7448,7 @@ function App() {
                           <strong>{formatValue(session.correlation.statistic)}</strong>
                         </div>
                         <div className="stat-cell">
-                          <span>Frihetsgrader</span>
+                          <span>Degrees of freedom</span>
                           <strong>{session.correlation.degreesOfFreedom}</strong>
                         </div>
                         <div className="stat-cell">
@@ -7075,8 +7457,8 @@ function App() {
                         </div>
                       </div>
                       <p className="session-caption">
-                        {100 * (1 - session.correlation.alpha)} % Fisher-z-KI för r: [
-                        {formatValue(session.correlation.confidenceInterval[0])},{' '}
+                        {100 * (1 - session.correlation.alpha)}% Fisher-z confidence interval for r:
+                        [{formatValue(session.correlation.confidenceInterval[0])},{' '}
                         {formatValue(session.correlation.confidenceInterval[1])}]
                       </p>
                       <p className="session-conclusion">
@@ -7105,7 +7487,7 @@ function App() {
                       </h4>
                       <div className="stat-grid t-test-grid">
                         <div className="stat-cell">
-                          <span>Observationer</span>
+                          <span>Observations</span>
                           <strong>{session.oneSamplePoissonRate.observationCount}</strong>
                         </div>
                         <div className="stat-cell">
@@ -7113,11 +7495,11 @@ function App() {
                           <strong>{session.oneSamplePoissonRate.eventCount}</strong>
                         </div>
                         <div className="stat-cell">
-                          <span>Total exponering</span>
+                          <span>Total exposure</span>
                           <strong>{formatValue(session.oneSamplePoissonRate.totalExposure)}</strong>
                         </div>
                         <div className="stat-cell">
-                          <span>Observerad hastighet</span>
+                          <span>Observed rate</span>
                           <strong>{formatValue(session.oneSamplePoissonRate.observedRate)}</strong>
                         </div>
                         <div className="stat-cell">
@@ -7132,9 +7514,9 @@ function App() {
                         </div>
                       </div>
                       <p className="session-caption">
-                        {100 * (1 - session.oneSamplePoissonRate.alpha)} % Garwood-KI: [
-                        {formatValue(session.oneSamplePoissonRate.confidenceInterval[0])},{' '}
-                        {formatValue(session.oneSamplePoissonRate.confidenceInterval[1])}]
+                        {100 * (1 - session.oneSamplePoissonRate.alpha)}% Garwood confidence
+                        interval: [{formatValue(session.oneSamplePoissonRate.confidenceInterval[0])}
+                        , {formatValue(session.oneSamplePoissonRate.confidenceInterval[1])}]
                       </p>
                       <p className="session-conclusion">
                         {language === 'sv'
@@ -7169,21 +7551,21 @@ function App() {
                           </strong>
                         </div>
                         <div className="stat-cell">
-                          <span>Exponering 1 / 2</span>
+                          <span>Exposure 1 / 2</span>
                           <strong>
                             {formatValue(session.twoSamplePoissonRate.totalExposure1)} /{' '}
                             {formatValue(session.twoSamplePoissonRate.totalExposure2)}
                           </strong>
                         </div>
                         <div className="stat-cell">
-                          <span>Hastighet 1 / 2</span>
+                          <span>Rate 1 / 2</span>
                           <strong>
                             {formatValue(session.twoSamplePoissonRate.rate1)} /{' '}
                             {formatValue(session.twoSamplePoissonRate.rate2)}
                           </strong>
                         </div>
                         <div className="stat-cell">
-                          <span>Skillnad</span>
+                          <span>Difference</span>
                           <strong>{formatValue(session.twoSamplePoissonRate.difference)}</strong>
                         </div>
                         <div className="stat-cell">
@@ -7198,8 +7580,8 @@ function App() {
                         </div>
                       </div>
                       <p className="session-caption">
-                        {100 * (1 - session.twoSamplePoissonRate.alpha)} % KI för
-                        hastighetsskillnad: [
+                        {100 * (1 - session.twoSamplePoissonRate.alpha)}% confidence interval for
+                        rate difference: [
                         {formatValue(session.twoSamplePoissonRate.confidenceInterval[0])},{' '}
                         {formatValue(session.twoSamplePoissonRate.confidenceInterval[1])}]
                       </p>
@@ -7479,6 +7861,77 @@ function App() {
                         {language === 'sv'
                           ? `Fullfaktoriell ortogonal modell; fel-MS ${formatValue(session.twoLevelFactorial.errorMeanSquare)}. Resultaten är inte oberoende referensverifierade.`
                           : `Orthogonal full-factorial model; error MS ${formatValue(session.twoLevelFactorial.errorMeanSquare)}. Results are not independently reference-verified.`}
+                      </p>
+                    </section>
+                  )}
+                  {session.fractionalDoeAnalysis && (
+                    <section
+                      className="t-test-result"
+                      aria-label={
+                        language === 'sv' ? 'Fraktionella DOE-resultat' : 'Fractional DOE results'
+                      }
+                    >
+                      <h4>
+                        {language === 'sv'
+                          ? 'Fraktionell DOE-effektscreening'
+                          : 'Fractional DOE effect screening'}
+                      </h4>
+                      <div className="stat-grid t-test-grid">
+                        <div className="stat-cell">
+                          <span>{language === 'sv' ? 'Körningar' : 'Runs'}</span>
+                          <strong>{session.fractionalDoeAnalysis.count}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>{language === 'sv' ? 'Faktorer' : 'Factors'}</span>
+                          <strong>{session.fractionalDoeAnalysis.factorCount}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>{language === 'sv' ? 'Fraktion' : 'Fraction'}</span>
+                          <strong>
+                            1/{2 ** (session.fractionalDoeAnalysis.fractionLevel - 1)}
+                          </strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>{language === 'sv' ? 'Upplösning' : 'Resolution'}</span>
+                          <strong>
+                            {
+                              ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'][
+                                session.fractionalDoeAnalysis.resolution
+                              ]
+                            }
+                          </strong>
+                        </div>
+                      </div>
+                      <div className="contingency-scroll">
+                        <table className="contingency-table">
+                          <thead>
+                            <tr>
+                              <th scope="col">{language === 'sv' ? 'Faktor' : 'Factor'}</th>
+                              <th scope="col">
+                                {language === 'sv' ? 'Aliaskontrast' : 'Aliased contrast'}
+                              </th>
+                              <th scope="col">
+                                {language === 'sv' ? 'Koefficient' : 'Coefficient'}
+                              </th>
+                              <th scope="col">{language === 'sv' ? 'Effekt' : 'Effect'}</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {session.fractionalDoeAnalysis.mainEffects.map((effect) => (
+                              <tr key={effect.factor}>
+                                <th scope="row">{effect.factor}</th>
+                                <td>{effect.aliasEquation}</td>
+                                <td>{formatValue(effect.coefficient)}</td>
+                                <td>{formatValue(effect.effect)}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                      <p className="session-caption">
+                        {language === 'sv'
+                          ? `Huvudeffekter sammanblandade enligt aliasstrukturen: ${session.fractionalDoeAnalysis.definingRelation.join('; ')}. Kontrasterna är deskriptiva; inga p-värden beräknas och metoden är inte oberoende referensverifierad.`
+                          : `Main effects are confounded according to the alias structure: ${session.fractionalDoeAnalysis.definingRelation.join('; ')}. Contrasts are descriptive; no p-values are computed and the method is not independently reference-verified.`}
                       </p>
                     </section>
                   )}
@@ -8470,7 +8923,7 @@ function App() {
                           <strong>{formatPValue(session.normalKS.pValue, language)}</strong>
                         </div>
                         <div className="stat-cell">
-                          <span>Specificerad μ / σ</span>
+                          <span>Specified μ / σ</span>
                           <strong>
                             {formatValue(session.normalKS.hypothesizedMean)} /{' '}
                             {formatValue(session.normalKS.hypothesizedStandardDeviation)}
@@ -8679,7 +9132,7 @@ function App() {
                           <strong>{formatValue(session.chiSquare.statistic)}</strong>
                         </div>
                         <div className="stat-cell">
-                          <span>Frihetsgrader</span>
+                          <span>Degrees of freedom</span>
                           <strong>{session.chiSquare.degreesOfFreedom}</strong>
                         </div>
                         <div className="stat-cell">
@@ -8765,7 +9218,7 @@ function App() {
                           <strong>{formatValue(session.chiSquareGoodnessOfFit.statistic)}</strong>
                         </div>
                         <div className="stat-cell">
-                          <span>Frihetsgrader</span>
+                          <span>Degrees of freedom</span>
                           <strong>{session.chiSquareGoodnessOfFit.degreesOfFreedom}</strong>
                         </div>
                         <div className="stat-cell">
@@ -8919,10 +9372,10 @@ function App() {
                           <strong>{formatPValue(session.fisherExact.pValue, language)}</strong>
                         </div>
                         <div className="stat-cell">
-                          <span>Oddskvot</span>
+                          <span>Odds ratio</span>
                           <strong>
                             {session.fisherExact.oddsRatio === null
-                              ? 'odefinierad'
+                              ? 'undefined'
                               : session.fisherExact.oddsRatio === Number.POSITIVE_INFINITY
                                 ? '∞'
                                 : formatValue(session.fisherExact.oddsRatio)}
@@ -8953,6 +9406,46 @@ function App() {
                           <strong>{session.advancedDoe.runCount}</strong>
                         </div>
                       </div>
+                    </section>
+                  )}
+                  {session.fractionalDoe && (
+                    <section
+                      className="t-test-result"
+                      aria-label="Fractional factorial design result"
+                    >
+                      <h4>Fractional factorial design</h4>
+                      <div className="stat-grid t-test-grid">
+                        <div className="stat-cell">
+                          <span>Factors</span>
+                          <strong>{session.fractionalDoe.factorCount}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Runs</span>
+                          <strong>{session.fractionalDoe.standardRuns}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Fraction</span>
+                          <strong>1/{2 ** (session.fractionalDoe.fractionLevel - 1)}</strong>
+                        </div>
+                        <div className="stat-cell">
+                          <span>Resolution</span>
+                          <strong>{session.fractionalDoe.resolution}</strong>
+                        </div>
+                      </div>
+                      <p className="session-caption">
+                        <strong>Generators:</strong> {session.fractionalDoe.generators.join('; ')}
+                      </p>
+                      <p className="session-caption">
+                        <strong>Defining relation:</strong>{' '}
+                        {session.fractionalDoe.definingRelation.join('; ')}
+                      </p>
+                      <p className="session-caption">
+                        <strong>Main-effect aliases:</strong>{' '}
+                        {session.fractionalDoe.aliases.join('; ')}
+                      </p>
+                      <p className="session-caption">
+                        Aliased effects cannot be separated using this design alone.
+                      </p>
                     </section>
                   )}
                   {session.processCapability && (
@@ -9149,7 +9642,7 @@ function App() {
                           : 'Time-series analysis result'
                       }
                     >
-                      <h4>{session.title}</h4>
+                      <h4>{sessionTitle(session)}</h4>
                       <div className="stat-grid t-test-grid">
                         <div className="stat-cell">
                           <span>n</span>
@@ -9273,7 +9766,7 @@ function App() {
                               ? language === 'sv'
                                 ? 'ACF / PACF'
                                 : 'ACF / PACF'
-                              : session.title,
+                              : sessionTitle(session),
                           xTitle:
                             session.timeSeries.method === 'acf'
                               ? language === 'sv'
@@ -9932,9 +10425,9 @@ function App() {
                       </div>
                       <p className="session-caption">
                         {session.advancedControlChart.kind === 'cusum'
-                          ? `Standardiserad tvåsidig CUSUM; k = ${formatValue(session.advancedControlChart.result.referenceValue)}, h = ${formatValue(session.advancedControlChart.result.decisionInterval)}, σ = ${formatValue(session.advancedControlChart.result.sigma)}. σ och mål är användarangivna.`
+                          ? `Standardized two-sided CUSUM; k = ${formatValue(session.advancedControlChart.result.referenceValue)}, h = ${formatValue(session.advancedControlChart.result.decisionInterval)}, σ = ${formatValue(session.advancedControlChart.result.sigma)}. σ and target are user-specified.`
                           : session.advancedControlChart.kind === 'ewma'
-                            ? `EWMA λ = ${formatValue(session.advancedControlChart.result.lambda)}, L = ${formatValue(session.advancedControlChart.result.width)}, σ = ${formatValue(session.advancedControlChart.result.sigma)}. Gränser varierar med tid; σ och mål är användarangivna.`
+                            ? `EWMA λ = ${formatValue(session.advancedControlChart.result.lambda)}, L = ${formatValue(session.advancedControlChart.result.width)}, σ = ${formatValue(session.advancedControlChart.result.sigma)}. Limits vary over time; σ and target are user-specified.`
                             : session.advancedControlChart.kind === 'zone'
                               ? `Zone chart: 2 of 3 in Zone A, 4 of 5 beyond 1σ, and 8 points on one side. Center = ${formatValue(session.advancedControlChart.result.centerLine)}, σ = ${formatValue(session.advancedControlChart.result.sigma)}.`
                               : session.advancedControlChart.kind === 'zmr'
@@ -9943,7 +10436,7 @@ function App() {
                                   : `Z-MR: z = (x − target) / σ; Z limits are ±3, MR-Z UCL = 3.267 × MR̄z. Target and σ are user-specified.`
                                 : session.advancedControlChart.result.kind === 'pPrime' ||
                                     session.advancedControlChart.result.kind === 'uPrime'
-                                  ? `Laney-justering med σz = ${formatValue(session.advancedControlChart.result.dispersionMultiplier ?? 1)} (MR̄/1,128).`
+                                  ? `Laney adjustment with σz = ${formatValue(session.advancedControlChart.result.dispersionMultiplier ?? 1)} (MR̄/1.128).`
                                   : session.advancedControlChart.result.kind === 'p' ||
                                       session.advancedControlChart.result.kind === 'u'
                                     ? language === 'sv'
@@ -10102,16 +10595,16 @@ function App() {
                           <strong>{formatValue(session.type1Gage.cgk)}</strong>
                         </div>
                         <div className="stat-cell">
-                          <span>% tolerans (6s)</span>
+                          <span>% tolerance (6s)</span>
                           <strong>{formatValue(session.type1Gage.percentTolerance)}%</strong>
                         </div>
                       </div>
                       <p className="session-caption">
-                        {100 * (1 - session.type1Gage.alpha)} % KI för bias: [
+                        {100 * (1 - session.type1Gage.alpha)}% confidence interval for bias: [
                         {formatValue(session.type1Gage.biasConfidenceInterval[0])},{' '}
-                        {formatValue(session.type1Gage.biasConfidenceInterval[1])}]. Cg använder 20
-                        % och Cgk 10 % av toleransen; gränsvärden beror på kundstandard och
-                        användning. Normalitet och stabilitet har inte testats.
+                        {formatValue(session.type1Gage.biasConfidenceInterval[1])}]. Cg uses 20% and
+                        Cgk 10% of tolerance; limits depend on customer standards and usage.
+                        Normality and stability have not been tested.
                       </p>
                     </section>
                   )}
@@ -10210,13 +10703,13 @@ function App() {
                         onRendered={revealSessionGraph}
                       />
                       <p className="session-caption">
-                        {100 * (1 - session.gageLinearity.alpha)} % KI för lutning: [
+                        {100 * (1 - session.gageLinearity.alpha)}% confidence interval for slope: [
                         {formatValue(session.gageLinearity.slopeConfidenceInterval[0])},{' '}
-                        {formatValue(session.gageLinearity.slopeConfidenceInterval[1])}].
-                        Referensintervall: [{formatValue(session.gageLinearity.minimumReference)},{' '}
-                        {formatValue(session.gageLinearity.maximumReference)}]. Bias = mätning −
-                        referens. OLS-lutningen testar linjäritet; normalitet och stabilitet har
-                        inte testats.
+                        {formatValue(session.gageLinearity.slopeConfidenceInterval[1])}]. Reference
+                        interval: [{formatValue(session.gageLinearity.minimumReference)},{' '}
+                        {formatValue(session.gageLinearity.maximumReference)}]. Bias = measurement −
+                        reference. The OLS slope tests linearity; normality and stability have not
+                        been tested.
                       </p>
                     </section>
                   )}
@@ -10877,7 +11370,10 @@ function App() {
             <button
               className="session-action"
               type="button"
-              onClick={() => setReportBuilderOpen(true)}
+              onClick={() => {
+                setReportBuilderRequested(true)
+                setReportBuilderOpen(true)
+              }}
               disabled={!session}
             >
               <FileText size={13} />
@@ -10923,7 +11419,7 @@ function App() {
               onClick={() =>
                 session &&
                 downloadFile(
-                  `${session.title} · ${session.columnName}\n${JSON.stringify(session.summary, null, 2)}\nEj verifierad analys.`,
+                  `${sessionTitle(session)} · ${session.columnName}\n${JSON.stringify(session.summary, null, 2)}\n${verificationDescription(session)}`,
                   'meanstat-session.txt',
                   'text/plain',
                 )
@@ -10938,10 +11434,26 @@ function App() {
       </div>
 
       <footer className="statusbar">
+        <OfflineStatus />
         <span className="status-item">
-          <Check size={11} />
-          {saveError ?? (savedAt ? 'Saved locally' : 'Autosave active')}
+          {saveError ? <CircleHelp size={11} /> : <Check size={11} />}
+          {saveError ??
+            (hasDraft
+              ? 'Editing, not yet saved'
+              : workbookSaveState === 'saved'
+                ? 'Workbook saved locally'
+                : 'Saving workbook…')}
         </span>
+        {Object.keys(storageErrors).length > 0 && (
+          <button
+            className="status-storage-warning"
+            type="button"
+            aria-live="polite"
+            onClick={() => setAppDialog('settings')}
+          >
+            Some local data could not be saved. Open Settings for details.
+          </button>
+        )}
         <span className="status-spacer" />
         <span className="status-message">
           {activeColumn ? `${activeColumn.id} · ${activeColumn.name}` : 'Cell'} {activeCell.row + 1}
@@ -11357,22 +11869,24 @@ function App() {
           onRun={runMacro}
           onDelete={(id) => {
             const next = macros.filter((macro) => macro.id !== id)
-            setMacros(next)
-            saveMacros(next)
+            try {
+              saveMacros(next)
+              setMacros(next)
+            } catch {
+              setToast('Could not save the macro deletion locally.')
+            }
           }}
         />
-        <ReportBuilderDialog
-          open={reportBuilderOpen}
-          appName="MeanStat"
-          sections={sessionHistory.map<ReportSection>((entry) => ({
-            id: entry.id,
-            title: `${entry.result.title} · ${entry.result.columnName}`,
-            body: entry.result.summary
-              ? `Count: ${entry.result.summary.count}\nMean: ${formatValue(entry.result.summary.mean)}\nMedian: ${formatValue(entry.result.summary.median)}\nStandard deviation: ${formatValue(entry.result.summary.standardDeviation)}`
-              : 'Analysis result available. Independent reference verification remains outstanding.',
-          }))}
-          onOpenChange={setReportBuilderOpen}
-        />
+        {reportBuilderRequested && (
+          <DialogChunkBoundary language={language}>
+            <LazyReportBuilderDialog
+              open={reportBuilderOpen}
+              appName="MeanStat"
+              sections={reportSections}
+              onOpenChange={setReportBuilderOpen}
+            />
+          </DialogChunkBoundary>
+        )}
         <DashboardDialog
           open={dashboardOpen}
           graphs={dashboardGraphSources}
@@ -11385,12 +11899,16 @@ function App() {
           columns={columns}
           rows={rows}
         />
-        <QualityStudioDialog
-          open={qualityStudioOpen}
-          language={language}
-          theme={theme}
-          onOpenChange={setQualityStudioOpen}
-        />
+        {qualityStudioRequested && (
+          <DialogChunkBoundary language={language}>
+            <LazyQualityStudioDialog
+              open={qualityStudioOpen}
+              language={language}
+              theme={theme}
+              onOpenChange={setQualityStudioOpen}
+            />
+          </DialogChunkBoundary>
+        )}
         <AcceptanceSamplingDialog
           open={acceptanceSamplingDialogOpen}
           language={language}
@@ -11550,14 +12068,27 @@ function App() {
           onOpenChange={setPowerDialogOpen}
           onSubmit={(request) => void runPowerAnalysis(request)}
         />
-        <InnovationPortfolioDialog
-          open={innovationPortfolioOpen}
-          onOpenChange={setInnovationPortfolioOpen}
-        />
-        <InnovationWorkbenchDialog
-          open={innovationWorkbenchOpen}
-          onOpenChange={setInnovationWorkbenchOpen}
-        />
+        {innovationPortfolioRequested && (
+          <DialogChunkBoundary language={language}>
+            <LazyInnovationPortfolioDialog
+              open={innovationPortfolioOpen}
+              onOpenChange={setInnovationPortfolioOpen}
+            />
+          </DialogChunkBoundary>
+        )}
+        {innovationWorkbenchRequested && (
+          <DialogChunkBoundary language={language}>
+            <LazyInnovationWorkbenchDialog
+              open={innovationWorkbenchOpen}
+              onOpenChange={setInnovationWorkbenchOpen}
+            />
+          </DialogChunkBoundary>
+        )}
+        {stickyBoardRequested && (
+          <DialogChunkBoundary language={language}>
+            <LazyStickyBoardDialog open={stickyBoardOpen} onOpenChange={setStickyBoardOpen} />
+          </DialogChunkBoundary>
+        )}
         <FlowchartEditor
           open={flowchartEditorOpen}
           language={language}
@@ -11753,6 +12284,16 @@ function App() {
                     </button>
                   </div>
                 </fieldset>
+                <LocalBackupPanel
+                  getWorkbook={() => workbookDocument(useWorkbookStore.getState())}
+                  workbookAvailable={!workbookLoadFailed}
+                  onRestoreStart={() => {
+                    restoreInProgressRef.current = true
+                  }}
+                  onRestoreFailure={() => {
+                    restoreInProgressRef.current = false
+                  }}
+                />
               </div>
             ) : appDialog === 'about' ? (
               <p className="app-dialog-copy">
@@ -11771,20 +12312,26 @@ function App() {
                   Analysis results identify when independent reference verification is missing. A
                   working dialog does not by itself imply numerical verification.
                 </p>
+                <p>
+                  Reference fixtures cover only the cases and outputs listed, not all inputs or
+                  assumptions.
+                </p>
                 <div className="verification-registry" aria-label="Verification registry">
                   {verificationRecords().map((record) => (
                     <div className="verification-registry-row" key={record.methodId}>
                       <strong>{record.methodName}</strong>
                       <span>
                         {record.status === 'externally-verified'
-                          ? 'Externally verified'
+                          ? 'Reference fixture passed'
                           : record.status === 'fixture'
                             ? 'Fixture tested'
                             : 'Unverified'}
                       </span>
                       <small>
                         {record.fixtureCount} fixture(s) · {record.source.join(', ')}
+                        {record.tolerance && ` · Tolerance: ${record.tolerance}`}
                       </small>
+                      <small>{record.note}</small>
                     </div>
                   ))}
                 </div>

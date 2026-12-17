@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Hypothesis Testing: Choosing a Statistical Test | MeanStat</title>
+    <meta
+      name="description"
+      content="Learn how to choose a t-test or ANOVA, interpret confidence intervals and p-values, and check assumptions in MeanStat."
+    />
+    <link rel="canonical" href="https://www.meanstat.com/guides/hypothesis-testing.html" />
+    <meta property="og:type" content="article" />
+    <meta property="og:site_name" content="MeanStat" />
+    <meta property="og:url" content="https://www.meanstat.com/guides/hypothesis-testing.html" />
+    <meta
+      property="og:title"
+      content="Hypothesis Testing: Choosing a Statistical Test | MeanStat"
+    />
+    <meta
+      property="og:description"
+      content="Choose a test, interpret its output and review assumptions before drawing conclusions."
+    />
+    <meta property="og:image" content="https://www.meanstat.com/meanstat-og.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="twitter:title"
+      content="Hypothesis Testing: Choosing a Statistical Test | MeanStat"
+    />
+    <meta
+      name="twitter:description"
+      content="Choose a test, interpret its output and review assumptions before drawing conclusions."
+    />
+    <meta name="twitter:image" content="https://www.meanstat.com/meanstat-og.png" />
+    <link rel="icon" href="/meanstat-icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/guides/guide.css" />
+  </head>
+  <body>
+    <header>
+      <div class="bar">
+        <a class="brand" href="/">
+          <img class="brand-mark" src="/meanstat-icon.svg" alt="" width="38" height="38" />
+          <span
+            ><strong>Mean<span>Stat</span></strong
+            ><small>Statistical Analysis &amp; Quality Tools</small></span
+          >
+        </a>
+        <nav aria-label="Main navigation">
+          <a href="/">Open app</a><a href="/guides/index.html">All guides</a
+          ><a href="/privacy.html">Privacy</a>
+        </nav>
+      </div>
+    </header>
+    <main>
+      <p class="eyebrow">Statistical analysis</p>
+      <h1>Choose and interpret a hypothesis test</h1>
+      <p class="lead">
+        A useful test begins with a clear question, an appropriate comparison and data collected for
+        that question.
+      </p>
+      <h2>Which test fits the comparison?</h2>
+      <ul>
+        <li>
+          <strong>One-sample t-test:</strong> compare a numeric sample mean with a specified value.
+        </li>
+        <li>
+          <strong>Paired t-test:</strong> compare two related measurements, such as before and after
+          values for the same units. Keep the observations aligned by row.
+        </li>
+        <li>
+          <strong>Two-sample t-test:</strong> compare two independent groups. MeanStat provides
+          Welch's test, which does not assume equal population variances.
+        </li>
+        <li>
+          <strong>One-way ANOVA:</strong> investigate whether group means differ across independent
+          groups. A significant overall result alone does not identify which groups differ.
+        </li>
+      </ul>
+      <p>
+        These are starting points, not automatic prescriptions. Sampling design, dependence,
+        outliers, sample size and the suitability of model assumptions matter. MeanStat also offers
+        nonparametric methods for questions where they are appropriate.
+      </p>
+      <h2>From worksheet to result</h2>
+      <ol>
+        <li>Enter or import your data and check numeric column types and missing values.</li>
+        <li>
+          Define the comparison and hypothesis before looking at the result. Inspect the
+          distribution and investigate unusual observations.
+        </li>
+        <li>
+          Choose the method in the Statistics menu, select the relevant columns and set the
+          comparison value and significance level when applicable.
+        </li>
+        <li>
+          Review the estimated difference, confidence interval, p-value, sample size and stated
+          assumptions together.
+        </li>
+      </ol>
+      <h2>What does a p-value mean?</h2>
+      <p>
+        A p-value describes how compatible the observed data, or more extreme data under the test
+        statistic, are with the specified null model. It is not the probability that the null
+        hypothesis is true, nor does it measure the size or practical importance of an effect. A
+        confidence interval helps show the range of effect sizes compatible with the method and its
+        assumptions.
+      </p>
+      <h2>Check before reporting</h2>
+      <p>
+        Consider whether observations are independent, whether the sample represents the question,
+        and whether the method's distributional assumptions are reasonable. Multiple comparisons and
+        selective reporting can mislead. Statistical association alone does not establish causation.
+      </p>
+      <p class="notice">
+        Some analyses remain unverified against independent references. Review the verification
+        status in the app and check consequential results with an appropriate independent reference.
+      </p>
+      <h2>Continue learning</h2>
+      <p>
+        <a href="/guides/local-statistical-analysis.html">Analyze data in a local worksheet</a> ·
+        <a href="/guides/control-charts.html">Read control charts</a> ·
+        <a href="/guides/index.html">All guides</a>
+      </p>
+      <p><a class="guide-cta" href="/">Open MeanStat</a></p>
+    </main>
+    <footer>
+      <a href="/">Open MeanStat</a> · <a href="/guides/index.html">All guides</a> ·
+      <a href="/privacy.html">Data privacy</a>
+    </footer>
+  </body>
+</html>

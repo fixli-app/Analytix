@@ -19,6 +19,7 @@ import {
 } from '../quality/valueStream'
 import { DmaicToolsPanel } from './DmaicToolsPanel'
 import { QuickGuide } from '../components/QuickGuide'
+import { reportStorageFailure, writeLocalStorage } from '../utils/localStorageStatus'
 
 type QualityTool =
   | 'dmaic'
@@ -37,6 +38,7 @@ type QualityTool =
   | DmaicToolsTab
   | 'metrics'
 type DmaicPhase = 'Define' | 'Measure' | 'Analyze' | 'Improve' | 'Control'
+type QualityCategory = DmaicPhase
 type FishboneCategory = 'People' | 'Machine' | 'Method' | 'Material' | 'Measurement' | 'Environment'
 type SipocSection = 'suppliers' | 'inputs' | 'process' | 'outputs' | 'customers'
 type FmeaScore = 'severity' | 'occurrence' | 'detection'
@@ -132,11 +134,11 @@ interface QualityStudioDialogProps {
 
 const phases: DmaicPhase[] = ['Define', 'Measure', 'Analyze', 'Improve', 'Control']
 const phaseSteps: Record<DmaicPhase, string[]> = {
-  Define: ['Problemformulering och avgränsning', 'Kundkrav / VOC', 'CTQ och projektmål'],
-  Measure: ['Operativ definition', 'Datainsamlingsplan', 'Mätsystem kontrollerat'],
-  Analyze: ['Process- och datadiagram', 'Möjliga rotorsaker', 'Rotorsak verifierad'],
-  Improve: ['Lösningsalternativ', 'Pilot och riskanalys', 'Effekt verifierad'],
-  Control: ['Kontrollplan', 'Ägare och reaktionsplan', 'Överlämning genomförd'],
+  Define: ['Problem statement and scope', 'Customer requirements / VOC', 'CTQ and project goals'],
+  Measure: ['Operational definition', 'Data collection plan', 'Measurement system checked'],
+  Analyze: ['Process and data charts', 'Possible root causes', 'Root cause verified'],
+  Improve: ['Solution alternatives', 'Pilot and risk analysis', 'Effect verified'],
+  Control: ['Control plan', 'Owner and reaction plan', 'Handover completed'],
 }
 const fishboneCategories: FishboneCategory[] = [
   'People',
@@ -205,32 +207,36 @@ const qualityGuideForTool: Partial<
   },
 }
 
-const toolList: { id: QualityTool; label: [string, string] }[] = [
-  { id: 'dmaic', label: ['DMAIC-fas', 'DMAIC phase'] },
-  { id: 'sipoc', label: ['SIPOC', 'SIPOC'] },
-  { id: 'ishikawa', label: ['Fiskben', 'Ishikawa'] },
-  { id: 'fiveWhy', label: ['5 varför', '5 Why'] },
-  { id: 'fmea', label: ['FMEA', 'FMEA'] },
-  { id: 'checkSheet', label: ['Datainsamling', 'Check sheet'] },
-  { id: 'pareto', label: ['Pareto', 'Pareto'] },
-  { id: 'controlPlan', label: ['Kontrollplan', 'Control plan'] },
-  { id: 'vocCtq', label: ['VOC / CTQ', 'VOC / CTQ'] },
-  { id: 'oeeTakt', label: ['OEE / Takt', 'OEE / Takt'] },
-  { id: 'valueStream', label: ['Värdeflöde', 'Value stream'] },
-  { id: 'fiveS', label: ['5S-audit', '5S audit'] },
-  { id: 'pdca', label: ['PDCA', 'PDCA'] },
-  { id: 'swot', label: ['SWOT', 'SWOT'] },
-  { id: 'brainstorm', label: ['Brainstorm / Affinitet', 'Brainstorm / Affinity'] },
-  { id: 'decision', label: ['Beslutsmatris', 'Decision matrix'] },
-  { id: 'pugh', label: ['Pugh-matris', 'Pugh matrix'] },
-  { id: 'relations', label: ['Relationsdiagram', 'Relations diagram'] },
-  { id: 'kaizen', label: ['Kaizen', 'Kaizen'] },
-  { id: 'pokaYoke', label: ['Poka-Yoke', 'Poka-Yoke'] },
-  { id: 'faultTree', label: ['Felträd', 'Fault tree'] },
-  { id: 'copq', label: ['COPQ', 'COPQ'] },
-  { id: 'benchmark', label: ['Benchmarking', 'Benchmarking'] },
-  { id: 'beforeAfter', label: ['Före / efter', 'Before / after'] },
-  { id: 'metrics', label: ['DPMO / PPM / DPU', 'DPMO / PPM / DPU'] },
+const toolList: { id: QualityTool; label: [string, string]; category: QualityCategory }[] = [
+  { id: 'dmaic', label: ['DMAIC-fas', 'DMAIC phase'], category: 'Define' },
+  { id: 'sipoc', label: ['SIPOC', 'SIPOC'], category: 'Define' },
+  { id: 'ishikawa', label: ['Fiskben', 'Ishikawa'], category: 'Analyze' },
+  { id: 'fiveWhy', label: ['5 varför', '5 Why'], category: 'Analyze' },
+  { id: 'fmea', label: ['FMEA', 'FMEA'], category: 'Analyze' },
+  { id: 'checkSheet', label: ['Datainsamling', 'Check sheet'], category: 'Measure' },
+  { id: 'pareto', label: ['Pareto', 'Pareto'], category: 'Analyze' },
+  { id: 'controlPlan', label: ['Kontrollplan', 'Control plan'], category: 'Control' },
+  { id: 'vocCtq', label: ['VOC / CTQ', 'VOC / CTQ'], category: 'Define' },
+  { id: 'oeeTakt', label: ['OEE / Takt', 'OEE / Takt'], category: 'Measure' },
+  { id: 'valueStream', label: ['Värdeflöde', 'Value stream'], category: 'Measure' },
+  { id: 'fiveS', label: ['5S-audit', '5S audit'], category: 'Control' },
+  { id: 'pdca', label: ['PDCA', 'PDCA'], category: 'Improve' },
+  { id: 'swot', label: ['SWOT', 'SWOT'], category: 'Define' },
+  {
+    id: 'brainstorm',
+    label: ['Brainstorm / Affinitet', 'Brainstorm / Affinity'],
+    category: 'Improve',
+  },
+  { id: 'decision', label: ['Beslutsmatris', 'Decision matrix'], category: 'Improve' },
+  { id: 'pugh', label: ['Pugh-matris', 'Pugh matrix'], category: 'Improve' },
+  { id: 'relations', label: ['Relationsdiagram', 'Relations diagram'], category: 'Analyze' },
+  { id: 'kaizen', label: ['Kaizen', 'Kaizen'], category: 'Improve' },
+  { id: 'pokaYoke', label: ['Poka-Yoke', 'Poka-Yoke'], category: 'Improve' },
+  { id: 'faultTree', label: ['Felträd', 'Fault tree'], category: 'Analyze' },
+  { id: 'copq', label: ['COPQ', 'COPQ'], category: 'Measure' },
+  { id: 'benchmark', label: ['Benchmarking', 'Benchmarking'], category: 'Measure' },
+  { id: 'beforeAfter', label: ['Före / efter', 'Before / after'], category: 'Improve' },
+  { id: 'metrics', label: ['DPMO / PPM / DPU', 'DPMO / PPM / DPU'], category: 'Measure' },
 ]
 
 const kanoResponses: KanoResponse[] = ['like', 'expect', 'neutral', 'tolerate', 'dislike']
@@ -407,13 +413,14 @@ function createDefaultWorkspace(): QualityWorkspace {
 function loadWorkspace(): QualityWorkspace {
   const defaults = createDefaultWorkspace()
   try {
-    const saved = JSON.parse(
+    const raw =
       localStorage.getItem('meanstat-quality-workspace') ??
-        localStorage.getItem('statlab-quality-workspace') ??
-        localStorage.getItem('moreanalys-quality-workspace') ??
-        'null',
-    ) as Partial<QualityWorkspace> | null
-    if (!saved) return defaults
+      localStorage.getItem('statlab-quality-workspace') ??
+      localStorage.getItem('moreanalys-quality-workspace')
+    if (raw === null) return defaults
+    const saved = JSON.parse(raw) as Partial<QualityWorkspace> | null
+    if (!saved || typeof saved !== 'object' || Array.isArray(saved))
+      throw new Error('Invalid quality data.')
     return {
       ...defaults,
       ...saved,
@@ -496,7 +503,7 @@ function loadWorkspace(): QualityWorkspace {
       defectMetrics: { ...defaults.defectMetrics, ...saved.defectMetrics },
     }
   } catch {
-    return defaults
+    throw new Error('Could not read the quality workspace.')
   }
 }
 
@@ -508,8 +515,17 @@ export function QualityStudioDialog({
 }: QualityStudioDialogProps) {
   const [tool, setTool] = useState<QualityTool>('dmaic')
   const [phase, setPhase] = useState<DmaicPhase>('Define')
-  const [workspace, setWorkspace] = useState<QualityWorkspace>(loadWorkspace)
+  const [initialWorkspace] = useState(() => {
+    try {
+      return { workspace: loadWorkspace(), valid: true }
+    } catch {
+      return { workspace: createDefaultWorkspace(), valid: false }
+    }
+  })
+  const [workspace, setWorkspace] = useState<QualityWorkspace>(initialWorkspace.workspace)
   const isSwedish = language === 'sv'
+  const category = toolList.find((item) => item.id === tool)!.category
+  const visibleTools = toolList.filter((item) => item.category === category)
   const controlPlanRows = workspace.controlPlanRows ?? []
   const vocRows = workspace.vocRows ?? []
   const ctqRows = workspace.ctqRows ?? []
@@ -534,12 +550,15 @@ export function QualityStudioDialog({
   }, [language, workspace.checkSheetRows])
 
   useEffect(() => {
-    try {
-      localStorage.setItem('meanstat-quality-workspace', JSON.stringify(workspace))
-    } catch {
+    if (!initialWorkspace.valid) {
+      reportStorageFailure(
+        'meanstat-quality-workspace',
+        'Could not read quality data. Existing data was not overwritten.',
+      )
       return
     }
-  }, [workspace])
+    writeLocalStorage('meanstat-quality-workspace', JSON.stringify(workspace))
+  }, [workspace, initialWorkspace.valid])
 
   useEffect(() => {
     if (Array.isArray(workspace.controlPlanRows)) return
@@ -692,17 +711,50 @@ export function QualityStudioDialog({
               tips={qualityGuideForTool[tool]!.tips}
             />
           )}
+          <div className="quality-categories" role="group" aria-label="Quality tool categories">
+            {phases.map((item) => (
+              <button
+                type="button"
+                className="quality-category"
+                key={item}
+                aria-pressed={category === item}
+                onClick={() => {
+                  const first = toolList.find((entry) => entry.category === item)
+                  if (!first) throw new Error(`No quality tools for ${item}.`)
+                  setTool(first.id)
+                }}
+              >
+                {item}
+              </button>
+            ))}
+          </div>
           <div
             className="quality-tool-tabs"
             role="tablist"
             aria-label={isSwedish ? 'Kvalitetsverktyg' : 'Quality tools'}
+            onKeyDown={(event) => {
+              const index = visibleTools.findIndex((item) => item.id === tool)
+              let next = index
+              if (event.key === 'ArrowRight') next = (index + 1) % visibleTools.length
+              else if (event.key === 'ArrowLeft')
+                next = (index - 1 + visibleTools.length) % visibleTools.length
+              else if (event.key === 'Home') next = 0
+              else if (event.key === 'End') next = visibleTools.length - 1
+              else return
+              event.preventDefault()
+              setTool(visibleTools[next].id)
+              event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus()
+            }}
           >
-            {toolList.map((item) => (
+            {visibleTools.map((item) => (
               <button
                 className="quality-tool-tab"
                 type="button"
                 role="tab"
+                id={`quality-tool-${item.id}`}
+                aria-controls="quality-tool-panel"
                 aria-selected={tool === item.id}
+                tabIndex={tool === item.id ? 0 : -1}
                 key={item.id}
                 onClick={() => setTool(item.id)}
               >
@@ -710,7 +762,13 @@ export function QualityStudioDialog({
               </button>
             ))}
           </div>
-          <div className="quality-tool-content" role="tabpanel">
+          <div
+            className="quality-tool-content"
+            role="tabpanel"
+            id="quality-tool-panel"
+            aria-labelledby={`quality-tool-${tool}`}
+            tabIndex={0}
+          >
             {tool === 'dmaic' && (
               <section aria-label="DMAIC">
                 <div
@@ -1533,7 +1591,7 @@ function ValueStreamPanel({
   try {
     result = calculateValueStream(input)
   } catch (caught) {
-    error = caught instanceof Error ? caught.message : 'Ogiltiga indata.'
+    error = caught instanceof Error ? caught.message : 'Invalid input.'
   }
   const numberField = (
     label: string,
@@ -1824,7 +1882,7 @@ function OeeTaktPanel({
   try {
     result = calculateOeeTakt(input)
   } catch (caught) {
-    error = caught instanceof Error ? caught.message : 'Ogiltiga indata.'
+    error = caught instanceof Error ? caught.message : 'Invalid input.'
   }
 
   const fields: { key: keyof OeeTaktInput; label: string; min: number; step: string }[] = [
@@ -1952,7 +2010,7 @@ function DefectMetricsPanel({
   try {
     result = calculateDefectMetrics(input)
   } catch (caught) {
-    error = caught instanceof Error ? caught.message : 'Ogiltiga indata.'
+    error = caught instanceof Error ? caught.message : 'Invalid input.'
   }
 
   function numberField(field: keyof DefectMetricsInput, label: string, min: number, step = '1') {

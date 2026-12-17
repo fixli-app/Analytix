@@ -25,14 +25,16 @@ describe('twoSampleZ', () => {
 
   it('rejects invalid sigma, invalid mean difference, alpha, and empty groups', () => {
     expect(() => twoSampleZ([1], [2], 0, 1)).toThrow(
-      'Båda kända populationsstandardavvikelserna måste vara större än 0.',
+      'Both known population standard deviations must be greater than 0.',
     )
     expect(() => twoSampleZ([1], [2], 1, 1, Number.NaN)).toThrow(
-      'Den hypotetiska skillnaden måste vara ett ändligt tal.',
+      'The hypothesized difference must be a finite number.',
     )
     expect(() => twoSampleZ([1], [2], 1, 1, 0, 1)).toThrow(
-      'Alfa måste vara större än 0 och mindre än 1.',
+      'Alpha must be greater than 0 and less than 1.',
     )
-    expect(() => twoSampleZ([null], [2], 1, 1)).toThrow('Minst en observation krävs i varje grupp.')
+    expect(() => twoSampleZ([null], [2], 1, 1)).toThrow(
+      'At least one observation is required in each group.',
+    )
   })
 })

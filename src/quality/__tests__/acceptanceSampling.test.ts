@@ -75,7 +75,7 @@ describe('attribute acceptance sampling', () => {
   it('rejects invalid risk criteria and reports when no plan is found', () => {
     expect(() =>
       findAttributeSamplingPlan({ aql: 0.2, rql: 0.1, producerRisk: 0.05, consumerRisk: 0.1 }),
-    ).toThrow('AQL måste vara lägre än RQL.')
+    ).toThrow('AQL must be lower than RQL.')
     expect(() =>
       findAttributeSamplingPlan({
         aql: 0.01,
@@ -84,6 +84,6 @@ describe('attribute acceptance sampling', () => {
         consumerRisk: 0.01,
         maxSampleSize: 1,
       }),
-    ).toThrow('Ingen plan uppfyller båda riskkraven inom maximal stickprovsstorlek.')
+    ).toThrow('No plan satisfies both risk requirements within the maximum sample size.')
   })
 })

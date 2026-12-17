@@ -26,19 +26,19 @@ describe('oneSamplePoissonRate', () => {
 
   it('rejects invalid counts, exposure, null rate, alpha, and empty input', () => {
     expect(() => oneSamplePoissonRate([1, 1.5], 1, 1)).toThrow(
-      'Poisson-data måste vara icke-negativa heltalsräkningar.',
+      'Poisson data must be non-negative integer counts.',
     )
     expect(() => oneSamplePoissonRate([1], 0, 1)).toThrow(
-      'Exponeringen per observation måste vara större än 0.',
+      'Exposure per observation must be greater than 0.',
     )
     expect(() => oneSamplePoissonRate([1], 1, 0)).toThrow(
-      'Den hypotetiska hastigheten måste vara större än 0.',
+      'The hypothesized rate must be greater than 0.',
     )
     expect(() => oneSamplePoissonRate([1], 1, 1, 1)).toThrow(
-      'Alfa måste vara större än 0 och mindre än 1.',
+      'Alpha must be greater than 0 and less than 1.',
     )
     expect(() => oneSamplePoissonRate([null, undefined], 1, 1)).toThrow(
-      'Minst en Poisson-observation krävs.',
+      'At least one Poisson observation is required.',
     )
   })
 })

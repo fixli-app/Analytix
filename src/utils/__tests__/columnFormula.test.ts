@@ -80,26 +80,26 @@ describe('calculateColumnFormula', () => {
 
   it('rejects categorical columns and unknown identifiers', () => {
     expect(() => calculateColumnFormula('C3 + 1', 'Result', columns, rows)).toThrow(
-      'C3" är inte en numerisk kolumn',
+      'C3" is not a numeric column',
     )
     expect(() => calculateColumnFormula('C9 + 1', 'Result', columns, rows)).toThrow(
-      'C9" är inte en numerisk kolumn',
+      'C9" is not a numeric column',
     )
   })
 
   it('reports the row for non-finite calculations', () => {
     expect(() => calculateColumnFormula('C1 / (C2 - 4)', 'Result', columns, rows)).toThrow(
-      'icke-ändligt värde (rad 1)',
+      'non-finite value (row 1)',
     )
   })
 
   it('rejects malformed or unsafe syntax', () => {
     expect(() => calculateColumnFormula('C1 + )', 'Result', columns, rows)).toThrow()
     expect(() => calculateColumnFormula('C1; alert(1)', 'Result', columns, rows)).toThrow(
-      'Otillåtet tecken',
+      'Disallowed character',
     )
     expect(() => calculateColumnFormula('eval(C1)', 'Result', columns, rows)).toThrow(
-      'Okänd funktion',
+      'Unknown function',
     )
   })
 })

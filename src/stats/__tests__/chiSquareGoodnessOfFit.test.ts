@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { chiSquareGoodnessOfFit, chiSquareUniformGoodnessOfFit } from '../chiSquareGoodnessOfFit'
+import reference from './fixtures/chi-square-gof-scipy.json'
 
 describe('chiSquareUniformGoodnessOfFit', () => {
   it('tests equal expected category frequencies', () => {
@@ -71,7 +72,7 @@ describe('chiSquareUniformGoodnessOfFit', () => {
           { category: 'B', probability: 0.2 },
         ],
       ),
-    ).toThrow('Förväntade sannolikheter måste vara positiva och summera till 1.')
+    ).toThrow('Expected probabilities must be positive and sum to 1.')
     expect(() =>
       chiSquareGoodnessOfFit(
         ['A', 'C'],
@@ -80,21 +81,49 @@ describe('chiSquareUniformGoodnessOfFit', () => {
           { category: 'B', probability: 0.5 },
         ],
       ),
-    ).toThrow('Observation innehåller en kategori utan angiven sannolikhet.')
+    ).toThrow('An observation has a category without a specified probability.')
+  })
+
+  it('matches selected SciPy 1.18.1 equal and specified probability references', () => {
+    for (const fixture of reference.cases) {
+      const values = fixture.observed.flatMap((count, index) =>
+        Array.from({ length: count }, () => String(index)),
+      )
+      const result =
+        fixture.probabilities === null
+          ? chiSquareUniformGoodnessOfFit(values)
+          : chiSquareGoodnessOfFit(
+              values,
+              fixture.probabilities.map((probability, index) => ({
+                category: String(index),
+                probability,
+              })),
+            )
+
+      expect(result.observed).toEqual(fixture.observed)
+      expect(result.expected).toEqual(fixture.expected)
+      expect(result.statistic).toBeCloseTo(fixture.statistic, 11)
+      expect(result.degreesOfFreedom).toBe(fixture.degreesOfFreedom)
+      if (fixture.pValue < 1e-8) {
+        expect(Math.abs(result.pValue / fixture.pValue - 1)).toBeLessThan(1e-9)
+      } else {
+        expect(result.pValue).toBeCloseTo(fixture.pValue, 11)
+      }
+    }
   })
 
   it('rejects invalid alpha, empty, single-category, and invalid categorical values', () => {
     expect(() => chiSquareUniformGoodnessOfFit(['A', 'B'], 1)).toThrow(
-      'Alfa måste vara större än 0 och mindre än 1.',
+      'Alpha must be greater than 0 and less than 1.',
     )
     expect(() => chiSquareUniformGoodnessOfFit([null, undefined])).toThrow(
-      'Inga observationer finns för goodness-of-fit-testet.',
+      'There are no observations for the goodness-of-fit test.',
     )
     expect(() => chiSquareUniformGoodnessOfFit(['A', 'A'])).toThrow(
-      'Goodness-of-fit-test kräver minst två kategorier.',
+      'The goodness-of-fit test requires at least two categories.',
     )
     expect(() => chiSquareUniformGoodnessOfFit(['A', ''])).toThrow(
-      'Kategorikolumnen innehåller ogiltiga värden.',
+      'The category column contains invalid values.',
     )
   })
 })

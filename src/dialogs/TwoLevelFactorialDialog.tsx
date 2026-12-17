@@ -22,6 +22,11 @@ export type TwoLevelFactorialRequest =
       factorColumnIds: string[]
       alpha: number
     }
+  | {
+      kind: 'analyze-fractional'
+      responseColumnId: string
+      factorColumnIds: string[]
+    }
 
 interface TwoLevelFactorialDialogProps {
   open: boolean
@@ -39,6 +44,7 @@ export function TwoLevelFactorialDialog({
   onSubmit,
 }: TwoLevelFactorialDialogProps) {
   const [tab, setTab] = useState<'create' | 'analyze'>('create')
+  const [analysisType, setAnalysisType] = useState<'full' | 'fractional'>('full')
   const [designType, setDesignType] = useState<
     'full' | 'fractional' | 'box-behnken' | 'central-composite' | 'simplex-lattice' | 'taguchi'
   >('full')
@@ -64,7 +70,15 @@ export function TwoLevelFactorialDialog({
 
   useEffect(() => {
     if (!open) return
+    const doeOrderColumns = new Set(['stdorder', 'runorder'])
+    const isDoeWorksheet = ['stdorder', 'runorder', 'response'].every((name) =>
+      numericColumns.some((column) => column.name.trim().toLocaleLowerCase() === name),
+    )
+    const responseColumn = isDoeWorksheet
+      ? numericColumns.find((column) => column.name.trim().toLocaleLowerCase() === 'response')
+      : numericColumns[0]
     setTab('create')
+    setAnalysisType('full')
     setFactors([
       { name: 'A', low: -1, high: 1 },
       { name: 'B', low: -1, high: 1 },
@@ -73,8 +87,18 @@ export function TwoLevelFactorialDialog({
     setCenterPoints('2')
     setRandomize(true)
     setSeed('42')
-    setResponseColumnId(numericColumns[0]?.id ?? '')
-    setFactorColumnIds(numericColumns.slice(1, 3).map((column) => column.id))
+    setResponseColumnId(responseColumn?.id ?? '')
+    setFactorColumnIds(
+      isDoeWorksheet
+        ? numericColumns
+            .filter(
+              (column) =>
+                column.id !== responseColumn?.id &&
+                !doeOrderColumns.has(column.name.trim().toLocaleLowerCase()),
+            )
+            .map((column) => column.id)
+        : numericColumns.slice(1, 3).map((column) => column.id),
+    )
     setAlpha('0.05')
     setError('')
   }, [numericColumns, open])
@@ -94,7 +118,12 @@ export function TwoLevelFactorialDialog({
     setFactors((current) =>
       Array.from(
         { length: count },
-        (_, index) => current[index] ?? { name: `X${index + 1}`, low: -1, high: 1 },
+        (_, index) =>
+          current[index] ?? {
+            name: String.fromCharCode('A'.charCodeAt(0) + index),
+            low: -1,
+            high: 1,
+          },
       ),
     )
   }
@@ -150,22 +179,28 @@ export function TwoLevelFactorialDialog({
       })
     } else {
       const significance = Number(alpha)
+      const minimumFactors = analysisType === 'fractional' ? 3 : 2
       if (
-        factorColumnIds.length < 2 ||
+        factorColumnIds.length < minimumFactors ||
         factorColumnIds.length > 8 ||
         factorColumnIds.includes(responseColumnId) ||
-        !Number.isFinite(significance) ||
-        significance <= 0 ||
-        significance >= 1
+        (analysisType === 'full' &&
+          (!Number.isFinite(significance) || significance <= 0 || significance >= 1))
       ) {
         setError(
-          isSwedish
-            ? 'Välj ett svar, 2–8 faktorer och en giltig α-nivå.'
-            : 'Choose a response, 2–8 factors, and a valid alpha level.',
+          analysisType === 'fractional'
+            ? 'Choose a response and 3–8 numeric factors.'
+            : isSwedish
+              ? 'Välj ett svar, 2–8 faktorer och en giltig α-nivå.'
+              : 'Choose a response, 2–8 factors, and a valid alpha level.',
         )
         return
       }
-      onSubmit({ kind: 'analyze', responseColumnId, factorColumnIds, alpha: significance })
+      if (analysisType === 'fractional') {
+        onSubmit({ kind: 'analyze-fractional', responseColumnId, factorColumnIds })
+      } else {
+        onSubmit({ kind: 'analyze', responseColumnId, factorColumnIds, alpha: significance })
+      }
     }
     onOpenChange(false)
   }
@@ -376,10 +411,32 @@ export function TwoLevelFactorialDialog({
             ) : (
               <>
                 <label className="dialog-field">
+                  <span>{isSwedish ? 'Analysmetod' : 'Analysis method'}</span>
+                  <select
+                    value={analysisType}
+                    onChange={(event) =>
+                      setAnalysisType(event.target.value as 'full' | 'fractional')
+                    }
+                  >
+                    <option value="full">
+                      {isSwedish ? 'Fullfaktoriella effekter' : 'Full-factorial effects'}
+                    </option>
+                    <option value="fractional">
+                      {isSwedish ? 'Fraktionell effektscreening' : 'Fractional effect screening'}
+                    </option>
+                  </select>
+                </label>
+                <label className="dialog-field">
                   <span>{isSwedish ? 'Svarskolumn' : 'Response column'}</span>
                   <select
                     value={responseColumnId}
-                    onChange={(event) => setResponseColumnId(event.target.value)}
+                    onChange={(event) => {
+                      const columnId = event.target.value
+                      setResponseColumnId(columnId)
+                      setFactorColumnIds((current) =>
+                        current.filter((factorId) => factorId !== columnId),
+                      )
+                    }}
                   >
                     {numericColumns.map((column) => (
                       <option value={column.id} key={column.id}>
@@ -407,22 +464,28 @@ export function TwoLevelFactorialDialog({
                       </label>
                     ))}
                 </fieldset>
-                <label className="dialog-field">
-                  <span>{isSwedish ? 'Signifikansnivå (α)' : 'Significance level (alpha)'}</span>
-                  <input
-                    type="number"
-                    min="0.0001"
-                    max="0.9999"
-                    step="any"
-                    value={alpha}
-                    onChange={(event) => setAlpha(event.target.value)}
-                    required
-                  />
-                </label>
+                {analysisType === 'full' && (
+                  <label className="dialog-field">
+                    <span>{isSwedish ? 'Signifikansnivå (α)' : 'Significance level (alpha)'}</span>
+                    <input
+                      type="number"
+                      min="0.0001"
+                      max="0.9999"
+                      step="any"
+                      value={alpha}
+                      onChange={(event) => setAlpha(event.target.value)}
+                      required
+                    />
+                  </label>
+                )}
                 <p className="session-caption">
-                  {isSwedish
-                    ? 'Kräver alla 2ᵏ fullfaktoriella hörn och replikat eller centrumkörningar för att skatta fel. Modellen är ej oberoende referensverifierad.'
-                    : 'Requires all 2^k full-factorial corners and replicates or center points to estimate error. Model is not independently reference-verified.'}
+                  {analysisType === 'fractional'
+                    ? isSwedish
+                      ? 'Kräver en komplett, balanserad reguljär halv-, fjärdedels- eller åttondelsdesign med två nivåer. Visar aliaserade huvudeffektkontraster utan p-värden; ej oberoende referensverifierad.'
+                      : 'Requires a complete, balanced regular half-, quarter-, or one-eighth design with two levels. Shows aliased main-effect contrasts without p-values; not independently reference-verified.'
+                    : isSwedish
+                      ? 'Kräver alla 2ᵏ fullfaktoriella hörn och replikat eller centrumkörningar för att skatta fel. Modellen är ej oberoende referensverifierad.'
+                      : 'Requires all 2^k full-factorial corners and replicates or center points to estimate error. Model is not independently reference-verified.'}
                 </p>
               </>
             )}
@@ -440,15 +503,22 @@ export function TwoLevelFactorialDialog({
               <button
                 className="dialog-button primary"
                 type="submit"
-                disabled={tab === 'analyze' && numericColumns.length < 3}
+                disabled={
+                  tab === 'analyze' &&
+                  numericColumns.length < (analysisType === 'fractional' ? 4 : 3)
+                }
               >
                 {tab === 'create'
                   ? isSwedish
                     ? 'Skapa arbetsblad'
                     : 'Create worksheet'
-                  : isSwedish
-                    ? 'Kör DOE-analys'
-                    : 'Run DOE analysis'}
+                  : analysisType === 'fractional'
+                    ? isSwedish
+                      ? 'Kör fraktionell screening'
+                      : 'Run fractional screening'
+                    : isSwedish
+                      ? 'Kör DOE-analys'
+                      : 'Run DOE analysis'}
               </button>
             </div>
           </form>

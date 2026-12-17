@@ -29,14 +29,14 @@ describe('gageRunChart', () => {
         operators: ['A', 'B', 'A'],
         measurements: [1, 2, 3],
       }),
-    ).toThrow('Minst två replikat per del-operatörskombination')
+    ).toThrow('At least two replicates per part-operator combination')
     expect(() =>
       gageRunChart({
         parts: ['P1', 'P1', 'P2', 'P2'],
         operators: ['A', 'A', 'A', 'B'],
         measurements: [1, 2, 3, 4],
       }),
-    ).toThrow('komplett, balanserat')
+    ).toThrow('complete, balanced')
   })
 })
 
@@ -63,9 +63,9 @@ describe('type1GageStudy', () => {
   it('rejects constant measurements and invalid study settings', () => {
     expect(() =>
       type1GageStudy({ measurements: [5, 5, 5], referenceValue: 5, tolerance: 1 }),
-    ).toThrow('utan observerad mätvariation')
+    ).toThrow('without observed measurement variation')
     expect(() => type1GageStudy({ measurements: [1, 2], referenceValue: 1, tolerance: 0 })).toThrow(
-      'Tolerans',
+      'Tolerance',
     )
   })
 })
@@ -98,16 +98,16 @@ describe('gageLinearityAndBias', () => {
 
     expect(() =>
       gageLinearityAndBias({ referenceValues: [1, 1, 2], measurements: [1, 1.1, 2.1] }),
-    ).toThrow('tre referensnivåer')
+    ).toThrow('three reference levels')
   })
 
   it('rejects mismatched lengths and invalid significance levels', () => {
     expect(() =>
       gageLinearityAndBias({ referenceValues: [1, 2, 3], measurements: [1, 2] }),
-    ).toThrow('samma antal rader')
+    ).toThrow('same number of rows')
     expect(() =>
       gageLinearityAndBias({ referenceValues: [1, 2, 3], measurements: [1, 2, 3], alpha: 1 }),
-    ).toThrow('Signifikansnivån')
+    ).toThrow('Significance level')
   })
 })
 
@@ -152,17 +152,17 @@ describe('nestedGageRr', () => {
   it('rejects incomplete or unbalanced nested layouts', () => {
     const fixture = nestedFixture()
     expect(() => nestedGageRr({ ...fixture, parts: fixture.parts.slice(1) })).toThrow(
-      'samma antal rader',
+      'same number of rows',
     )
     expect(() =>
       nestedGageRr({ ...fixture, measurements: [null, ...fixture.measurements.slice(1)] }),
-    ).toThrow('kompletta')
+    ).toThrow('complete')
     expect(() =>
       nestedGageRr({
         parts: ['P1', 'P1', 'P2', 'P2', 'P3', 'P3', 'P4', 'P4', 'P5', 'P5'],
         operators: ['A', 'A', 'A', 'A', 'A', 'A', 'B', 'B', 'B', 'B'],
         measurements: [1, 2, 2, 3, 3, 4, 1, 2, 2, 3],
       }),
-    ).toThrow('samma antal delar per operatör')
+    ).toThrow('same number of parts per operator')
   })
 })

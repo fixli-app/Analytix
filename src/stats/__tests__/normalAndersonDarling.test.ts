@@ -38,16 +38,16 @@ describe('normalAndersonDarling', () => {
     expect(result.alpha).toBe(0.1)
 
     expect(() => normalAndersonDarling([1, 2, 3, 4, 5, 6, 7])).toThrow(
-      'Minst åtta kompletta observationer krävs för Anderson-Darling-testet.',
+      'At least eight complete observations are required for the Anderson-Darling test.',
     )
     expect(() => normalAndersonDarling([1, 2, 3, 4, 5, 6, 7, Number.NaN])).toThrow(
-      'Kolumnen innehåller värden som inte är ändliga tal.',
+      'The column contains non-finite values.',
     )
     expect(() => normalAndersonDarling(Array(8).fill(2))).toThrow(
-      'Anderson-Darling-test kan inte beräknas för en konstant kolumn.',
+      'The Anderson-Darling test cannot be calculated for a constant column.',
     )
     expect(() => normalAndersonDarling([1, 2, 3, 4, 5, 6, 7, 8], 1)).toThrow(
-      'Alfa måste vara större än 0 och mindre än 1.',
+      'Alpha must be greater than 0 and less than 1.',
     )
   })
 })

@@ -24,16 +24,16 @@ describe('compareVariances', () => {
 
   it('rejects invalid alpha, undersized, non-finite, and constant groups', () => {
     expect(() => compareVariances([1, 2], [1, 2], 0)).toThrow(
-      'Alfa måste vara större än 0 och mindre än 1.',
+      'Alpha must be greater than 0 and less than 1.',
     )
     expect(() => compareVariances([1], [1, 2])).toThrow(
-      'Minst två observationer krävs i varje grupp.',
+      'At least two observations are required in each group.',
     )
     expect(() => compareVariances([1, Number.NaN], [1, 2])).toThrow(
-      'Grupperna innehåller värden som inte är ändliga tal.',
+      'The groups contain non-finite values.',
     )
     expect(() => compareVariances([2, 2, 2], [1, 2, 3])).toThrow(
-      'Båda grupperna måste variera för variansjämförelserna.',
+      'Both groups must vary for the variance comparisons.',
     )
   })
 })

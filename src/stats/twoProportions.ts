@@ -27,13 +27,13 @@ export function twoProportions(
   alpha = 0.05,
 ): TwoProportionsResult {
   if (!Number.isFinite(alpha) || alpha <= 0 || alpha >= 1) {
-    throw new Error('Alfa måste vara större än 0 och mindre än 1.')
+    throw new Error('Alpha must be greater than 0 and less than 1.')
   }
 
   const first = completeCases(firstValues)
   const second = completeCases(secondValues)
   if (first.length === 0 || second.length === 0) {
-    throw new Error('Minst en observation krävs i varje grupp.')
+    throw new Error('At least one observation is required in each group.')
   }
 
   const successes1 = first.reduce((total, value) => total + value, 0)
@@ -47,7 +47,7 @@ export function twoProportions(
     pooledProportion * (1 - pooledProportion) * (1 / count1 + 1 / count2),
   )
   if (standardError === 0) {
-    throw new Error('Det poolade utfallet har ingen variation under H₀.')
+    throw new Error('The pooled outcome has no variation under H₀.')
   }
 
   const difference = proportion1 - proportion2
@@ -85,7 +85,7 @@ export function twoProportions(
 function completeCases(values: readonly (number | null | undefined)[]): number[] {
   const observations = values.filter((value) => value !== null && value !== undefined)
   if (observations.some((value) => !Number.isFinite(value) || (value !== 0 && value !== 1))) {
-    throw new Error('Grupperna måste bara innehålla värdena 0 och 1.')
+    throw new Error('The groups must contain only 0 and 1.')
   }
   return observations
 }

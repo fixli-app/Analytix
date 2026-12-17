@@ -38,13 +38,13 @@ describe('calculateOeeTakt', () => {
   })
 
   it('rejects invalid time and count inputs', () => {
-    expect(() => calculateOeeTakt({ ...fixture, availableTime: 0 })).toThrow('Tillgänglig tid')
-    expect(() => calculateOeeTakt({ ...fixture, plannedDowntime: 480 })).toThrow('Planerat stopp')
+    expect(() => calculateOeeTakt({ ...fixture, availableTime: 0 })).toThrow('Available time')
+    expect(() => calculateOeeTakt({ ...fixture, plannedDowntime: 480 })).toThrow('Planned downtime')
     expect(() => calculateOeeTakt({ ...fixture, unplannedDowntime: 450 })).toThrow(
-      'Oplanerat stopp',
+      'Unplanned downtime',
     )
-    expect(() => calculateOeeTakt({ ...fixture, totalUnits: 0 })).toThrow('Producerat antal')
-    expect(() => calculateOeeTakt({ ...fixture, goodUnits: 721 })).toThrow('Godkänt antal')
-    expect(() => calculateOeeTakt({ ...fixture, customerDemand: 0 })).toThrow('Kundbehov')
+    expect(() => calculateOeeTakt({ ...fixture, totalUnits: 0 })).toThrow('Total units')
+    expect(() => calculateOeeTakt({ ...fixture, goodUnits: 721 })).toThrow('Good units')
+    expect(() => calculateOeeTakt({ ...fixture, customerDemand: 0 })).toThrow('Customer demand')
   })
 })

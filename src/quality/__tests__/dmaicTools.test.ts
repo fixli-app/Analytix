@@ -129,12 +129,12 @@ describe('evaluateFaultTree', () => {
         { id: 'a', parentId: 'b', label: 'A', kind: 'or', probability: 0 },
         { id: 'b', parentId: 'a', label: 'B', kind: 'or', probability: 0 },
       ]),
-    ).toThrow('innehåller en cykel')
+    ).toThrow('contains a cycle')
     expect(() =>
       evaluateFaultTree([
         { id: 'top', parentId: '', label: 'Top', kind: 'and', probability: 0 },
         { id: 'a', parentId: 'top', label: 'A', kind: 'event', probability: 0.1 },
       ]),
-    ).toThrow('minst två underhändelser')
+    ).toThrow('at least two child events')
   })
 })

@@ -61,41 +61,41 @@ describe('crossedGageRr', () => {
   it('rejects mismatched, missing, incomplete, unbalanced, and undersized designs', () => {
     const fixture = knownComponentFixture()
     expect(() => crossedGageRr({ ...fixture, operators: fixture.operators.slice(1) })).toThrow(
-      'Part, operatör och mätkolumn måste ha samma antal rader.',
+      'Part, operator, and measurement columns must have the same number of rows.',
     )
     expect(() =>
       crossedGageRr({ ...fixture, measurements: [null, ...fixture.measurements.slice(1)] }),
-    ).toThrow('Gage R&R kräver kompletta part-, operatörs- och mätvärden på varje rad.')
+    ).toThrow('Gage R&R requires complete part, operator, and measurement values on every row.')
     expect(() =>
       crossedGageRr({
         ...fixture,
         parts: fixture.parts.map((part) => (part === 'P2' ? 'P1' : part)),
       }),
-    ).toThrow('Crossed Gage R&R kräver minst två delar och två operatörer.')
+    ).toThrow('Crossed Gage R&R requires at least two parts and two operators.')
     expect(() =>
       crossedGageRr({
         parts: ['P1', 'P1', 'P2', 'P2'],
         operators: ['A', 'A', 'A', 'B'],
         measurements: [1, 2, 3, 4],
       }),
-    ).toThrow('komplett, balanserat antal replikat')
+    ).toThrow('complete, balanced number of replicates')
     expect(() =>
       crossedGageRr({
         parts: ['P1', 'P2'],
         operators: ['A', 'A'],
         measurements: [1, 2],
       }),
-    ).toThrow('Crossed Gage R&R kräver minst två delar och två operatörer.')
+    ).toThrow('Crossed Gage R&R requires at least two parts and two operators.')
   })
 
   it('rejects invalid tolerances and non-finite measurements', () => {
     const fixture = knownComponentFixture()
     expect(() => crossedGageRr({ ...fixture, tolerance: 0 })).toThrow(
-      'Tolerans måste vara ett ändligt tal större än 0.',
+      'Tolerance must be a finite number greater than 0.',
     )
     expect(() =>
       crossedGageRr({ ...fixture, measurements: [Number.NaN, ...fixture.measurements.slice(1)] }),
-    ).toThrow('Mätvärden måste vara ändliga tal.')
+    ).toThrow('Measurements must be finite numbers.')
   })
 
   it('does not turn floating-point noise into a false part-operator interaction', () => {
@@ -139,9 +139,9 @@ describe('destructiveGageRr', () => {
     }
     expect(() =>
       destructiveGageRr({ ...input, specimenIds: ['S1', 'S1', ...input.specimenIds.slice(2)] }),
-    ).toThrow('exakt en gång')
+    ).toThrow('exactly once')
     expect(() =>
       destructiveGageRr({ ...input, specimenIds: [null, ...input.specimenIds.slice(1)] }),
-    ).toThrow('unikt, ifyllt')
+    ).toThrow('unique, non-empty')
   })
 })

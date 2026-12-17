@@ -30,6 +30,7 @@ import { GraphPlot } from '../charts/GraphPlot'
 import type { GraphModel } from '../charts/graphData'
 import type { SheetColumn, SheetRow } from '../store/workbook'
 import { QuickGuide } from '../components/QuickGuide'
+import { reportStorageFailure, writeLocalStorage } from '../utils/localStorageStatus'
 import {
   evaluateDashboardExpression,
   uniqueColumnValues,
@@ -157,6 +158,7 @@ export function DashboardDialog({
   const [rlsRules, setRlsRules] = useState<RowLevelSecurityRule[]>([])
   const [rlsRole, setRlsRole] = useState('Sales')
   const [mobileLayout, setMobileLayout] = useState(false)
+  const [storageReady, setStorageReady] = useState(false)
   const [performanceMs, setPerformanceMs] = useState(0)
   const [crossFilterValues, setCrossFilterValues] = useState<string[]>([])
   const canvasRef = useRef<HTMLDivElement>(null)
@@ -177,25 +179,29 @@ export function DashboardDialog({
         rlsRules?: RowLevelSecurityRule[]
         mobileLayout?: boolean
       }
+      if (!saved || typeof saved !== 'object' || Array.isArray(saved))
+        throw new Error('Invalid dashboard model.')
       if (saved.measures) setMeasures(saved.measures)
       if (saved.relations) setRelations(saved.relations)
       if (saved.rlsRules) setRlsRules(saved.rlsRules)
       if (typeof saved.mobileLayout === 'boolean') setMobileLayout(saved.mobileLayout)
+      setStorageReady(true)
     } catch {
-      // Invalid saved model state is ignored and can be rebuilt in the panel.
+      reportStorageFailure(
+        'meanstat-dashboard-model',
+        'Could not read the dashboard model. Existing data was not overwritten.',
+      )
     }
   }, [])
 
   useEffect(() => {
-    try {
-      localStorage.setItem(
+    if (storageReady) {
+      writeLocalStorage(
         'meanstat-dashboard-model',
         JSON.stringify({ measures, relations, rlsRules, mobileLayout }),
       )
-    } catch {
-      // LocalStorage may be unavailable in private or restricted browser contexts.
     }
-  }, [measures, relations, rlsRules, mobileLayout])
+  }, [measures, relations, rlsRules, mobileLayout, storageReady])
 
   useEffect(() => {
     const started = performance.now()

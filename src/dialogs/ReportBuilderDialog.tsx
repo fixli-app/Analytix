@@ -1,13 +1,16 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
 import { Download, FileText, Printer, X } from 'lucide-react'
 import { jsPDF } from 'jspdf'
-import { Document, Packer, Paragraph, HeadingLevel, TextRun } from 'docx'
+import { Document, Packer, Paragraph, HeadingLevel, ImageRun, TextRun } from 'docx'
+import type { GraphModel } from '../charts/graphData'
+import { exportGraphImage, imageDataUriToBytes } from '../charts/exportGraphImage'
 
 export interface ReportSection {
   id: string
   title: string
   body: string
+  graphs?: { id: string; alt: string; model: GraphModel }[]
 }
 
 interface ReportBuilderDialogProps {
@@ -25,16 +28,76 @@ export function ReportBuilderDialog({
 }: ReportBuilderDialogProps) {
   const [title, setTitle] = useState('MeanStat analysis report')
   const [subtitle, setSubtitle] = useState('Analysis summary')
+  const [includeCharts, setIncludeCharts] = useState(true)
+  const [chartImages, setChartImages] = useState<Record<string, string>>({})
+  const [chartLoading, setChartLoading] = useState(false)
+  const [chartError, setChartError] = useState('')
+  const charts = useMemo(() => sections.flatMap((section) => section.graphs ?? []), [sections])
+
+  useEffect(() => {
+    if (!open || !includeCharts || charts.length === 0) {
+      setChartImages({})
+      setChartError('')
+      setChartLoading(false)
+      return
+    }
+    if (charts.length > 12) {
+      setChartImages({})
+      setChartError(
+        'This report contains more than 12 charts. Turn off chart images or reduce the report size.',
+      )
+      setChartLoading(false)
+      return
+    }
+    let active = true
+    setChartLoading(true)
+    setChartError('')
+    void (async () => {
+      const entries: [string, string][] = []
+      for (const chart of charts) {
+        entries.push([chart.id, await exportGraphImage(chart.model)])
+        if (active) setChartImages(Object.fromEntries(entries))
+      }
+    })()
+      .then(() => {
+        if (active) setChartLoading(false)
+      })
+      .catch((error: unknown) => {
+        if (active) {
+          setChartImages({})
+          setChartError(
+            error instanceof Error
+              ? `Could not prepare report charts: ${error.message}`
+              : 'Could not prepare report charts.',
+          )
+        }
+      })
+      .finally(() => {
+        if (active) setChartLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [charts, includeCharts, open])
 
   const reportHtml = useMemo(() => {
     const sectionHtml = sections
-      .map(
-        (section) =>
-          `<section><h2>${escapeHtml(section.title)}</h2><div>${escapeHtml(section.body).replace(/\n/g, '<br/>')}</div></section>`,
-      )
+      .map((section) => {
+        const images = includeCharts
+          ? (section.graphs ?? [])
+              .map((chart) => {
+                const image = chartImages[chart.id]
+                return image
+                  ? `<figure><img src="${image}" alt="${escapeHtml(chart.alt)}"><figcaption>${escapeHtml(chart.alt)}</figcaption></figure>`
+                  : ''
+              })
+              .join('')
+          : ''
+        return `<section><h2>${escapeHtml(section.title)}</h2><div>${escapeHtml(section.body).replace(/\n/g, '<br/>')}</div>${images}</section>`
+      })
       .join('')
-    return `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title><style>@page{margin:20mm}body{font-family:Arial,sans-serif;color:#173128;margin:0}header{border-bottom:2px solid #2f7861;padding-bottom:12px;margin-bottom:18px}h1{margin:0;font-size:26px}h2{font-size:16px;margin-top:22px}section{break-inside:avoid;margin-bottom:16px}.meta{color:#66766f;font-size:12px}.footer{margin-top:24px;padding-top:8px;border-top:1px solid #ccd5cf;color:#66766f;font-size:10px}</style></head><body><header><h1>${escapeHtml(title)}</h1><div class="meta">${escapeHtml(subtitle)} · ${escapeHtml(appName)} · ${escapeHtml(new Date().toLocaleString())}</div></header>${sectionHtml}<div class="footer">MeanStat report · Results remain unverified until compared with documented reference values.</div></body></html>`
-  }, [appName, sections, subtitle, title])
+    return `<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(title)}</title><style>@page{margin:20mm}body{font-family:Arial,sans-serif;color:#173128;margin:0}header{border-bottom:2px solid #2f7861;padding-bottom:12px;margin-bottom:18px}h1{margin:0;font-size:26px}h2{font-size:16px;margin-top:22px}section{break-inside:avoid;margin-bottom:16px}.meta{color:#66766f;font-size:12px}figure{margin:16px 0;break-inside:avoid}figure img{display:block;width:100%;height:auto}figcaption{color:#66766f;font-size:11px;margin-top:4px}.footer{margin-top:24px;padding-top:8px;border-top:1px solid #ccd5cf;color:#66766f;font-size:10px}</style></head><body><header><h1>${escapeHtml(title)}</h1><div class="meta">${escapeHtml(subtitle)} · ${escapeHtml(appName)} · ${escapeHtml(new Date().toLocaleString())}</div></header>${sectionHtml}<div class="footer">MeanStat report · Results remain unverified until compared with documented reference values.</div></body></html>`
+  }, [appName, chartImages, includeCharts, sections, subtitle, title])
 
   function downloadBlob(blob: Blob, name: string) {
     const url = URL.createObjectURL(blob)
@@ -98,6 +161,20 @@ export function ReportBuilderDialog({
         y += 12
       }
       y += 12
+      if (includeCharts) {
+        for (const chart of section.graphs ?? []) {
+          const image = chartImages[chart.id]
+          if (!image) continue
+          const imageWidth = pageWidth - margin * 2
+          const imageHeight = (imageWidth * 3) / 5
+          if (y + imageHeight > pageHeight - 48) {
+            pdf.addPage()
+            y = 48
+          }
+          pdf.addImage(image, 'PNG', margin, y, imageWidth, imageHeight)
+          y += imageHeight + 12
+        }
+      }
     }
 
     pdf.setFontSize(8)
@@ -122,6 +199,30 @@ export function ReportBuilderDialog({
             ...sections.flatMap((section) => [
               new Paragraph({ text: section.title, heading: HeadingLevel.HEADING_1 }),
               new Paragraph({ text: section.body }),
+              ...(includeCharts
+                ? (section.graphs ?? []).flatMap((chart) => {
+                    const image = chartImages[chart.id]
+                    return image
+                      ? [
+                          new Paragraph({
+                            children: [
+                              new ImageRun({
+                                type: 'png',
+                                data: imageDataUriToBytes(image),
+                                transformation: { width: 468, height: 280.8 },
+                                altText: {
+                                  title: chart.alt,
+                                  description: chart.alt,
+                                  name: chart.id,
+                                },
+                              }),
+                            ],
+                          }),
+                          new Paragraph({ children: [new TextRun(chart.alt)] }),
+                        ]
+                      : []
+                  })
+                : []),
             ]),
             new Paragraph({
               text: 'MeanStat report · Results remain unverified until compared with documented reference values.',
@@ -188,13 +289,34 @@ export function ReportBuilderDialog({
               <section key={section.id}>
                 <h2>{section.title}</h2>
                 <p>{section.body}</p>
+                {includeCharts &&
+                  (section.graphs ?? []).map((chart) => (
+                    <figure key={chart.id}>
+                      {chartImages[chart.id] ? (
+                        <img src={chartImages[chart.id]} alt={chart.alt} />
+                      ) : (
+                        <figcaption>{chartLoading ? 'Preparing chart…' : chart.alt}</figcaption>
+                      )}
+                    </figure>
+                  ))}
               </section>
             ))}
           </div>
+          <label className="report-include-charts">
+            <input
+              type="checkbox"
+              checked={includeCharts}
+              onChange={(event) => setIncludeCharts(event.target.checked)}
+            />
+            Include charts from the recorded analysis results
+          </label>
+          {chartLoading && <p role="status">Preparing report charts…</p>}
+          {chartError && <p role="alert">{chartError}</p>}
           <div className="dialog-actions">
             <button
               className="dialog-button secondary"
               type="button"
+              disabled={chartLoading || Boolean(chartError)}
               onClick={() => void downloadPdf()}
             >
               <FileText size={15} />
@@ -203,18 +325,25 @@ export function ReportBuilderDialog({
             <button
               className="dialog-button secondary"
               type="button"
+              disabled={chartLoading || Boolean(chartError)}
               onClick={() => void downloadDocx()}
             >
               <FileText size={15} />
               DOCX
             </button>
-            <button className="dialog-button secondary" type="button" onClick={printReport}>
+            <button
+              className="dialog-button secondary"
+              type="button"
+              disabled={chartLoading || Boolean(chartError)}
+              onClick={printReport}
+            >
               <Printer size={15} />
               Print / PDF
             </button>
             <button
               className="dialog-button secondary"
               type="button"
+              disabled={chartLoading || Boolean(chartError)}
               onClick={() => download(`${safeName(title)}.doc`, 'application/msword')}
             >
               <FileText size={15} />
@@ -223,6 +352,7 @@ export function ReportBuilderDialog({
             <button
               className="dialog-button primary"
               type="button"
+              disabled={chartLoading || Boolean(chartError)}
               onClick={() => download(`${safeName(title)}.html`, 'text/html')}
             >
               <Download size={15} />

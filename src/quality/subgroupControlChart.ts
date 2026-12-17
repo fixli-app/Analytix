@@ -66,17 +66,19 @@ export function subgroupControlChart(
   kind: SubgroupChartKind,
 ): SubgroupControlChartResult {
   if (groups.length !== values.length) {
-    throw new Error('Gruppkolumnen och mätkolumnen måste ha samma antal rader.')
+    throw new Error('Group and measurement columns must have the same number of rows.')
   }
   const subgroupMap = new Map<string, number[]>()
   for (let index = 0; index < groups.length; index += 1) {
     const group = groups[index]
     const value = values[index]
     if (!group || value === null || value === undefined) {
-      throw new Error('Subgroupdiagram kräver kompletta gruppetiketter och mätvärden på varje rad.')
+      throw new Error(
+        'Subgroup charts require complete group labels and measurements on every row.',
+      )
     }
     if (!Number.isFinite(value)) {
-      throw new Error('Mätvärden måste vara ändliga tal.')
+      throw new Error('Measurements must be finite numbers.')
     }
     const observations = subgroupMap.get(group) ?? []
     observations.push(value)
@@ -85,14 +87,14 @@ export function subgroupControlChart(
 
   const subgroupEntries = [...subgroupMap.entries()]
   if (subgroupEntries.length < 2) {
-    throw new Error('Minst två subgrupper krävs för subgroupdiagram.')
+    throw new Error('At least two subgroups are required for subgroup charts.')
   }
   const subgroupSize = subgroupEntries[0][1].length
   if (subgroupSize < 2 || !constantsBySize[subgroupSize]) {
-    throw new Error('Subgroupstorlek måste vara mellan 2 och 10 för tillgängliga styrkonstanter.')
+    throw new Error('Subgroup size must be between 2 and 10 for the available control constants.')
   }
   if (subgroupEntries.some(([, observations]) => observations.length !== subgroupSize)) {
-    throw new Error('Xbar-R/S kräver lika många kompletta mätningar i varje subgrupp.')
+    throw new Error('Xbar-R/S requires the same number of complete measurements in each subgroup.')
   }
 
   const subgroups = subgroupEntries.map(([label, observations], index) => {

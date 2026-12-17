@@ -24,18 +24,18 @@ export function oneProportion(
     hypothesizedProportion <= 0 ||
     hypothesizedProportion >= 1
   ) {
-    throw new Error('Den hypotetiska andelen måste vara större än 0 och mindre än 1.')
+    throw new Error('The hypothesized proportion must be greater than 0 and less than 1.')
   }
   if (!Number.isFinite(alpha) || alpha <= 0 || alpha >= 1) {
-    throw new Error('Alfa måste vara större än 0 och mindre än 1.')
+    throw new Error('Alpha must be greater than 0 and less than 1.')
   }
 
   const observations = values.filter((value) => value !== null && value !== undefined)
   if (observations.some((value) => !Number.isFinite(value) || (value !== 0 && value !== 1))) {
-    throw new Error('Kolumnen måste bara innehålla värdena 0 och 1.')
+    throw new Error('The column must contain only 0 and 1.')
   }
   if (observations.length < 2) {
-    throw new Error('Minst två binära observationer krävs.')
+    throw new Error('At least two binary observations are required.')
   }
 
   const successes = observations.reduce((total, value) => total + value, 0)

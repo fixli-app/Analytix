@@ -22,18 +22,18 @@ export function compareVariances(
   alpha = 0.05,
 ): VarianceComparisonResult {
   if (!Number.isFinite(alpha) || alpha <= 0 || alpha >= 1) {
-    throw new Error('Alfa måste vara större än 0 och mindre än 1.')
+    throw new Error('Alpha must be greater than 0 and less than 1.')
   }
   const first = completeCases(firstValues)
   const second = completeCases(secondValues)
   if (first.length < 2 || second.length < 2) {
-    throw new Error('Minst två observationer krävs i varje grupp.')
+    throw new Error('At least two observations are required in each group.')
   }
 
   const summary1 = describe(first)
   const summary2 = describe(second)
   if (summary1.variance === 0 || summary2.variance === 0) {
-    throw new Error('Båda grupperna måste variera för variansjämförelserna.')
+    throw new Error('Both groups must vary for the variance comparisons.')
   }
 
   const df1 = summary1.count - 1
@@ -98,7 +98,7 @@ export function compareVariances(
 function completeCases(values: readonly (number | null | undefined)[]): number[] {
   const observations = values.filter((value) => value !== null && value !== undefined)
   if (observations.some((value) => !Number.isFinite(value))) {
-    throw new Error('Grupperna innehåller värden som inte är ändliga tal.')
+    throw new Error('The groups contain non-finite values.')
   }
   return observations
 }

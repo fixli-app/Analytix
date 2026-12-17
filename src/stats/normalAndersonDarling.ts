@@ -16,21 +16,23 @@ export function normalAndersonDarling(
   alpha = 0.05,
 ): AndersonDarlingNormalResult {
   if (!Number.isFinite(alpha) || alpha <= 0 || alpha >= 1) {
-    throw new Error('Alfa måste vara större än 0 och mindre än 1.')
+    throw new Error('Alpha must be greater than 0 and less than 1.')
   }
   const observations = values.filter(
     (value): value is number => value !== null && value !== undefined,
   )
   if (observations.some((value) => !Number.isFinite(value))) {
-    throw new Error('Kolumnen innehåller värden som inte är ändliga tal.')
+    throw new Error('The column contains non-finite values.')
   }
   if (observations.length < 8) {
-    throw new Error('Minst åtta kompletta observationer krävs för Anderson-Darling-testet.')
+    throw new Error(
+      'At least eight complete observations are required for the Anderson-Darling test.',
+    )
   }
 
   const { mean, standardDeviation } = sampleMoments(observations)
   if (standardDeviation === 0) {
-    throw new Error('Anderson-Darling-test kan inte beräknas för en konstant kolumn.')
+    throw new Error('The Anderson-Darling test cannot be calculated for a constant column.')
   }
 
   const ordered = [...observations].sort((left, right) => left - right)

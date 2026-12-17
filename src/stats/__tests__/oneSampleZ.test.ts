@@ -24,16 +24,16 @@ describe('oneSampleZ', () => {
 
   it('rejects invalid mean, standard deviation, alpha, and empty input', () => {
     expect(() => oneSampleZ([1, 2], Number.NaN, 1)).toThrow(
-      'Det hypotetiska medelvärdet måste vara ett ändligt tal.',
+      'The hypothesized mean must be a finite number.',
     )
     expect(() => oneSampleZ([1, 2], 1, 0)).toThrow(
-      'Känd populationsstandardavvikelse måste vara större än 0.',
+      'The known population standard deviation must be greater than 0.',
     )
     expect(() => oneSampleZ([1, 2], 1, 1, 1)).toThrow(
-      'Alfa måste vara större än 0 och mindre än 1.',
+      'Alpha must be greater than 0 and less than 1.',
     )
     expect(() => oneSampleZ([null, undefined], 1, 1)).toThrow(
-      'Kolumnen innehåller inga numeriska värden.',
+      'The column contains no numeric values.',
     )
   })
 })

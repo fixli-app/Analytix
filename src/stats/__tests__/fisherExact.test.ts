@@ -42,13 +42,13 @@ describe('fisherExactTwoSided', () => {
 
   it('rejects empty, non-finite, and non-2x2 data', () => {
     expect(() => fisherExactTwoSided([null], ['A'])).toThrow(
-      'Inga kompletta observationer finns för Fishers test.',
+      'There are no complete observations for the Fisher test.',
     )
     expect(() => fisherExactTwoSided([1, Number.NaN], ['A', 'B'])).toThrow(
-      'Fishers testkolumner innehåller värden som inte är ändliga tal.',
+      'Fisher test columns contain non-finite values.',
     )
     expect(() => fisherExactTwoSided(['A', 'B', 'C'], ['X', 'Y', 'X'])).toThrow(
-      'Fishers exakta test kräver exakt två kategorier i varje kolumn.',
+      'Fisher exact test requires exactly two categories in each column.',
     )
   })
 })

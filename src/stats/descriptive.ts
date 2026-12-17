@@ -18,7 +18,7 @@ export function describe(values: readonly (number | null | undefined)[]): Descri
   )
 
   if (valid.length === 0) {
-    throw new Error('Kolumnen innehåller inga numeriska värden.')
+    throw new Error('The column contains no numeric values.')
   }
 
   let sum = 0

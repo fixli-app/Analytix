@@ -46,6 +46,7 @@ import {
 import { bootstrapInterval, permutationDifference } from '../stats/resampling'
 import { analyzeTwoLevelFactorial } from '../doe/twoLevelFactorial'
 import { createFractionalFactorial } from '../doe/fractionalFactorial'
+import { analyzeFractionalFactorial } from '../doe/fractionalFactorialAnalysis'
 import {
   createBoxBehnken,
   createCentralComposite,
@@ -150,6 +151,7 @@ const api = {
   permutationDifference,
   analyzeTwoLevelFactorial,
   createFractionalFactorial,
+  analyzeFractionalFactorial,
   createBoxBehnken,
   createCentralComposite,
   createSimplexLattice,

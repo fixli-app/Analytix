@@ -130,7 +130,7 @@ export function binomialAcceptanceProbability(
   defectiveFraction: number,
 ): number {
   validatePlan(sampleSize, acceptanceNumber)
-  validateFraction(defectiveFraction, 'Defektnivån')
+  validateFraction(defectiveFraction, 'Defect level')
   return binomialAcceptanceSequence(sampleSize, defectiveFraction)[acceptanceNumber]
 }
 
@@ -142,10 +142,11 @@ export function finiteLotAcceptanceProbability(
 ): number {
   validatePlan(sampleSize, acceptanceNumber)
   validateLotSize(lotSize)
-  if (sampleSize > lotSize)
-    throw new Error('Stickprovsstorleken får inte överstiga partistorleken.')
+  if (sampleSize > lotSize) throw new Error('The sample size cannot exceed the lot size.')
   if (!Number.isInteger(defectiveUnits) || defectiveUnits < 0 || defectiveUnits > lotSize) {
-    throw new Error('Antal defekta i partiet måste vara ett heltal mellan 0 och partistorleken.')
+    throw new Error(
+      'The number of defective units in the lot must be an integer between 0 and the lot size.',
+    )
   }
   const logFactorials = createLogFactorials(lotSize)
   return hypergeometricAcceptanceSequence(sampleSize, defectiveUnits, lotSize, logFactorials)[
@@ -159,18 +160,16 @@ export function findAttributeSamplingPlan(
   const { aql, rql, producerRisk, consumerRisk } = criteria
   validateFraction(aql, 'AQL')
   validateFraction(rql, 'RQL')
-  validateRisk(producerRisk, 'Producentrisken')
-  validateRisk(consumerRisk, 'Konsumentrisken')
-  if (aql >= rql) throw new Error('AQL måste vara lägre än RQL.')
+  validateRisk(producerRisk, 'Producer risk')
+  validateRisk(consumerRisk, 'Consumer risk')
+  if (aql >= rql) throw new Error('AQL must be lower than RQL.')
   const requestedMaxSampleSize = criteria.maxSampleSize ?? MAX_SAMPLE_SIZE
   if (
     !Number.isInteger(requestedMaxSampleSize) ||
     requestedMaxSampleSize < 1 ||
     requestedMaxSampleSize > MAX_SAMPLE_SIZE
   ) {
-    throw new Error(
-      `Maximal stickprovsstorlek måste vara ett heltal mellan 1 och ${MAX_SAMPLE_SIZE}.`,
-    )
+    throw new Error(`Maximum sample size must be an integer between 1 and ${MAX_SAMPLE_SIZE}.`)
   }
   if (criteria.lotSize !== undefined) validateLotSize(criteria.lotSize)
   const lotSize = criteria.lotSize
@@ -248,7 +247,7 @@ export function findAttributeSamplingPlan(
       }
     }
   }
-  throw new Error('Ingen plan uppfyller båda riskkraven inom maximal stickprovsstorlek.')
+  throw new Error('No plan satisfies both risk requirements within the maximum sample size.')
 }
 
 function binomialAcceptanceSequence(sampleSize: number, defectiveFraction: number): number[] {
@@ -331,31 +330,31 @@ function logChoose(total: number, selected: number, logFactorials: Float64Array)
 
 function validatePlan(sampleSize: number, acceptanceNumber: number) {
   if (!Number.isInteger(sampleSize) || sampleSize < 1 || sampleSize > MAX_SAMPLE_SIZE) {
-    throw new Error(`Stickprovsstorlek måste vara ett heltal mellan 1 och ${MAX_SAMPLE_SIZE}.`)
+    throw new Error(`Sample size must be an integer between 1 and ${MAX_SAMPLE_SIZE}.`)
   }
   if (
     !Number.isInteger(acceptanceNumber) ||
     acceptanceNumber < 0 ||
     acceptanceNumber > sampleSize
   ) {
-    throw new Error('Acceptanstalet måste vara ett heltal mellan 0 och stickprovsstorleken.')
+    throw new Error('The acceptance number must be an integer between 0 and the sample size.')
   }
 }
 
 function validateFraction(value: number, label: string) {
   if (!Number.isFinite(value) || value < 0 || value > 1) {
-    throw new Error(`${label} måste vara mellan 0 och 1.`)
+    throw new Error(`${label} must be between 0 and 1.`)
   }
 }
 
 function validateRisk(value: number, label: string) {
   if (!Number.isFinite(value) || value <= 0 || value >= 1) {
-    throw new Error(`${label} måste vara större än 0 och mindre än 1.`)
+    throw new Error(`${label} must be greater than 0 and less than 1.`)
   }
 }
 
 function validateLotSize(lotSize: number) {
   if (!Number.isInteger(lotSize) || lotSize < 2 || lotSize > MAX_LOT_SIZE) {
-    throw new Error(`Partistorlek måste vara ett heltal mellan 2 och ${MAX_LOT_SIZE}.`)
+    throw new Error(`Lot size must be an integer between 2 and ${MAX_LOT_SIZE}.`)
   }
 }

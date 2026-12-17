@@ -52,12 +52,12 @@ export function imrControlChart(
   values.forEach((value, index) => {
     if (value === null || value === undefined) return
     if (!Number.isFinite(value)) {
-      throw new Error('Kolumnen innehåller värden som inte är ändliga tal.')
+      throw new Error('The column contains non-finite values.')
     }
     observations.push({ observation: index + 1, value })
   })
   if (observations.length < 2) {
-    throw new Error('Minst två numeriska observationer krävs för I-MR-diagrammet.')
+    throw new Error('At least two numeric observations are required for the I-MR chart.')
   }
 
   const movingRanges: ControlChartPoint[] = []
@@ -72,7 +72,7 @@ export function imrControlChart(
   }
   if (movingRanges.length === 0) {
     throw new Error(
-      'Minst ett par intilliggande numeriska observationer krävs för I-MR-diagrammet.',
+      'At least one pair of adjacent numeric observations is required for the I-MR chart.',
     )
   }
 

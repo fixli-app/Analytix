@@ -54,7 +54,7 @@ describe('calculateDefectMetrics', () => {
         opportunitiesPerUnit: 1,
         sigmaShift: 1.5,
       }),
-    ).toThrow('Antal enheter måste vara ett positivt heltal.')
+    ).toThrow('Number of units must be a positive integer.')
     expect(() =>
       calculateDefectMetrics({
         units: 10,
@@ -63,7 +63,7 @@ describe('calculateDefectMetrics', () => {
         opportunitiesPerUnit: 1,
         sigmaShift: 1.5,
       }),
-    ).toThrow('Antal defekta enheter måste vara ett heltal mellan 0 och antal enheter.')
+    ).toThrow('Number of defective units must be an integer between 0 and the number of units.')
     expect(() =>
       calculateDefectMetrics({
         units: 10,
@@ -73,7 +73,7 @@ describe('calculateDefectMetrics', () => {
         sigmaShift: 1.5,
       }),
     ).toThrow(
-      'Antal defekter måste vara ett heltal och minst lika stort som antal defekta enheter.',
+      'Number of defects must be an integer at least as large as the number of defective units.',
     )
     expect(() =>
       calculateDefectMetrics({
@@ -83,7 +83,7 @@ describe('calculateDefectMetrics', () => {
         opportunitiesPerUnit: 0,
         sigmaShift: 1.5,
       }),
-    ).toThrow('Möjligheter per enhet måste vara ett positivt heltal.')
+    ).toThrow('Opportunities per unit must be a positive integer.')
     expect(() =>
       calculateDefectMetrics({
         units: 10,
@@ -92,6 +92,6 @@ describe('calculateDefectMetrics', () => {
         opportunitiesPerUnit: 1,
         sigmaShift: -1,
       }),
-    ).toThrow('Sigma-skiftet måste vara ett ändligt, icke-negativt tal.')
+    ).toThrow('Sigma shift must be a finite, non-negative number.')
   })
 })

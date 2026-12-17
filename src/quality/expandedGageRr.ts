@@ -50,10 +50,12 @@ export function expandedGageRr(input: ExpandedGageRrInput): ExpandedGageRrResult
     parts.length !== conditions.length ||
     parts.length !== measurements.length
   ) {
-    throw new Error('Part, operatör, extra faktor och mätkolumn måste ha samma antal rader.')
+    throw new Error(
+      'Part, operator, extra factor, and measurement columns must have the same number of rows.',
+    )
   }
   if (tolerance !== null && (!Number.isFinite(tolerance) || tolerance <= 0)) {
-    throw new Error('Tolerans måste vara ett ändligt tal större än 0.')
+    throw new Error('Tolerance must be a finite number greater than 0.')
   }
 
   const partLevels = new Set<string>()
@@ -66,9 +68,11 @@ export function expandedGageRr(input: ExpandedGageRrInput): ExpandedGageRrResult
     const condition = conditions[index]?.trim()
     const measurement = measurements[index]
     if (!part || !operator || !condition || measurement === null || measurement === undefined) {
-      throw new Error('Expanded Gage R&R kräver kompletta faktor- och mätvärden på varje rad.')
+      throw new Error(
+        'Expanded Gage R&R requires complete factor and measurement values on every row.',
+      )
     }
-    if (!Number.isFinite(measurement)) throw new Error('Mätvärden måste vara ändliga tal.')
+    if (!Number.isFinite(measurement)) throw new Error('Measurements must be finite numbers.')
     partLevels.add(part)
     operatorLevels.add(operator)
     conditionLevels.add(condition)
@@ -82,15 +86,18 @@ export function expandedGageRr(input: ExpandedGageRrInput): ExpandedGageRrResult
   const orderedOperators = [...operatorLevels].sort((left, right) => left.localeCompare(right))
   const orderedConditions = [...conditionLevels].sort((left, right) => left.localeCompare(right))
   if (orderedParts.length < 2 || orderedOperators.length < 2 || orderedConditions.length < 2) {
-    throw new Error('Expanded Gage R&R kräver minst två nivåer för del, operatör och extra faktor.')
+    throw new Error(
+      'Expanded Gage R&R requires at least two levels for part, operator, and extra factor.',
+    )
   }
   const replicatesPerCell = cells.values().next().value?.values.length ?? 0
-  if (replicatesPerCell < 2) throw new Error('Minst två replikat per faktorcelle krävs.')
+  if (replicatesPerCell < 2)
+    throw new Error('At least two replicates per factor cell are required.')
   if (
     cells.size !== orderedParts.length * orderedOperators.length * orderedConditions.length ||
     [...cells.values()].some((cell) => cell.values.length !== replicatesPerCell)
   ) {
-    throw new Error('Expanded Gage R&R kräver ett komplett, balanserat faktoriellt upplägg.')
+    throw new Error('Expanded Gage R&R requires a complete, balanced factorial design.')
   }
 
   const partCount = orderedParts.length

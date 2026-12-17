@@ -1,4 +1,4 @@
-import jStat from 'jstat'
+import { chiSquareSurvival } from './chiSquareDistribution'
 
 export interface ChiSquareGoodnessOfFitResult {
   count: number
@@ -26,10 +26,10 @@ export function chiSquareGoodnessOfFit(
   alpha = 0.05,
 ): ChiSquareGoodnessOfFitResult {
   if (!Number.isFinite(alpha) || alpha <= 0 || alpha >= 1) {
-    throw new Error('Alfa måste vara större än 0 och mindre än 1.')
+    throw new Error('Alpha must be greater than 0 and less than 1.')
   }
   if (categoryProbabilities.length < 2) {
-    throw new Error('Goodness-of-fit-test kräver minst två förväntade kategorier.')
+    throw new Error('The goodness-of-fit test requires at least two expected categories.')
   }
   const categories = categoryProbabilities.map(({ category }) => category.trim())
   const probabilities = categoryProbabilities.map(({ probability }) => probability)
@@ -37,13 +37,13 @@ export function chiSquareGoodnessOfFit(
     categories.some((category) => category.trim() === '') ||
     new Set(categories).size !== categories.length
   ) {
-    throw new Error('Förväntade kategorier måste vara unika och icke-tomma.')
+    throw new Error('Expected categories must be unique and non-empty.')
   }
   if (
     probabilities.some((probability) => !Number.isFinite(probability) || probability <= 0) ||
     Math.abs(probabilities.reduce((total, probability) => total + probability, 0) - 1) > 1e-8
   ) {
-    throw new Error('Förväntade sannolikheter måste vara positiva och summera till 1.')
+    throw new Error('Expected probabilities must be positive and sum to 1.')
   }
   const observations = values.filter((value) => value !== null && value !== undefined)
   if (
@@ -53,14 +53,14 @@ export function chiSquareGoodnessOfFit(
         (typeof value === 'string' && value.trim() === ''),
     )
   ) {
-    throw new Error('Kategorikolumnen innehåller ogiltiga värden.')
+    throw new Error('The category column contains invalid values.')
   }
   if (observations.length === 0) {
-    throw new Error('Inga observationer finns för goodness-of-fit-testet.')
+    throw new Error('There are no observations for the goodness-of-fit test.')
   }
   const categorySet = new Set(categories)
   if (observations.some((value) => !categorySet.has(String(value).trim()))) {
-    throw new Error('Observation innehåller en kategori utan angiven sannolikhet.')
+    throw new Error('An observation has a category without a specified probability.')
   }
   const counts = new Map(categories.map((category) => [category, 0]))
   observations.forEach((value) => {
@@ -85,7 +85,7 @@ export function chiSquareGoodnessOfFit(
     expected,
     statistic,
     degreesOfFreedom,
-    pValue: Math.max(0, 1 - jStat.chisquare.cdf(statistic, degreesOfFreedom)),
+    pValue: chiSquareSurvival(statistic, degreesOfFreedom),
     minimumExpectedCount: Math.min(...expected),
     cellsBelowFive: expected.filter((count) => count < 5).length,
     alpha,
@@ -104,16 +104,16 @@ export function chiSquareUniformGoodnessOfFit(
         (typeof value === 'string' && value.trim() === ''),
     )
   ) {
-    throw new Error('Kategorikolumnen innehåller ogiltiga värden.')
+    throw new Error('The category column contains invalid values.')
   }
   if (observations.length === 0) {
-    throw new Error('Inga observationer finns för goodness-of-fit-testet.')
+    throw new Error('There are no observations for the goodness-of-fit test.')
   }
   const categories = [...new Set(observations.map((value) => String(value).trim()))].sort((a, b) =>
     a.localeCompare(b, 'sv'),
   )
   if (categories.length < 2) {
-    throw new Error('Goodness-of-fit-test kräver minst två kategorier.')
+    throw new Error('The goodness-of-fit test requires at least two categories.')
   }
   const probability = 1 / categories.length
   const result = chiSquareGoodnessOfFit(

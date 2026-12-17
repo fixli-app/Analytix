@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { oneSampleT } from '../oneSampleT'
+import reference from './fixtures/t-test-scipy.json'
 
 describe('oneSampleT', () => {
   it('matches a hand-calculated five-observation reference fixture', () => {
@@ -29,18 +30,39 @@ describe('oneSampleT', () => {
     expect(result.confidenceInterval[0]).toBeGreaterThan(2.036756)
   })
 
+  it('matches SciPy 1.18.1 for a nonzero null mean and 90% confidence interval', () => {
+    const fixture = reference.one
+    const result = oneSampleT(fixture.values, fixture.nullMean, fixture.alpha)
+
+    expect(result.statistic).toBeCloseTo(fixture.statistic, 11)
+    expect(result.degreesOfFreedom).toBe(fixture.degreesOfFreedom)
+    expect(result.pValue).toBeCloseTo(fixture.pValue, 8)
+    expect(result.confidenceInterval[0]).toBeCloseTo(fixture.confidenceInterval[0], 6)
+    expect(result.confidenceInterval[1]).toBeCloseTo(fixture.confidenceInterval[1], 6)
+  })
+
+  it('matches the SciPy 1.18.1 small two-sided tail for either sign', () => {
+    const fixture = reference.oneTail
+    const values = fixture.values
+
+    for (const sample of [values, values.map((value) => -value)]) {
+      const result = oneSampleT(sample)
+      expect(Math.abs(result.statistic)).toBeCloseTo(fixture.statistic, 11)
+      expect(result.degreesOfFreedom).toBe(fixture.degreesOfFreedom)
+      expect(Math.abs(result.pValue / fixture.pValue - 1)).toBeLessThan(1e-9)
+    }
+  })
+
   it('rejects invalid alpha and non-finite observations', () => {
-    expect(() => oneSampleT([1, 2], 0, 1)).toThrow('Alfa måste vara större än 0 och mindre än 1.')
-    expect(() => oneSampleT([1, Number.NaN], 0)).toThrow(
-      'Kolumnen innehåller värden som inte är ändliga tal.',
-    )
+    expect(() => oneSampleT([1, 2], 0, 1)).toThrow('Alpha must be greater than 0 and less than 1.')
+    expect(() => oneSampleT([1, Number.NaN], 0)).toThrow('The column contains non-finite values.')
   })
 
   it('rejects undersized, empty, and constant samples', () => {
-    expect(() => oneSampleT([2])).toThrow('Minst två observationer krävs för ett 1-urvals t-test.')
-    expect(() => oneSampleT([null, undefined])).toThrow(
-      'Kolumnen innehåller inga numeriska värden.',
+    expect(() => oneSampleT([2])).toThrow(
+      'At least two observations are required for a one-sample t-test.',
     )
-    expect(() => oneSampleT([4, 4, 4])).toThrow('Ett 1-urvals t-test kräver en varierande kolumn.')
+    expect(() => oneSampleT([null, undefined])).toThrow('The column contains no numeric values.')
+    expect(() => oneSampleT([4, 4, 4])).toThrow('A one-sample t-test requires varying values.')
   })
 })

@@ -25,16 +25,16 @@ export function twoSampleT(
   alpha = 0.05,
 ): TwoSampleTResult {
   if (!Number.isFinite(hypothesizedDifference)) {
-    throw new Error('Den hypotetiska skillnaden måste vara ett ändligt tal.')
+    throw new Error('The hypothesized difference must be a finite number.')
   }
   if (!Number.isFinite(alpha) || alpha <= 0 || alpha >= 1) {
-    throw new Error('Alfa måste vara större än 0 och mindre än 1.')
+    throw new Error('Alpha must be greater than 0 and less than 1.')
   }
 
   const first = completeCase(firstValues)
   const second = completeCase(secondValues)
   if (first.length < 2 || second.length < 2) {
-    throw new Error('Minst två observationer krävs i varje grupp.')
+    throw new Error('At least two observations are required in each group.')
   }
 
   const summary1 = describe(first)
@@ -43,7 +43,7 @@ export function twoSampleT(
   const varianceTerm2 = summary2.standardDeviation ** 2 / summary2.count
   const standardError = Math.sqrt(varianceTerm1 + varianceTerm2)
   if (standardError === 0) {
-    throw new Error('Båda grupperna är konstanta; t-testet kan inte beräknas.')
+    throw new Error('Both groups are constant; the t-test cannot be calculated.')
   }
 
   const degreesOfFreedom =
@@ -51,7 +51,7 @@ export function twoSampleT(
     (varianceTerm1 ** 2 / (summary1.count - 1) + varianceTerm2 ** 2 / (summary2.count - 1))
   const difference = summary1.mean - summary2.mean
   const statistic = (difference - hypothesizedDifference) / standardError
-  const pValue = Math.min(1, 2 * (1 - jStat.studentt.cdf(Math.abs(statistic), degreesOfFreedom)))
+  const pValue = Math.min(1, 2 * jStat.studentt.cdf(-Math.abs(statistic), degreesOfFreedom))
   const criticalValue = jStat.studentt.inv(1 - alpha / 2, degreesOfFreedom)
   const margin = criticalValue * standardError
 
@@ -76,7 +76,7 @@ export function twoSampleT(
 function completeCase(values: readonly (number | null | undefined)[]): number[] {
   const observations = values.filter((value) => value !== null && value !== undefined)
   if (observations.some((value) => !Number.isFinite(value))) {
-    throw new Error('Grupperna innehåller värden som inte är ändliga tal.')
+    throw new Error('The groups contain non-finite values.')
   }
   return observations
 }

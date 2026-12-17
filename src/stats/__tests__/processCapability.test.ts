@@ -92,19 +92,19 @@ describe('normalProcessCapability', () => {
 
   it('rejects invalid limits, target, non-finite data, undersized, and constant samples', () => {
     expect(() => normalProcessCapability([1, 2], 3, 2)).toThrow(
-      'Nedre specifikationsgränsen måste vara lägre än den övre.',
+      'The lower specification limit must be less than the upper limit.',
     )
     expect(() => normalProcessCapability([1, 2], 0, 3, Number.NaN)).toThrow(
-      'Målvärdet måste vara ett ändligt tal.',
+      'The target must be a finite number.',
     )
     expect(() => normalProcessCapability([1, Number.POSITIVE_INFINITY], 0, 3)).toThrow(
-      'Kolumnen innehåller värden som inte är ändliga tal.',
+      'The column contains non-finite values.',
     )
     expect(() => normalProcessCapability([1, null], 0, 3)).toThrow(
-      'Minst två numeriska observationer krävs för kapabilitetsanalysen.',
+      'At least two numeric observations are required for capability analysis.',
     )
     expect(() => normalProcessCapability([2, 2, 2], 0, 3)).toThrow(
-      'Kapabilitet kan inte beräknas för en process utan observerad variation.',
+      'Capability cannot be calculated for a process without observed variation.',
     )
   })
 })

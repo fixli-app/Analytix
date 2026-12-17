@@ -11,7 +11,7 @@ export function calculateRiskPriorityNumber(risk: FmeaRisk): number {
     ['detection', risk.detection],
   ] as const) {
     if (!Number.isInteger(value) || value < 1 || value > 10) {
-      throw new Error(`${label} måste vara ett heltal mellan 1 och 10.`)
+      throw new Error(`${label} must be an integer between 1 and 10.`)
     }
   }
   return risk.severity * risk.occurrence * risk.detection

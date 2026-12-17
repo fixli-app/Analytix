@@ -17,10 +17,10 @@ export function correlation(
   alpha = 0.05,
 ): CorrelationResult {
   if (firstValues.length !== secondValues.length) {
-    throw new Error('Korrelationskolumner måste ha lika många rader.')
+    throw new Error('Correlation columns must have the same number of rows.')
   }
   if (!Number.isFinite(alpha) || alpha <= 0 || alpha >= 1) {
-    throw new Error('Alfa måste vara större än 0 och mindre än 1.')
+    throw new Error('Alpha must be greater than 0 and less than 1.')
   }
 
   const first: number[] = []
@@ -30,13 +30,15 @@ export function correlation(
     const y = secondValues[index]
     if (x === null || x === undefined || y === null || y === undefined) continue
     if (!Number.isFinite(x) || !Number.isFinite(y)) {
-      throw new Error('Korrelationskolumner innehåller värden som inte är ändliga tal.')
+      throw new Error('Correlation columns contain non-finite values.')
     }
     first.push(x)
     second.push(y)
   }
   if (first.length < 4) {
-    throw new Error('Minst fyra kompletta par krävs för korrelation och konfidensintervall.')
+    throw new Error(
+      'At least four complete pairs are required for correlation and confidence intervals.',
+    )
   }
 
   let meanX = 0
@@ -54,7 +56,7 @@ export function correlation(
     sumProducts += deltaX * (second[index] - meanY)
   }
   if (sumSquaresX === 0 || sumSquaresY === 0) {
-    throw new Error('Korrelationskolumner måste variera.')
+    throw new Error('Correlation columns must vary.')
   }
 
   const count = first.length
@@ -68,7 +70,7 @@ export function correlation(
   const pValue =
     Math.abs(value) === 1
       ? 0
-      : Math.min(1, 2 * (1 - jStat.studentt.cdf(Math.abs(statistic), degreesOfFreedom)))
+      : Math.min(1, 2 * jStat.studentt.cdf(-Math.abs(statistic), degreesOfFreedom))
   const confidenceInterval = fisherInterval(value, count, alpha)
 
   return {

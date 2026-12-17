@@ -6,6 +6,6 @@ import { defineConfig } from 'vitest/config'
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   test: {
-    exclude: ['e2e/**', 'test-results/**', 'dist/**', 'node_modules/**'],
+    exclude: ['e2e/**', 'e2e-offline/**', 'test-results/**', 'dist/**', 'node_modules/**'],
   },
 })

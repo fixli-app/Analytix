@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { chiSquareIndependence } from '../chiSquare'
+import reference from './fixtures/contingency-tables-scipy.json'
 
 function makeTable(): [string[], string[]] {
   const first: string[] = []
@@ -49,21 +50,48 @@ describe('chiSquareIndependence', () => {
     expect(result.cellsBelowFive).toBe(4)
   })
 
+  it('matches selected SciPy 1.18.1 independence references', () => {
+    for (const fixture of reference.cases) {
+      const first: string[] = []
+      const second: string[] = []
+      fixture.observed.forEach((row, rowIndex) => {
+        row.forEach((count, columnIndex) => {
+          for (let observation = 0; observation < count; observation += 1) {
+            first.push(`Row ${rowIndex + 1}`)
+            second.push(`Column ${columnIndex + 1}`)
+          }
+        })
+      })
+
+      const result = chiSquareIndependence(first, second)
+      expect(result.count).toBe(fixture.grandTotal)
+      expect(result.observed).toEqual(fixture.observed)
+      expect(result.expected).toEqual(fixture.expected)
+      expect(result.statistic).toBeCloseTo(fixture.statistic, 11)
+      expect(result.degreesOfFreedom).toBe(fixture.degreesOfFreedom)
+      if (fixture.pValue < 1e-8) {
+        expect(Math.abs(result.pValue / fixture.pValue - 1)).toBeLessThan(1e-9)
+      } else {
+        expect(result.pValue).toBeCloseTo(fixture.pValue, 11)
+      }
+    }
+  })
+
   it('rejects mismatched, empty, single-category, and non-finite data', () => {
     expect(() => chiSquareIndependence(['A'], ['A', 'B'])).toThrow(
-      'Korstabellskolumner måste ha lika många rader.',
+      'Contingency table columns must have the same number of rows.',
     )
     expect(() => chiSquareIndependence([null], ['A'])).toThrow(
-      'Inga kompletta observationer finns för korstabellen.',
+      'There are no complete observations for the contingency table.',
     )
     expect(() => chiSquareIndependence(['A', 'A'], ['X', 'Y'])).toThrow(
-      'Chi-två-test för samband kräver minst två kategorier i varje kolumn.',
+      'The chi-square test of independence requires at least two categories in each column.',
     )
     expect(() => chiSquareIndependence([1, Number.NaN], ['A', 'B'])).toThrow(
-      'Korstabellen innehåller värden som inte är ändliga tal.',
+      'The contingency table contains non-finite values.',
     )
     expect(() => chiSquareIndependence(['A', 'B'], ['X', 'Y'], 1)).toThrow(
-      'Alfa måste vara större än 0 och mindre än 1.',
+      'Alpha must be greater than 0 and less than 1.',
     )
   })
 })

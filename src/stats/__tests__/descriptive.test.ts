@@ -34,7 +34,7 @@ describe('describe', () => {
 
   it('rejects a column without usable numeric values', () => {
     expect(() => describeValues([null, Number.NaN])).toThrow(
-      'Kolumnen innehåller inga numeriska värden.',
+      'The column contains no numeric values.',
     )
   })
 })

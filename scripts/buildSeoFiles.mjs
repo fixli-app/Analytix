@@ -25,6 +25,11 @@ siteUrl.hash = ''
 const baseUrl = siteUrl.href.replace(/\/$/, '')
 const pages = [
   '/',
+  '/guides/index.html',
+  '/guides/hypothesis-testing.html',
+  '/guides/control-charts.html',
+  '/guides/dmaic-root-cause.html',
+  '/guides/local-stickyboard.html',
   '/guides/local-statistical-analysis.html',
   '/guides/process-capability.html',
   '/guides/meanstat-and-spss.html',
@@ -64,5 +69,9 @@ for (const page of pages.slice(1)) {
   const pageHtml = await readFile(pagePath, 'utf8')
   await writeFile(pagePath, pageHtml.replaceAll('https://www.meanstat.com', baseUrl), 'utf8')
 }
+
+const llmsPath = `${distDir}/llms.txt`
+const llms = await readFile(llmsPath, 'utf8')
+await writeFile(llmsPath, llms.replaceAll('https://www.meanstat.com', baseUrl), 'utf8')
 
 console.log(`SEO build: generated sitemap for ${baseUrl}/`)

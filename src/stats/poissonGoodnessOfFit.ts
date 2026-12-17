@@ -28,32 +28,32 @@ export function poissonGoodnessOfFit(
   specifiedRate: number | null = null,
 ): PoissonGoodnessOfFitResult {
   if (!Number.isFinite(alpha) || alpha <= 0 || alpha >= 1) {
-    throw new Error('Alfa måste vara större än 0 och mindre än 1.')
+    throw new Error('Alpha must be greater than 0 and less than 1.')
   }
   if (!Number.isFinite(minimumExpectedCount) || minimumExpectedCount <= 0) {
-    throw new Error('Minsta förväntade antal måste vara större än 0.')
+    throw new Error('The minimum expected count must be greater than 0.')
   }
   if (specifiedRate !== null && (!Number.isFinite(specifiedRate) || specifiedRate <= 0)) {
-    throw new Error('Specificerad Poisson-hastighet måste vara större än 0.')
+    throw new Error('The specified Poisson rate must be greater than 0.')
   }
   const observations = values.filter(
     (value): value is number => value !== null && value !== undefined,
   )
   if (observations.some((value) => !Number.isFinite(value))) {
-    throw new Error('Poisson-data innehåller värden som inte är ändliga tal.')
+    throw new Error('Poisson data contain non-finite values.')
   }
   if (observations.some((value) => !Number.isInteger(value) || value < 0)) {
-    throw new Error('Poisson-data måste vara icke-negativa heltalsräkningar.')
+    throw new Error('Poisson data must be non-negative integer counts.')
   }
   if (observations.length === 0) {
-    throw new Error('Minst en Poisson-observation krävs.')
+    throw new Error('At least one Poisson observation is required.')
   }
 
   const count = observations.length
   const rateSource = specifiedRate === null ? 'estimated' : 'specified'
   const rate = specifiedRate ?? mean(observations)
   if (rate <= 0) {
-    throw new Error('Poisson-goodness-of-fit kräver en positiv skattad hastighet.')
+    throw new Error('Poisson goodness-of-fit requires a positive estimated rate.')
   }
   const maximumObserved = Math.max(...observations)
   const cutoff = Math.min(maximumObserved, Math.ceil(rate + 10 * Math.sqrt(rate + 1) + 10))
@@ -77,7 +77,7 @@ export function poissonGoodnessOfFit(
   const pooled = poolAdjacentCategories(rawObserved, rawExpected, minimumExpectedCount)
   const degreesOfFreedom = pooled.length - 1 - (rateSource === 'estimated' ? 1 : 0)
   if (degreesOfFreedom < 1) {
-    throw new Error('För få kategorier återstår efter sammanslagning för ett Poisson-chi-två-test.')
+    throw new Error('Too few categories remain after pooling for a Poisson chi-square test.')
   }
   const statistic = pooled.reduce(
     (total, category) => total + (category.observed - category.expected) ** 2 / category.expected,

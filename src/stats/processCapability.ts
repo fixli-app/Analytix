@@ -356,21 +356,21 @@ export function normalProcessCapability(
   target: number | null = null,
 ): ProcessCapabilityResult {
   if (!Number.isFinite(lowerSpecLimit) || !Number.isFinite(upperSpecLimit)) {
-    throw new Error('Specifikationsgränserna måste vara ändliga tal.')
+    throw new Error('Specification limits must be finite numbers.')
   }
   if (lowerSpecLimit >= upperSpecLimit) {
-    throw new Error('Nedre specifikationsgränsen måste vara lägre än den övre.')
+    throw new Error('The lower specification limit must be less than the upper limit.')
   }
   if (target !== null && !Number.isFinite(target)) {
-    throw new Error('Målvärdet måste vara ett ändligt tal.')
+    throw new Error('The target must be a finite number.')
   }
 
   const observations = values.filter((value) => value !== null && value !== undefined)
   if (observations.some((value) => !Number.isFinite(value))) {
-    throw new Error('Kolumnen innehåller värden som inte är ändliga tal.')
+    throw new Error('The column contains non-finite values.')
   }
   if (observations.length < 2) {
-    throw new Error('Minst två numeriska observationer krävs för kapabilitetsanalysen.')
+    throw new Error('At least two numeric observations are required for capability analysis.')
   }
 
   let mean = 0
@@ -388,7 +388,7 @@ export function normalProcessCapability(
   const overallStandardDeviation = Math.sqrt(sumSquaredDifferences / (observations.length - 1))
   const withinStandardDeviation = movingRangeSum / (observations.length - 1) / movingRangeD2
   if (overallStandardDeviation === 0 || withinStandardDeviation === 0) {
-    throw new Error('Kapabilitet kan inte beräknas för en process utan observerad variation.')
+    throw new Error('Capability cannot be calculated for a process without observed variation.')
   }
 
   const specificationWidth = upperSpecLimit - lowerSpecLimit

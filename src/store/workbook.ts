@@ -80,7 +80,7 @@ export const useWorkbookStore = create<WorkbookState>()(
     worksheets: [
       {
         id: 'worksheet-1',
-        name: 'Arbetsblad 1',
+        name: 'Worksheet 1',
         ...snapshot({ columns: [], rows: [] }),
       },
     ],
@@ -171,7 +171,7 @@ export const useWorkbookStore = create<WorkbookState>()(
         let nextNumber = state.columns.length + 1
         while (state.columns.some((column) => column.id === `C${nextNumber}`)) nextNumber += 1
         const id = `C${nextNumber}`
-        state.columns.push({ id, name: `Variabel ${state.columns.length + 1}`, type: 'numeric' })
+        state.columns.push({ id, name: `Variable ${state.columns.length + 1}`, type: 'numeric' })
         state.rows.forEach((row) => {
           row[id] = ''
         })
@@ -372,7 +372,7 @@ export const useWorkbookStore = create<WorkbookState>()(
             : [
                 {
                   id: 'worksheet-1',
-                  name: 'Arbetsblad 1',
+                  name: 'Worksheet 1',
                   ...snapshot(workbook),
                 },
               ]

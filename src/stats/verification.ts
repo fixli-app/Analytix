@@ -27,18 +27,30 @@ const records: VerificationRecord[] = [
     methodName: 'One-sample t-test',
     status: 'externally-verified',
     source: ['hand-calculation', 'scipy'],
-    fixtureCount: 2,
-    tolerance: '1e-12',
-    note: 'Passed hand-calculated and SciPy 1.18.1 statistic/p-value comparisons.',
+    fixtureCount: 3,
+    tolerance:
+      'Statistic 5e-12 absolute; p 5e-9 absolute or 1e-9 relative; interval 5e-7 absolute.',
+    note: 'SciPy 1.18.1: nonzero null, 90% interval, and small two-sided tail. Other inputs and assumptions are not fully verified.',
   },
   {
     methodId: 'two-sample-t',
     methodName: 'Two-sample t-test',
     status: 'externally-verified',
     source: ['hand-calculation', 'scipy'],
-    fixtureCount: 2,
-    tolerance: '1e-12',
-    note: 'Passed SciPy 1.18.1 Welch statistic fixture.',
+    fixtureCount: 3,
+    tolerance:
+      'Statistic 5e-12 absolute; p 5e-9 absolute or 1e-9 relative; interval 5e-7 absolute.',
+    note: 'SciPy 1.18.1: unequal-size Welch test, nonzero null, 90% interval, and small two-sided tail. Other inputs and assumptions are not fully verified.',
+  },
+  {
+    methodId: 'paired-t',
+    methodName: 'Paired t-test',
+    status: 'externally-verified',
+    source: ['hand-calculation', 'scipy'],
+    fixtureCount: 3,
+    tolerance:
+      'Statistic 5e-12 absolute; p 5e-9 absolute or 1e-9 relative; interval 5e-7 absolute.',
+    note: 'SciPy 1.18.1: missing pair, nonzero null, 90% interval, and small two-sided tail. Other inputs and assumptions are not fully verified.',
   },
   {
     methodId: 'mann-whitney',
@@ -47,43 +59,66 @@ const records: VerificationRecord[] = [
     source: ['hand-calculation', 'scipy'],
     fixtureCount: 1,
     tolerance: '1e-12',
-    note: 'Passed SciPy 1.18.1 U-statistic fixture.',
+    note: 'SciPy 1.18.1 comparison covers one U statistic, not all p-values or tie cases.',
   },
   {
     methodId: 'pearson-correlation',
     methodName: 'Pearson correlation',
     status: 'externally-verified',
     source: ['hand-calculation', 'scipy'],
-    fixtureCount: 1,
-    tolerance: '1e-12',
-    note: 'Passed SciPy 1.18.1 correlation fixture.',
+    fixtureCount: 6,
+    tolerance:
+      'Correlation, covariance and t statistic 5e-11 absolute; p 5e-9 absolute or 1e-8 relative for small values; interval limits 5e-7 absolute.',
+    note: 'Six SciPy 1.18.1 cases compare correlation, sample covariance, t statistic, degrees of freedom, p-value and Fisher-z interval; they include missing pairs, minimum n, perfect correlation and a small p-value. Other cases and assumptions remain unverified.',
+  },
+  {
+    methodId: 'chi-square-independence',
+    methodName: 'Chi-square test of independence',
+    status: 'externally-verified',
+    source: ['scipy'],
+    fixtureCount: 3,
+    tolerance:
+      'Statistic and expected counts 1e-11 absolute; ordinary p-values 1e-11 absolute; p-values below 1e-8 within 1e-9 relative.',
+    note: 'SciPy 1.18.1 comparisons use Pearson chi-square without Yates correction and cover a 2-by-2 and a 3-by-3 table, including zero observed cells and a small p-value. Other table shapes, sparse-data inference and assumptions remain unverified.',
+  },
+  {
+    methodId: 'chi-square-contingency',
+    methodName: 'Chi-square test of independence',
+    status: 'externally-verified',
+    source: ['scipy'],
+    fixtureCount: 3,
+    tolerance:
+      'Statistic, expected counts, cell percentages and standardized residuals 1e-11 absolute; ordinary p-values 1e-11 absolute; p-values below 1e-8 within 1e-9 relative.',
+    note: 'SciPy 1.18.1 comparisons use Pearson chi-square without Yates correction and cover a 2-by-2 and a 3-by-3 table, including zero observed cells and a small p-value. Other table shapes, sparse-data inference and assumptions remain unverified.',
   },
   {
     methodId: 'chi-square-gof',
     methodName: 'Chi-square goodness-of-fit',
     status: 'externally-verified',
     source: ['hand-calculation', 'scipy'],
-    fixtureCount: 1,
-    tolerance: '1e-12',
-    note: 'Passed SciPy 1.18.1 chi-square statistic fixture.',
+    fixtureCount: 3,
+    tolerance:
+      'Statistic and expected counts 1e-11 absolute; ordinary p-values 1e-11 absolute; p-values below 1e-8 within 1e-9 relative.',
+    note: 'SciPy 1.18.1 comparisons cover equal probabilities, a specified model with a zero-observed category, and a small p-value. Small expected counts and other inputs or assumptions remain unverified.',
   },
   {
     methodId: 'one-way-anova',
     methodName: 'One-way ANOVA',
     status: 'externally-verified',
     source: ['hand-calculation', 'scipy'],
-    fixtureCount: 1,
-    tolerance: '1e-12',
-    note: 'Passed SciPy 1.18.1 one-way F-statistic fixture.',
+    fixtureCount: 11,
+    tolerance:
+      'F 5e-11 absolute; p 5e-9 absolute or 1e-8 relative in the tested two-group tail; Tukey p and 90%/95% intervals 5e-5 absolute; 99.99% interval 5e-4 absolute; selected directly integrated multi-group tails 1e-3 relative.',
+    note: 'SciPy 1.18.1 fixtures and separate SciPy adaptive integration cover selected balanced and unbalanced groups, intervals, and small multi-group tails. Other inputs and assumptions remain unverified.',
   },
   {
     methodId: 'poisson-rate',
     methodName: 'Poisson rate / mean',
-    status: 'externally-verified',
-    source: ['hand-calculation', 'scipy'],
+    status: 'fixture',
+    source: ['hand-calculation'],
     fixtureCount: 1,
     tolerance: '1e-12',
-    note: 'Passed SciPy 1.18.1 Poisson mean fixture.',
+    note: 'Hand-calculated rate fixture; a distribution mean alone does not independently verify this rate test.',
   },
   {
     methodId: 'gage-rr-crossed',
@@ -202,6 +237,60 @@ export function verificationRecords(): VerificationRecord[] {
 export function verificationRecord(methodId: string): VerificationRecord | undefined {
   const record = records.find((item) => item.methodId === methodId)
   return record ? { ...record, source: [...record.source] } : undefined
+}
+
+const resultMethodIds: Record<string, string> = {
+  summary: 'descriptive',
+  oneSampleT: 'one-sample-t',
+  twoSampleT: 'two-sample-t',
+  pairedT: 'paired-t',
+  oneWayAnova: 'one-way-anova',
+  correlation: 'pearson-correlation',
+  chiSquare: 'chi-square-independence',
+  contingencyTable: 'chi-square-contingency',
+  chiSquareGoodnessOfFit: 'chi-square-gof',
+  equivalence: 'equivalence-tost',
+  oneSamplePoissonRate: 'poisson-rate',
+}
+
+export function verificationForResult(result: object): VerificationRecord | undefined {
+  const fields = Object.entries(result)
+    .filter(
+      ([key, value]) =>
+        !['title', 'columnName', 'createdAt', 'summary'].includes(key) && value != null,
+    )
+    .map(([key]) => key)
+  if (fields.length > 1) return undefined
+  const field = fields[0] ?? ('summary' in result && result.summary != null ? 'summary' : '')
+  if (field === 'nonparametric' && 'nonparametric' in result) {
+    const value = result.nonparametric
+    if (
+      typeof value === 'object' &&
+      value !== null &&
+      'kind' in value &&
+      value.kind === 'mannWhitney'
+    ) {
+      return verificationRecord('mann-whitney')
+    }
+    return undefined
+  }
+  const methodId = Object.prototype.hasOwnProperty.call(resultMethodIds, field)
+    ? resultMethodIds[field]
+    : undefined
+  return methodId ? verificationRecord(methodId) : undefined
+}
+
+export function verificationLabel(record: VerificationRecord | undefined): string {
+  if (record?.status === 'externally-verified') return 'Reference checks: selected cases only'
+  if (record?.status === 'fixture') return 'Fixture checks: selected cases only'
+  return 'Unverified analysis'
+}
+
+export function verificationDescription(result: object): string {
+  const record = verificationForResult(result)
+  return record
+    ? `Unverified analysis. ${verificationLabel(record)}. ${record.note} These checks do not verify this particular result or its assumptions.`
+    : 'Unverified analysis. No verification details are linked to this result.'
 }
 
 export function verificationSummary(methodIds: readonly string[]) {

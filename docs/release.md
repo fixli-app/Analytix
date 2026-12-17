@@ -6,7 +6,7 @@ Run:
 npm run release:preflight
 ```
 
-The preflight runs formatting, strict TypeScript, lint, unit tests, SciPy fixtures, production build, and npm audit. It does not create commits or tags.
+The preflight runs formatting, strict TypeScript, lint, unit tests, SciPy reference checks, production build, and npm audit. The SciPy script checks the shared t-test and one-way ANOVA reference constants; the unit tests compare the application to those constants. It does not create commits or tags.
 
 A release is blocked when:
 

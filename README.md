@@ -25,6 +25,7 @@ npm audit --omit=dev
 npm run benchmark:workbook
 npm run release:preflight
 npm run e2e
+npm run e2e:offline
 ```
 
 Production SEO sitemap:
@@ -38,12 +39,53 @@ MEANSTAT_SITE_URL=https://your-domain.example npm run build
 On Windows PowerShell, use `$env:MEANSTAT_SITE_URL='https://www.meanstat.com'; npm run build`.
 Deploy the contents of `dist` to make `/robots.txt`, `/llms.txt`, the guides, and `/sitemap.xml` available at the public domain. The build alone does not publish the site.
 
+The home page links to a static HTML learning center covering statistical tests, control charts,
+DMAIC and local Stickyboard workshops. Each new guide has its own title, description, canonical
+URL and social metadata. For production, set `MEANSTAT_SITE_URL` (or `PUBLIC_SITE_URL`) to the
+actual public origin before building; otherwise no sitemap is generated and the static guides
+retain their default `https://www.meanstat.com` canonical URLs. Serve all pages and assets with
+successful HTTP responses, allow crawling, and submit the generated sitemap in Google Search
+Console. Indexing and ranking are controlled by search engines and are not guaranteed. A site
+must be publicly reachable for search engines to crawl it.
+
 Production preview:
 
 ```sh
 npm run build
 npm run preview
 ```
+
+## Offline use
+
+Open the production app once while connected and keep the tab open until **Offline ready** appears.
+The app caches its local build, statistical worker, charts, report dependencies, guides and
+innovation illustrations; the current build requires roughly 30 MiB of browser storage. The
+development server does not provide offline support. Service workers require HTTPS or localhost.
+
+Select the offline status for details. If setup fails, reconnect, check browser storage and retry
+by reopening the app. If an offline update is ready, close all MeanStat tabs and reopen it to
+activate the complete update. The previous version remains available until the new one is ready.
+Browser storage may still be cleared or evicted, and offline availability is not a backup.
+
+## Local data and complete backups
+
+The current workbook autosave is in IndexedDB (`meanstat-projects`, `workbooks/autosave`). Analysis history, dashboard data, macros, project settings, Quality Studio, flowcharts, Innovation Studio, the innovation portfolio and Stickyboard use browser localStorage keys beginning with `meanstat-`. Legacy `statlab-` and `moreanalys-` localStorage keys are also included; a legacy IndexedDB workbook is migrated when no current autosave exists.
+
+Use **Local backup** on the home screen or **Settings → Local data and backup** to download a versioned `.json` backup. It contains the current workbook and all three MeanStat key prefixes for this origin, but not browser caches, other sites, downloaded files or temporary undo history. The file is **not encrypted**; protect it like the original data. The normal `.meanstat` workbook export is not a complete backup.
+
+To restore, select a complete local backup, review its date and contents, close other MeanStat tabs, and confirm replacement. The app reloads and validates the file, including its integrity digest. A local recovery journal permits retry or rollback if restoration is interrupted or storage is full; keep your own backup file until you have checked the result. The browser may clear or evict local data, so export backups regularly. Multiple tabs are not synchronized and must not edit during restoration.
+
+Workbook autosave uses an IndexedDB revision check to reject conflicting writes from another tab running the updated app. The affected tab keeps its changes in memory and offers a `.meanstat` export before reload; it does not merge changes. This guard does not synchronize separately stored creative/quality data or protect against an older app version that does not use it. Close other tabs before restoring a backup.
+
+Run `npx playwright test --config playwright.backup.config.ts` for local-backup and multi-tab checks in Chromium, Firefox and WebKit. Offline browser tests also include a server-unreachable check because Firefox's offline emulation does not reliably block service-worker fetches.
+
+The interface uses installed or system fonts; it does not fetch fonts from an external service.
+
+For CSV files with no detectable delimiter, a single parsed column is imported with a warning to check the worksheet. Other CSV parsing errors stop the import without replacing the workbook.
+
+## Writing assistance
+
+The app requests English spell checking and autocorrection from the browser. Right-click a word to use the browser's spelling suggestions; automatic correction and dictionaries depend on the browser and device settings. Worksheet cells and the formula bar opt out of autocorrection to avoid changing data or formulas. MeanStat does not send text to a spelling service, but browser features such as enhanced spell check may send text to the browser provider. Disable those features and use a local dictionary to keep writing assistance local. Use the pencil button in a column header to rename it; this also works with keyboard and touch.
 
 ## Current functionality
 
@@ -80,6 +122,7 @@ npm run preview
 - Graphs menu: histogram, grouped/ungrouped boxplot and individual-value plot, scatterplot, frequency bar chart, Pareto with cumulative percentage, empirical CDF, and row-ordered time series; Plotly loads on demand and provides toolbar image export.
 - Graphs menu: normal Q-Q plot with Blom plotting positions and a fitted normal reference line.
 - Editor menu: local multi-board flowchart canvas with draggable start/end, process, decision, and document shapes; connectable arrows, editable labels/colors/arrowheads/line styles, autosave, v1 board migration, and per-board JSON export. Collaboration, comments, and general-purpose sticky-note/freehand tools are not included.
+- Creative solutions: local Stickyboard with editable notes and free-standing headings or text. Add text with a style and font size, drag it around the board, or select it to edit, move, resize and arrange its layer relative to notes. Multi-selection, group movement, search, board templates, session undo/redo, JSON export, and transfer of notes to the local innovation portfolio are supported. Board data is stored separately from the workbook; history is not retained after reload and cross-tab synchronization is not supported.
 - Quality menu: locally saved DMAIC phase checklist/notes, SIPOC worksheet, 6M Ishikawa cause categories, five-why root-cause chain, editable FMEA with validated S/O/D scoring and RPN, check sheet, and DPU/PPM/DPMO/yield/sigma-level calculator.
 - Quality menu: crossed Gage R&R using balanced two-way ANOVA with interaction, variance components, %contribution, %study variation, optional %tolerance, and ndc; balanced complete data are required.
 - Statistics menu: two-sided Kolmogorov-Smirnov test against a fully specified normal distribution; μ and σ are supplied by the user.
@@ -96,26 +139,24 @@ npm run preview
 
 ## Verification status
 
-SciPy 1.18.1 comparison fixtures cover one-sample t, Welch t, Pearson/Spearman/Kendall correlation, Mann-Whitney, chi-square, one-way ANOVA, linear regression, normal KS, binomial, Poisson mean/CDF and proportion methods. Minitab, R and NIST full-method verification remains pending for the entire app. No method is presented as Minitab-verified unless an independent reference fixture is documented in `src/stats/verification.ts`.
-
-## Verification status
+One-sample, Welch and paired t-tests and one-way ANOVA are compared with shared SciPy 1.18.1 reference fixtures for the cases and tolerances in [the verification policy](docs/verification.md). Passing selected fixtures does not certify every result or assumption. Some older standalone reference checks did not test MeanStat output; their historical pass counts are not evidence of full-method verification. Other entries below describe implementation and hand fixtures unless specifically stated otherwise.
 
 | Analysis                                                                                              | Status                                            | Evidence                                                                                                                                                                                                          |
 | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Descriptive summary subset (n, mean, median, sample SD, variance, SE, R-7 quartiles, range, min, max) | Implemented; not independently reference-verified | `src/stats/__tests__/descriptive.test.ts`; hand-calculated fixture `[1, 2, 3, 4]`; explicit tolerance for sample SD/variance/SE. An external NIST/R/SciPy reference comparison remains                            |
 | Sample z-score standardization                                                                        | Implemented; not independently reference-verified | `src/stats/__tests__/transform.test.ts`; hand-calculated fixture `[1, 2, 3] -> [-1, 0, 1]`; an external reference comparison remains                                                                              |
-| Two-sided one-sample t-test                                                                           | Implemented; not independently reference-verified | `src/stats/__tests__/oneSampleT.test.ts`; fixture `[2, 3, 5, 4, 6]`, μ₀=3; expected p=0.23019964108; an external NIST/R/SciPy comparison remains                                                                  |
+| Two-sided one-sample t-test                                                                           | Selected SciPy fixtures passed                    | `src/stats/__tests__/oneSampleT.test.ts`; nonzero null, 90% interval and small p-value; see verification policy for tolerances and limitations.                                                                   |
 | Two-sided one-sample Z-test                                                                           | Implemented; not independently reference-verified | `src/stats/__tests__/oneSampleZ.test.ts`; fixture `[1, 2, 3]`, μ₀=2, known σ=1; normal p-value and CI fixture; an external reference comparison remains                                                           |
 | Two-sided two-sample Z-test                                                                           | Implemented; not independently reference-verified | `src/stats/__tests__/twoSampleZ.test.ts`; fixture `[2, 3, 4, 5]` vs `[1, 2, 3, 4]`, known σ₁=σ₂=1; external comparison remains                                                                                    |
-| Two-sided Welch two-sample t-test                                                                     | Implemented; not independently reference-verified | `src/stats/__tests__/twoSampleT.test.ts`; fixture `[5, 7, 8, 6, 9]` vs `[2, 3, 4, 5, 6]`; unequal-variance CI and p-value fixture; an external reference comparison remains                                       |
-| Paired two-sided t-test                                                                               | Implemented; not independently reference-verified | `src/stats/__tests__/pairedT.test.ts`; within-row difference fixture; missing pairs omitted; an external reference comparison remains                                                                             |
+| Two-sided Welch two-sample t-test                                                                     | Selected SciPy fixtures passed                    | `src/stats/__tests__/twoSampleT.test.ts`; unequal sizes, nonzero null, 90% interval and small p-value.                                                                                                            |
+| Paired two-sided t-test                                                                               | Selected SciPy fixtures passed                    | `src/stats/__tests__/pairedT.test.ts`; nonzero null, missing pair, 90% interval and small p-value.                                                                                                                |
 | Two-sided one-proportion Z-test                                                                       | Implemented; not independently reference-verified | `src/stats/__tests__/oneProportion.test.ts`; 26/40 successes vs p₀=0.5; Wilson interval and p-value fixture; an external reference comparison remains                                                             |
 | Two-sided two-proportion Z-test                                                                       | Implemented; not independently reference-verified | `src/stats/__tests__/twoProportions.test.ts`; 26/40 vs 18/40; pooled z and Newcombe-Wilson interval fixture; an external reference comparison remains                                                             |
-| Pearson correlation/covariance                                                                        | Implemented; not independently reference-verified | `src/stats/__tests__/correlation.test.ts`; five-pair fixture with r=−0.8; t p-value and Fisher-z interval fixture; an external reference comparison remains                                                       |
+| Pearson correlation/covariance                                                                        | Selected coefficient reference fixture passed     | `src/stats/__tests__/correlation.test.ts`; the perfect-correlation coefficient has a SciPy comparison; inference and intervals need further independent fixtures.                                                 |
 | One-sample Poisson event rate                                                                         | Implemented; not independently reference-verified | `src/stats/__tests__/oneSamplePoissonRate.test.ts`; counts `[0, 1, 2]`, exposure 1, λ₀=0.5; score p-value and Garwood interval fixture; an external reference comparison remains                                  |
 | Two-sample Poisson event rates                                                                        | Implemented; not independently reference-verified | `src/stats/__tests__/twoSamplePoissonRate.test.ts`; 4/4 vs 12/4 events/exposure; pooled z and rate-difference interval fixture; an external reference comparison remains                                          |
 | Two-sample variance comparisons (F, Bartlett, Levene)                                                 | Implemented; not independently reference-verified | `src/stats/__tests__/compareVariances.test.ts`; equal sample variance fixture and explicit normality caveat; external reference comparison remains                                                                |
-| One-way ANOVA with Tukey-Kramer comparisons                                                           | Implemented; not independently reference-verified | `src/stats/__tests__/oneWayAnova.test.ts`; hand-calculated sums of squares/effect sizes and two-group t identity; multi-group studentized-range integration and assumptions need reference checks                 |
+| One-way ANOVA with Tukey-Kramer comparisons                                                           | Selected SciPy fixtures passed                    | `src/stats/__tests__/oneWayAnova.test.ts`; balanced, unequal-size and low-df cases, selected intervals and tails; extreme multi-group tails and assumptions remain unverified.                                    |
 | Balanced two-way ANOVA with interaction                                                               | Implemented; not independently reference-verified | `src/stats/__tests__/twoWayAnova.test.ts`; hand fixture checks main/interaction/error sums of squares, F tests, partial η², complete cases, and balanced-design validation; external reference comparison remains |
 | Multiple linear regression with QR inference and diagnostics                                          | Implemented; not independently reference-verified | `src/stats/__tests__/linearRegression.test.ts`; known-coefficient fixture checks SE, intervals, VIF, residuals, Durbin-Watson, leverage, rank rejection, and missing rows; external reference comparison remains  |
 | Categorical, quadratic, and interaction regression terms                                              | Implemented; not independently reference-verified | `src/stats/__tests__/regressionModel.test.ts`; treatment reference coding, centered square term, categorical interaction, complete cases, and model-term limit fixtures; external reference comparison remains    |
@@ -124,7 +165,7 @@ SciPy 1.18.1 comparison fixtures cover one-sample t, Welch t, Pearson/Spearman/K
 | Time-series trend, smoothing, ACF/PACF, and short-horizon forecasts                                   | Implemented; not independently reference-verified | `src/stats/__tests__/timeSeries.test.ts`; QR trend, gap-aware moving average, SES/Holt forecasts, lag correlations, and missing-series guards; external forecasting reference comparison remains                  |
 | Power and sample size for Z, proportion, and Poisson tests                                            | Implemented; not independently reference-verified | `src/stats/__tests__/power.test.ts`; normal-tail formula, minimum-N search, equal two-group allocation, Poisson exposure, and invalid-input fixtures; noncentral-t/ANOVA and external reference checks remain     |
 | Two-level full-factorial DOE                                                                          | Implemented; not independently reference-verified | `src/doe/__tests__/twoLevelFactorial.test.ts`; reproducible design, known A/B/AB effects, sums of squares, F tails, incomplete-design rejection; external DOE reference comparison remains                        |
-| Nonparametric tests (Mann–Whitney, Kruskal–Wallis, sign, runs, Wilcoxon, Mood, Friedman)              | Implemented; not independently reference-verified | `src/stats/__tests__/nonparametric.test.ts`; hand fixtures for U/H/sign/runs/Walsh/Mood/Friedman; rank-test approximations and external reference comparisons remain                                              |
+| Nonparametric tests (Mann–Whitney, Kruskal–Wallis, sign, runs, Wilcoxon, Mood, Friedman)              | Selected Mann–Whitney U reference fixture passed  | `src/stats/__tests__/nonparametric.test.ts`; one U statistic has a SciPy comparison; rank-test approximations, p-values and other methods need independent fixtures.                                              |
 | Bootstrap intervals and mean/median permutation tests                                                 | Implemented; not independently reference-verified | `src/stats/__tests__/resampling.test.ts`; deterministic percentile CI for four statistics and seeded two-sided mean/median permutation fixtures; external reference checks remain                                 |
 | Kolmogorov-Smirnov vs fully specified normal                                                          | Implemented; not independently reference-verified | `src/stats/__tests__/normalKs.test.ts`; fixed μ/σ fixture; estimated-parameter Lilliefors correction is not implemented                                                                                           |
 | Chi-square test of independence                                                                       | Implemented; not independently reference-verified | `src/stats/__tests__/chiSquare.test.ts`; 2×2 fixture with expected counts and Cramér's V; external reference comparison remains                                                                                   |
@@ -141,7 +182,7 @@ SciPy 1.18.1 comparison fixtures cover one-sample t, Welch t, Pearson/Spearman/K
 | Crossed Gage R&R                                                                                      | Implemented; not independently reference-verified | `src/quality/__tests__/gageRr.test.ts`; balanced fixture with known variance components and incomplete/unbalanced-design checks; normality and independence remain unchecked                                      |
 | Other requested statistical analyses                                                                  | Not started                                       | No implementation or reference fixture yet                                                                                                                                                                        |
 
-The eighty-eight current tests cover descriptive summaries, standardization, specified-normal KS, chi-square independence and uniform goodness-of-fit, Fisher exact, normal individual-measurement process capability, I-MR control charts, eight graph-data types, one-/two-sample Z, correlation/covariance, one-/two-proportion tests, one-/two-sample and paired t-tests, one-/two-sample Poisson rates, F/Bartlett/Levene comparisons, row search, and workbook editing/history/data operations. This is not the requested 90% statistics coverage target. Statistical analysis fixtures are hand-calculated; none is currently marked independently verified.
+The unit suite covers statistical calculations, graph data, worksheet operations and local workflows. This does not establish the requested 90% statistics coverage target. See the verification policy for the limited independent fixtures and tolerances.
 
 The test-summary paragraph above is the graph-builder baseline. The current suite has 95 tests, including FMEA scoring and DPU/PPM/DPMO calculations. Quality templates are browser-tested but are not part of the statistical reference-verification claim.
 
@@ -162,6 +203,6 @@ The app uses React 18, strict TypeScript, Vite, Tailwind CSS, TanStack Virtual, 
 
 ## Limitations and verification
 
-MeanStat is a broad incremental implementation, not a claim of complete Minitab replacement parity. Minitab, R, NIST, and full-method external verification remain pending for most analyses. SciPy 1.18.1 fixture coverage exists for selected one-sample t, Welch t, Pearson, Mann-Whitney, chi-square, one-way ANOVA, proportion, and Poisson methods.
+MeanStat is a broad incremental implementation, not a claim of complete Minitab replacement parity. Minitab, R, NIST, and full-method external verification remain pending for most analyses. See `docs/verification.md` and the in-app registry for the limited scope of current reference evidence.
 
 The KS implementation requires user-specified normal parameters; estimated-parameter Lilliefors correction is unfinished. The 500,000-row performance goal has not been benchmarked, and Plotly's graph chunk remains large. Session and workbook exports are browser-based and depend on the host browser supporting downloads. See [docs/verification.md](docs/verification.md) for status policy.

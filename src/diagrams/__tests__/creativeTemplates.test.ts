@@ -17,8 +17,12 @@ describe('creative diagram templates', () => {
   it.each(creativeTemplates.map((template) => template.kind))(
     'creates unique nodes and valid edges for %s',
     (kind) => {
-      const result = createCreativeTemplate(kind, true)
+      const result = createCreativeTemplate(kind)
+      const explicitEnglish = createCreativeTemplate(kind, false)
       expect(result.nodes.length).toBeGreaterThan(3)
+      expect(result.nodes.map((node) => node.data.label)).toEqual(
+        explicitEnglish.nodes.map((node) => node.data.label),
+      )
       expect(new Set(result.nodes.map((node) => node.id)).size).toBe(result.nodes.length)
       result.edges.forEach((edge) => {
         expect(result.nodes.some((node) => node.id === edge.source)).toBe(true)

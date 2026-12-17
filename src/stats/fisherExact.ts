@@ -13,7 +13,7 @@ export function fisherExactTwoSided(
   secondValues: readonly (string | number | null | undefined)[],
 ): FisherExactResult {
   if (firstValues.length !== secondValues.length) {
-    throw new Error('Fishers testkolumner måste ha lika många rader.')
+    throw new Error('Fisher test columns must have the same number of rows.')
   }
 
   const pairs: [string, string][] = []
@@ -25,12 +25,12 @@ export function fisherExactTwoSided(
       (typeof first === 'number' && !Number.isFinite(first)) ||
       (typeof second === 'number' && !Number.isFinite(second))
     ) {
-      throw new Error('Fishers testkolumner innehåller värden som inte är ändliga tal.')
+      throw new Error('Fisher test columns contain non-finite values.')
     }
     pairs.push([String(first), String(second)])
   }
   if (pairs.length === 0) {
-    throw new Error('Inga kompletta observationer finns för Fishers test.')
+    throw new Error('There are no complete observations for the Fisher test.')
   }
 
   const rowLabels = [...new Set(pairs.map(([value]) => value))].sort((a, b) =>
@@ -40,7 +40,7 @@ export function fisherExactTwoSided(
     a.localeCompare(b, 'sv'),
   )
   if (rowLabels.length !== 2 || columnLabels.length !== 2) {
-    throw new Error('Fishers exakta test kräver exakt två kategorier i varje kolumn.')
+    throw new Error('Fisher exact test requires exactly two categories in each column.')
   }
 
   const observed: [[number, number], [number, number]] = [
