@@ -114,6 +114,7 @@ test('copies and pastes a selected rectangle with keyboard shortcuts', async ({
       ],
     )
   })
+
   await page.locator('[data-row="0"][data-column="C1"]').click()
   const sourceEnd = page.locator('[data-row="1"][data-column="C2"]')
   await sourceEnd.click({ modifiers: ['Shift'] })
@@ -135,4 +136,47 @@ test('copies and pastes a selected rectangle with keyboard shortcuts', async ({
       ['1', '2'],
       ['3', '4'],
     ])
+})
+
+test('pastes quoted data into an empty sheet and undoes the entire expansion', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Create a workbook' }).click()
+  const grid = page.getByRole('region', { name: 'Worksheet clipboard area' })
+  await grid.focus()
+  await grid.evaluate((element) => {
+    const clipboardData = new DataTransfer()
+    clipboardData.setData('text/plain', '"one\tcell"\t12\r\n"line 1\nline 2"\t13')
+    element.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, clipboardData }))
+  })
+  await expect(page.getByText('2 new columns added; check inferred types.')).toBeVisible()
+  await expect
+    .poll(() =>
+      page.evaluate(async () => {
+        const { useWorkbookStore } = await import('/src/store/workbook.ts')
+        return useWorkbookStore.getState().rows
+      }),
+    )
+    .toEqual([
+      { C1: 'one\tcell', C2: '12' },
+      { C1: 'line 1\nline 2', C2: '13' },
+    ])
+  await page.getByRole('combobox', { name: 'Data type for Variable 2' }).selectOption('text')
+  await expect(page.getByText('Variable 2: data type changed to text.')).toBeVisible()
+  await page.keyboard.press('Control+z')
+  await page.keyboard.press('Control+z')
+  await expect
+    .poll(() =>
+      page.evaluate(async () => {
+        const { useWorkbookStore } = await import('/src/store/workbook.ts')
+        return useWorkbookStore.getState().columns.length
+      }),
+    )
+    .toBe(0)
+  await grid.focus()
+  await grid.evaluate((element) => {
+    const clipboardData = new DataTransfer()
+    clipboardData.setData('text/plain', '"quoted"')
+    element.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, clipboardData }))
+  })
+  await expect(page.locator('[data-row="0"][data-column="C1"]')).toHaveValue('"quoted"')
 })

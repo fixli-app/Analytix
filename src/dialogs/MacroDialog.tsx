@@ -6,6 +6,7 @@ import type { MacroRecording } from '../utils/macros'
 interface MacroDialogProps {
   open: boolean
   recording: boolean
+  pending: boolean
   actionCount: number
   macros: MacroRecording[]
   onOpenChange: (open: boolean) => void
@@ -13,11 +14,14 @@ interface MacroDialogProps {
   onStop: () => void
   onRun: (macro: MacroRecording) => void
   onDelete: (id: string) => void
+  onExportRecording: () => void
+  onImport: (file: File) => void
 }
 
 export function MacroDialog({
   open,
   recording,
+  pending,
   actionCount,
   macros,
   onOpenChange,
@@ -25,6 +29,8 @@ export function MacroDialog({
   onStop,
   onRun,
   onDelete,
+  onExportRecording,
+  onImport,
 }: MacroDialogProps) {
   const [name, setName] = useState('New macro')
 
@@ -55,15 +61,39 @@ export function MacroDialog({
               <button
                 className="dialog-button primary"
                 type="button"
+                disabled={pending}
                 onClick={() => onStart(name.trim() || 'New macro')}
               >
                 Start recording
               </button>
             ) : (
-              <button className="dialog-button primary" type="button" onClick={onStop}>
+              <button
+                className="dialog-button primary"
+                type="button"
+                disabled={pending}
+                onClick={onStop}
+              >
                 <Save size={14} /> Stop and save ({actionCount})
               </button>
             )}
+            {actionCount > 0 && (
+              <button className="dialog-button" type="button" onClick={onExportRecording}>
+                Export recording (unencrypted)
+              </button>
+            )}
+            <label className="dialog-button">
+              Import macro
+              <input
+                type="file"
+                accept=".json,application/json"
+                disabled={pending}
+                onChange={(event) => {
+                  const file = event.target.files?.[0]
+                  event.target.value = ''
+                  if (file) onImport(file)
+                }}
+              />
+            </label>
           </div>
           <div className="macro-list">
             {macros.length === 0 ? (
@@ -88,6 +118,7 @@ export function MacroDialog({
                       className="icon-button"
                       type="button"
                       aria-label={`Delete ${macro.name}`}
+                      disabled={pending}
                       onClick={() => onDelete(macro.id)}
                     >
                       <Trash2 size={14} />

@@ -37,7 +37,7 @@ export function ChiSquareDialog({
   const isSwedish = language === 'sv'
 
   const preview = (() => {
-    if (!columnId1 || !columnId2 || columnId1 === columnId2) return null
+    if (!open || !columnId1 || !columnId2 || columnId1 === columnId2) return null
     try {
       return contingencyTable(
         rows.map((row) => row[columnId1]),

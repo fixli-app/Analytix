@@ -30,7 +30,8 @@ import { GraphPlot } from '../charts/GraphPlot'
 import type { GraphModel } from '../charts/graphData'
 import type { SheetColumn, SheetRow } from '../store/workbook'
 import { QuickGuide } from '../components/QuickGuide'
-import { reportStorageFailure, writeLocalStorage } from '../utils/localStorageStatus'
+import { protectStorageKey } from '../utils/localStorageStatus'
+import { failedLocalDraft, useCoordinatedLocalAutosave } from '../utils/useCoordinatedLocalAutosave'
 import {
   evaluateDashboardExpression,
   uniqueColumnValues,
@@ -141,6 +142,42 @@ export function DashboardDialog({
   columns,
   rows,
 }: DashboardDialogProps) {
+  const [initialModel] = useState(() => {
+    const empty = { measures: [], relations: [], rlsRules: [], mobileLayout: false }
+    try {
+      const revision = localStorage.getItem('meanstat-dashboard-model')
+      const draft = failedLocalDraft('meanstat-dashboard-model')
+      const saved = JSON.parse((draft ? draft.value : revision) ?? '{}') as {
+        measures?: { name: string; expression: string }[]
+        relations?: DashboardRelation[]
+        rlsRules?: RowLevelSecurityRule[]
+        mobileLayout?: boolean
+      }
+      if (
+        !saved ||
+        typeof saved !== 'object' ||
+        Array.isArray(saved) ||
+        (saved.measures !== undefined && !Array.isArray(saved.measures)) ||
+        (saved.relations !== undefined && !Array.isArray(saved.relations)) ||
+        (saved.rlsRules !== undefined && !Array.isArray(saved.rlsRules)) ||
+        (saved.mobileLayout !== undefined && typeof saved.mobileLayout !== 'boolean')
+      )
+        throw new Error('Invalid dashboard model.')
+      return {
+        revision: draft ? draft.revision : revision,
+        measures: saved.measures ?? [],
+        relations: saved.relations ?? [],
+        rlsRules: saved.rlsRules ?? [],
+        mobileLayout: saved.mobileLayout ?? false,
+      }
+    } catch {
+      protectStorageKey(
+        'meanstat-dashboard-model',
+        'Could not read the dashboard model. Existing data was not overwritten.',
+      )
+      return { revision: null, ...empty }
+    }
+  })
   const [selectedGraphId, setSelectedGraphId] = useState('')
   const [comparisonGraphIds, setComparisonGraphIds] = useState<string[]>([])
   const [graphQuery, setGraphQuery] = useState('')
@@ -153,12 +190,11 @@ export function DashboardDialog({
   const [activeFormatTab, setActiveFormatTab] = useState<'visual' | 'format' | 'model'>('visual')
   const [measureName, setMeasureName] = useState('Net measure')
   const [measureExpression, setMeasureExpression] = useState('[Sales] * 1.1')
-  const [measures, setMeasures] = useState<{ name: string; expression: string }[]>([])
-  const [relations, setRelations] = useState<DashboardRelation[]>([])
-  const [rlsRules, setRlsRules] = useState<RowLevelSecurityRule[]>([])
+  const [measures, setMeasures] = useState(initialModel.measures)
+  const [relations, setRelations] = useState(initialModel.relations)
+  const [rlsRules, setRlsRules] = useState(initialModel.rlsRules)
   const [rlsRole, setRlsRole] = useState('Sales')
-  const [mobileLayout, setMobileLayout] = useState(false)
-  const [storageReady, setStorageReady] = useState(false)
+  const [mobileLayout, setMobileLayout] = useState(initialModel.mobileLayout)
   const [performanceMs, setPerformanceMs] = useState(0)
   const [crossFilterValues, setCrossFilterValues] = useState<string[]>([])
   const canvasRef = useRef<HTMLDivElement>(null)
@@ -171,37 +207,11 @@ export function DashboardDialog({
   } | null>(null)
   const isSwedish = language === 'sv'
 
-  useEffect(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem('meanstat-dashboard-model') ?? '{}') as {
-        measures?: { name: string; expression: string }[]
-        relations?: DashboardRelation[]
-        rlsRules?: RowLevelSecurityRule[]
-        mobileLayout?: boolean
-      }
-      if (!saved || typeof saved !== 'object' || Array.isArray(saved))
-        throw new Error('Invalid dashboard model.')
-      if (saved.measures) setMeasures(saved.measures)
-      if (saved.relations) setRelations(saved.relations)
-      if (saved.rlsRules) setRlsRules(saved.rlsRules)
-      if (typeof saved.mobileLayout === 'boolean') setMobileLayout(saved.mobileLayout)
-      setStorageReady(true)
-    } catch {
-      reportStorageFailure(
-        'meanstat-dashboard-model',
-        'Could not read the dashboard model. Existing data was not overwritten.',
-      )
-    }
-  }, [])
-
-  useEffect(() => {
-    if (storageReady) {
-      writeLocalStorage(
-        'meanstat-dashboard-model',
-        JSON.stringify({ measures, relations, rlsRules, mobileLayout }),
-      )
-    }
-  }, [measures, relations, rlsRules, mobileLayout, storageReady])
+  useCoordinatedLocalAutosave(
+    'meanstat-dashboard-model',
+    initialModel.revision,
+    JSON.stringify({ measures, relations, rlsRules, mobileLayout }),
+  )
 
   useEffect(() => {
     const started = performance.now()
@@ -1372,7 +1382,9 @@ export function DashboardDialog({
             </aside>
           </div>
           <div className="quality-save-status" role="status">
-            {isSwedish ? 'Dashboard sparas automatiskt lokalt' : 'Dashboard is saved locally'}
+            {isSwedish
+              ? 'Dashboard sparas automatiskt lokalt; kontrollera eventuella lagringsfel.'
+              : 'Dashboard autosaves locally; check for storage warnings.'}
           </div>
         </Dialog.Content>
       </Dialog.Portal>

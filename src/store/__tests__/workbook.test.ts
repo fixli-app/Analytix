@@ -54,6 +54,65 @@ describe('workbook history and editing', () => {
     expect(useWorkbookStore.getState().rows.map((row) => row.C1)).toEqual(['1'])
   })
 
+  it('expands columns without losing pasted values and undoes and redoes the whole paste', () => {
+    useWorkbookStore.getState().pasteCells(0, 0, [
+      ['5', '12', 'hello'],
+      ['6', '13', 'there'],
+    ])
+    let state = useWorkbookStore.getState()
+    expect(state.columns.map((column) => column.type)).toEqual(['numeric', 'numeric', 'text'])
+    expect(state.rows).toEqual([
+      { C1: '5', C2: '12', C3: 'hello' },
+      { C1: '6', C2: '13', C3: 'there' },
+    ])
+    state.undo()
+    state = useWorkbookStore.getState()
+    expect(state.columns).toHaveLength(1)
+    expect(state.rows).toEqual([{ C1: '1' }])
+    state.redo()
+    expect(useWorkbookStore.getState().rows[1]).toEqual({ C1: '6', C2: '13', C3: 'there' })
+  })
+
+  it('pastes into an empty sheet and avoids colliding with existing column ids', () => {
+    useWorkbookStore.setState({ columns: [], rows: [] })
+    useWorkbookStore.getState().pasteCells(0, 0, [['3', 'label']])
+    expect(useWorkbookStore.getState().columns.map((column) => column.type)).toEqual([
+      'numeric',
+      'text',
+    ])
+    useWorkbookStore.setState({
+      columns: [{ id: 'C2', name: 'Existing', type: 'text' }],
+      rows: [{ C2: 'old' }],
+      past: [],
+    })
+    useWorkbookStore.getState().pasteCells(0, 0, [['new', 'next']])
+    expect(useWorkbookStore.getState().columns.map((column) => column.id)).toEqual(['C2', 'C3'])
+  })
+
+  it('rejects an invalid paste range without changing the workbook or history', () => {
+    expect(() => useWorkbookStore.getState().pasteCells(-1, 0, [['x']])).toThrow('Invalid')
+    expect(useWorkbookStore.getState().rows).toEqual([{ C1: '1' }])
+    expect(useWorkbookStore.getState().past).toHaveLength(0)
+  })
+
+  it('changes column type without altering data, and rejects incompatible values', () => {
+    useWorkbookStore.getState().setColumnType('C1', 'text')
+    expect(useWorkbookStore.getState().columns[0].type).toBe('text')
+    expect(useWorkbookStore.getState().rows).toEqual([{ C1: '1' }])
+    useWorkbookStore.getState().undo()
+    expect(useWorkbookStore.getState().columns[0].type).toBe('numeric')
+    useWorkbookStore.setState({
+      columns: [{ id: 'C1', name: 'Value', type: 'text' }],
+      rows: [{ C1: 'not a number' }],
+      past: [],
+    })
+    expect(() => useWorkbookStore.getState().setColumnType('C1', 'numeric')).toThrow(
+      '1 non-empty value',
+    )
+    expect(useWorkbookStore.getState().columns[0].type).toBe('text')
+    expect(useWorkbookStore.getState().past).toHaveLength(0)
+  })
+
   it('fills a selected cell pattern into an expanded rectangle as one undoable change', () => {
     useWorkbookStore.setState({
       columns: [

@@ -10,6 +10,7 @@ import {
   stageLocalRestore,
 } from '../utils/localDataBackup'
 import { storageFailures, useStorageFailures } from '../utils/localStorageStatus'
+import { recoveryStorageValues } from '../utils/useCoordinatedLocalAutosave'
 
 interface Props {
   getWorkbook: () => WorkbookDocument
@@ -76,7 +77,7 @@ export function LocalBackupPanel({
     }
   }
 
-  async function exportBackup(encrypted: boolean) {
+  async function exportBackup(encrypted: boolean, recovery = false) {
     setError('')
     setMessage('')
     setBusy(true)
@@ -85,14 +86,22 @@ export function LocalBackupPanel({
         throw new Error('Backup passwords do not match.')
       window.dispatchEvent(new Event('meanstat-flush-local-data'))
       await waitForLocalWrites()
-      if (Object.keys(storageFailures()).length)
+      const currentFailures = storageFailures()
+      if (!recovery && Object.keys(currentFailures).length)
         throw new Error('Resolve the local storage errors before exporting a backup.')
-      const backup = await createLocalBackup(getWorkbook())
+      if (recovery && !Object.keys(currentFailures).length)
+        throw new Error('There are no local storage errors requiring a recovery backup.')
+      const overrides = recovery ? recoveryStorageValues() : {}
+      const backup = await createLocalBackup(getWorkbook(), localStorage, overrides)
       const contents = encrypted ? await encryptCompleteBackup(backup, exportPassword) : backup
       const url = URL.createObjectURL(new Blob([contents], { type: 'application/json' }))
       const anchor = document.createElement('a')
       anchor.href = url
-      const prefix = encrypted ? 'meanstat-encrypted-backup' : 'meanstat-local-backup'
+      const prefix = recovery
+        ? 'meanstat-recovery-backup'
+        : encrypted
+          ? 'meanstat-encrypted-backup'
+          : 'meanstat-local-backup'
       anchor.download = `${prefix}-${new Date().toISOString().slice(0, 10)}.json`
       document.body.append(anchor)
       anchor.click()
@@ -101,9 +110,11 @@ export function LocalBackupPanel({
       setExportPassword('')
       setConfirmPassword('')
       setMessage(
-        encrypted
-          ? 'Encrypted complete backup downloaded. Keep your password safe; it cannot be recovered.'
-          : 'Complete backup downloaded as an unencrypted file. Store it somewhere private and safe.',
+        recovery
+          ? 'Recovery backup downloaded. It contains this tab’s available unsaved data instead of the saved values for the affected entries.'
+          : encrypted
+            ? 'Encrypted complete backup downloaded. Keep your password safe; it cannot be recovered.'
+            : 'Complete backup downloaded as an unencrypted file. Store it somewhere private and safe.',
       )
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Backup could not be created.')
@@ -237,7 +248,9 @@ export function LocalBackupPanel({
             <p>
               Contains the workbook and MeanStat data saved for this site in this browser, including
               analysis history, dashboards and tool workspaces. It does not contain browser caches,
-              other sites, downloaded files or temporary undo history.
+              other sites, downloaded files, active macro recordings or temporary undo history. Stop
+              editing and close other MeanStat tabs while exporting: the backup is not an atomic
+              snapshot across tabs.
             </p>
           </section>
         </div>
@@ -274,6 +287,39 @@ export function LocalBackupPanel({
           {failure}
         </p>
       ))}
+      {Object.keys(failures).length > 0 && (
+        <section>
+          <p>
+            A recovery backup uses this tab’s unsaved versions for affected entries, not changes
+            from other tabs. It cannot be created if any error lacks a recovery snapshot. Export
+            recordings separately. Review and retain both versions before restoring.
+          </p>
+          <p>
+            To retry a dashboard model save, return to the workspace first. Other tools have their
+            own retry or recovery controls.
+          </p>
+          <button
+            type="button"
+            onClick={() => window.dispatchEvent(new Event('meanstat-retry-local-data'))}
+          >
+            Retry analysis, dashboard and project-name saves
+          </button>
+          <button
+            type="button"
+            onClick={() => void exportBackup(false, true)}
+            disabled={busy || !workbookAvailable}
+          >
+            Download unencrypted recovery backup (.json)
+          </button>
+          <button
+            type="button"
+            onClick={() => void exportBackup(true, true)}
+            disabled={busy || !workbookAvailable}
+          >
+            Download encrypted recovery backup (.json)
+          </button>
+        </section>
+      )}
       <button
         type="button"
         onClick={() => void exportBackup(false)}

@@ -78,6 +78,34 @@ describe('local backup format', () => {
     await expect(createLocalBackup(workbook, storage)).rejects.toThrow('Invalid saved data')
   })
 
+  it('includes valid report settings and rejects malformed settings', async () => {
+    const storage = new MemoryStorage()
+    const settings = { title: 'Review', subtitle: '', includeCharts: true, selectedIds: ['a'] }
+    storage.setItem('meanstat-report-settings', JSON.stringify(settings))
+    const parsed = await parseLocalBackup(await createLocalBackup(workbook, storage))
+    expect(JSON.parse(parsed.storage['meanstat-report-settings'])).toEqual(settings)
+    storage.setItem('meanstat-report-settings', JSON.stringify({ ...settings, selectedIds: [1] }))
+    await expect(createLocalBackup(workbook, storage)).rejects.toThrow('Invalid saved data')
+  })
+
+  it('creates a recovery backup with only the supplied draft replacements', async () => {
+    const storage = new MemoryStorage()
+    storage.setItem('meanstat-project-name', 'other tab')
+    storage.setItem('meanstat-active-analysis', 'old')
+    storage.setItem('meanstat-macros', '[]')
+    const parsed = await parseLocalBackup(
+      await createLocalBackup(workbook, storage, {
+        'meanstat-project-name': 'this tab',
+        'meanstat-active-analysis': null,
+      }),
+    )
+    expect(parsed.storage).toEqual({ 'meanstat-project-name': 'this tab', 'meanstat-macros': '[]' })
+    expect(storage.getItem('meanstat-project-name')).toBe('other tab')
+    await expect(createLocalBackup(workbook, storage, { unrelated: 'bad' })).rejects.toThrow(
+      'Invalid local storage entry',
+    )
+  })
+
   it('encrypts the complete backup and rejects wrong passwords or altered data', async () => {
     const storage = new MemoryStorage()
     storage.setItem('meanstat-test', 'sensitive creative data')

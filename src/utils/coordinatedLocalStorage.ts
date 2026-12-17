@@ -38,10 +38,10 @@ export async function waitForLocalWrites(): Promise<void> {
   await pendingWrites
 }
 
-export async function updateLocalStorage<T>(
+export async function updateLocalStorage<T, N extends string | null>(
   key: string,
-  update: (previous: string | null) => { next: string; result: T },
-): Promise<{ previous: string | null; next: string; result: T }> {
+  update: (previous: string | null) => { next: N; result: T },
+): Promise<{ previous: string | null; next: N; result: T }> {
   if (!navigator.locks || typeof navigator.locks.request !== 'function') {
     throw new Error('This browser cannot safely coordinate local writes between tabs.')
   }
@@ -49,7 +49,8 @@ export async function updateLocalStorage<T>(
     if (isStorageProtected(key)) throw new Error('Local data is protected.')
     const previous = localStorage.getItem(key)
     const { next, result } = update(previous)
-    localStorage.setItem(key, next)
+    if (next === null) localStorage.removeItem(key)
+    else localStorage.setItem(key, next)
     return { previous, next, result }
   })
 }

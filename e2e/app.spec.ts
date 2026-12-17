@@ -896,6 +896,47 @@ test('shows scoped verification evidence in result and comparison views', async 
   const docx = Buffer.concat(docxChunks)
   expect(docx.toString('utf8', 0, 2)).toBe('PK')
   expect(docx.toString('latin1')).toContain('word/media/image1.png')
+
+  await report.getByRole('button', { name: 'Use active result' }).click()
+  await report.getByLabel('Report title').fill('Review report')
+  await report
+    .getByRole('checkbox', { name: 'Include charts from the recorded analysis results' })
+    .uncheck()
+  await expect(report.locator('.report-preview section')).toHaveCount(1)
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => JSON.parse(localStorage.getItem('meanstat-report-settings') ?? '{}').title,
+      ),
+    )
+    .toBe('Review report')
+  await report.getByRole('button', { name: 'Close dialog' }).click()
+  await page.reload()
+  await page.getByRole('button', { name: /^Continue / }).click()
+  await page.locator('.session-panel').getByRole('button', { name: 'Report', exact: true }).click()
+  const restoredReport = page.getByRole('dialog', { name: 'Report builder' })
+  await expect(restoredReport.getByLabel('Report title')).toHaveValue('Review report')
+  await expect(
+    restoredReport.getByRole('checkbox', {
+      name: 'Include charts from the recorded analysis results',
+    }),
+  ).not.toBeChecked()
+  await expect(restoredReport.locator('.report-preview section')).toHaveCount(1)
+  await restoredReport.getByRole('button', { name: 'Close dialog' }).click()
+  const activeRow = page.locator('.session-history-row').filter({
+    has: page.locator('[aria-current="true"]'),
+  })
+  await activeRow.getByRole('button', { name: /Remove analysis:/ }).click()
+  await page.locator('.session-panel').getByRole('button', { name: 'Report', exact: true }).click()
+  await expect(restoredReport.getByRole('alert')).toContainText('no longer in the analysis history')
+  await expect(restoredReport.getByRole('button', { name: 'HTML report' })).toBeDisabled()
+  await restoredReport.getByRole('button', { name: 'Include all results' }).click()
+  await expect(restoredReport.getByRole('button', { name: 'HTML report' })).toBeEnabled()
+  await restoredReport.getByRole('button', { name: 'Close dialog' }).click()
+  const historyCount = await page.locator('.session-history-row').count()
+  page.once('dialog', (dialog) => void dialog.dismiss())
+  await page.getByRole('button', { name: 'Clear all analyses' }).click()
+  await expect(page.locator('.session-history-row')).toHaveCount(historyCount)
 })
 
 test('uses English fallback column names when importing a file with missing headers', async ({

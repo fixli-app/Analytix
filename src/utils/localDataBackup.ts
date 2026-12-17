@@ -15,6 +15,7 @@ import {
   waitForAutosave,
 } from './projects'
 import { isWorkbookDocument } from './workbookValidation'
+import { isReportSettings } from './reportSettings'
 
 interface BackupPayload {
   createdAt: string
@@ -83,6 +84,7 @@ function validateStorage(value: unknown): asserts value is Record<string, string
       'innovation-workbench-v1',
       'flowcharts-v2',
       'flowchart-v1',
+      'report-settings',
     ]
     if (!arrayKeys.includes(suffix) && !objectKeys.includes(suffix)) continue
     let parsed: unknown
@@ -101,6 +103,9 @@ function validateStorage(value: unknown): asserts value is Record<string, string
       throw new Error(`Invalid saved data: ${key}`)
     }
     if (suffix === 'stickyboards-v1') migrateStickyBoards(parsed)
+    if (suffix === 'report-settings' && !isReportSettings(parsed)) {
+      throw new Error(`Invalid saved data: ${key}`)
+    }
   }
 }
 
@@ -113,9 +118,15 @@ async function digest(payload: string): Promise<string> {
 export async function createLocalBackup(
   workbook: WorkbookDocument,
   storage: Storage = localStorage,
+  overrides: Readonly<Record<string, string | null>> = {},
 ): Promise<string> {
   if (!isWorkbookDocument(workbook)) throw new Error('The current workbook is invalid.')
   const values = collectLocalStorage(storage)
+  for (const [key, value] of Object.entries(overrides)) {
+    if (!isManagedKey(key)) throw new Error(`Invalid local storage entry: ${key}`)
+    if (value === null) delete values[key]
+    else values[key] = value
+  }
   validateStorage(values)
   const payload = JSON.stringify({ createdAt: new Date().toISOString(), workbook, storage: values })
   const file: BackupFile = {

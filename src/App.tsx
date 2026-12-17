@@ -46,6 +46,7 @@ import './i18n'
 import './App.css'
 import i18n from './i18n'
 import {
+  inferColumnType,
   useWorkbookStore,
   type SheetColumn,
   type SheetRow,
@@ -59,20 +60,34 @@ import { LocalBackupPanel } from './components/LocalBackupPanel'
 import { OfflineStatus } from './components/OfflineStatus'
 import { VerificationEvidence } from './components/VerificationEvidence'
 import { hasPendingLocalWrites } from './utils/coordinatedLocalStorage'
+import { failedLocalDraft, useCoordinatedLocalAutosave } from './utils/useCoordinatedLocalAutosave'
 import {
-  removeLocalStorage,
   protectStorageKey,
   storageFailures,
   useStorageFailures,
   writeLocalStorage,
 } from './utils/localStorageStatus'
 import { filterRowIndexes } from './utils/filterRows'
-import { selectionBounds, selectionToTsv } from './utils/worksheetSelection'
+import { parseClipboardTsv, selectionBounds, selectionToTsv } from './utils/worksheetSelection'
 import type { DescriptiveSummary } from './stats/descriptive'
 import type { ReportSection } from './dialogs/ReportBuilderDialog'
+import {
+  defaultReportSettings,
+  isReportSettings,
+  reportSettingsStorageKey,
+  type ReportSettings,
+} from './utils/reportSettings'
 import { MacroDialog } from './dialogs/MacroDialog'
 import { DecisionGuideDialog } from './dialogs/DecisionGuideDialog'
-import { loadMacros, saveMacros, type MacroAction, type MacroRecording } from './utils/macros'
+import {
+  addMacro,
+  deleteMacro,
+  isMacroRecording,
+  loadMacros,
+  macroStorageKey,
+  type MacroAction,
+  type MacroRecording,
+} from './utils/macros'
 import { verificationDescription, verificationRecords } from './stats/verification'
 import {
   fingerprintSource,
@@ -888,9 +903,9 @@ function englishSheetName(name: string): string {
   return name === 'Arbetsblad 1' ? 'Worksheet 1' : name
 }
 
-function loadAnalysisHistory(): SessionHistoryEntry[] {
+function loadAnalysisHistory(value: string | null): SessionHistoryEntry[] {
   try {
-    const saved = JSON.parse(localStorage.getItem(analysisHistoryStorageKey) ?? '[]')
+    const saved = JSON.parse(value ?? '[]')
     if (!Array.isArray(saved)) throw new Error('Invalid analysis history.')
     const valid = saved.filter(
       (entry): entry is SessionHistoryEntry =>
@@ -928,10 +943,10 @@ function loadAnalysisHistory(): SessionHistoryEntry[] {
   }
 }
 
-function loadDashboardBlocks(): DashboardBlock[] {
+function loadDashboardBlocks(value: string | null): DashboardBlock[] {
   try {
     const savedValue =
-      localStorage.getItem(dashboardStorageKey) ??
+      value ??
       localStorage.getItem('statlab-dashboard-blocks') ??
       localStorage.getItem('moreanalys-dashboard-blocks')
     const saved: unknown = JSON.parse(savedValue ?? '[]')
@@ -942,7 +957,12 @@ function loadDashboardBlocks(): DashboardBlock[] {
         typeof block === 'object' &&
         'id' in block &&
         'kind' in block &&
-        (block.kind === 'text' || block.kind === 'chart' || block.kind === 'comparison'),
+        (block.kind === 'text' ||
+          block.kind === 'chart' ||
+          block.kind === 'comparison' ||
+          block.kind === 'slicer' ||
+          block.kind === 'whatIf' ||
+          block.kind === 'fieldParameter'),
     )
     if (valid.length !== saved.length) throw new Error('Invalid dashboard data.')
     return valid
@@ -952,6 +972,17 @@ function loadDashboardBlocks(): DashboardBlock[] {
       'Could not read dashboard data. Existing data was not overwritten.',
     )
     return []
+  }
+}
+
+function initialLocalValue(key: string): { value: string | null; revision: string | null } {
+  try {
+    const revision = localStorage.getItem(key)
+    const draft = failedLocalDraft(key)
+    return draft ?? { value: revision, revision }
+  } catch {
+    protectStorageKey(key, `Could not read ${key}. Existing data was not overwritten.`)
+    return { value: null, revision: null }
   }
 }
 
@@ -1565,15 +1596,6 @@ function GridCell({
   )
 }
 
-function inferColumnType(values: string[]): SheetColumn['type'] {
-  const present = values.filter((value) => value.trim() !== '')
-  if (present.length > 0 && present.every((value) => Number.isFinite(Number(value))))
-    return 'numeric'
-  if (present.length > 0 && present.every((value) => !Number.isNaN(Date.parse(value))))
-    return 'date'
-  return 'text'
-}
-
 function parseTable(data: unknown[][]): { columns: SheetColumn[]; rows: SheetRow[] } | null {
   const nonEmpty = data.filter((row) => row.some((value) => String(value ?? '').trim() !== ''))
   if (nonEmpty.length < 2) return null
@@ -1603,10 +1625,18 @@ function DialogChunkBoundary({ language, children }: { language: string; childre
 function App() {
   const language: string = 'en'
   const storageErrors = useStorageFailures()
+  const [initialLocal] = useState(() => ({
+    project: initialLocalValue('meanstat-project-name'),
+    history: initialLocalValue(analysisHistoryStorageKey),
+    comparison: initialLocalValue(analysisComparisonStorageKey),
+    active: initialLocalValue(activeAnalysisStorageKey),
+    dashboard: initialLocalValue(dashboardStorageKey),
+    report: initialLocalValue(reportSettingsStorageKey),
+  }))
   const [projectName, setProjectName] = useState(() => {
     try {
       const savedName =
-        localStorage.getItem('meanstat-project-name') ??
+        initialLocal.project.value ??
         localStorage.getItem('statlab-project-name') ??
         localStorage.getItem('moreanalys-project-name')
       return savedName && savedName !== 'Nytt projekt' && savedName !== 'Productionsanalys'
@@ -1637,6 +1667,7 @@ function App() {
   const replaceColumnValues = useWorkbookStore((state) => state.replaceColumnValues)
   const replaceColumnValuesBatch = useWorkbookStore((state) => state.replaceColumnValuesBatch)
   const renameColumn = useWorkbookStore((state) => state.renameColumn)
+  const setColumnType = useWorkbookStore((state) => state.setColumnType)
   const replaceData = useWorkbookStore((state) => state.replaceData)
   const createWorksheet = useWorkbookStore((state) => state.createWorksheet)
   const renameWorksheetInStore = useWorkbookStore((state) => state.renameWorksheet)
@@ -1663,12 +1694,14 @@ function App() {
   const [pendingDeleteWorksheetId, setPendingDeleteWorksheetId] = useState<string | null>(null)
   const [sortDirection, setSortDirection] = useState<'ascending' | 'descending'>('ascending')
   const [session, setSessionState] = useState<SessionResult | null>(null)
-  const [sessionHistory, setSessionHistory] = useState<SessionHistoryEntry[]>(loadAnalysisHistory)
+  const [sessionHistory, setSessionHistory] = useState<SessionHistoryEntry[]>(() =>
+    loadAnalysisHistory(initialLocal.history.value),
+  )
   const [sessionSearchQuery, setSessionSearchQuery] = useState('')
   const [resultView, setResultView] = useState<'cards' | 'compare'>('cards')
   const [activeSessionId, setActiveSessionId] = useState<string | null>(() => {
     try {
-      return localStorage.getItem(activeAnalysisStorageKey)
+      return initialLocal.active.value
     } catch {
       protectStorageKey(activeAnalysisStorageKey, 'Could not read the active analysis.')
       return null
@@ -1676,7 +1709,7 @@ function App() {
   })
   const [comparisonIds, setComparisonIds] = useState<string[]>(() => {
     try {
-      const saved = JSON.parse(localStorage.getItem(analysisComparisonStorageKey) ?? '[]')
+      const saved = JSON.parse(initialLocal.comparison.value ?? '[]')
       if (!Array.isArray(saved) || !saved.every((id: unknown) => typeof id === 'string')) {
         throw new Error('Invalid comparison data.')
       }
@@ -1692,13 +1725,30 @@ function App() {
   const [dashboardOpen, setDashboardOpen] = useState(false)
   const [reportBuilderOpen, setReportBuilderOpen] = useState(false)
   const [reportBuilderRequested, setReportBuilderRequested] = useState(false)
+  const [reportSettings, setReportSettings] = useState<ReportSettings>(() => {
+    if (initialLocal.report.value === null) return defaultReportSettings
+    try {
+      const saved: unknown = JSON.parse(initialLocal.report.value)
+      if (!isReportSettings(saved)) throw new Error('Invalid report settings.')
+      return saved
+    } catch {
+      protectStorageKey(
+        reportSettingsStorageKey,
+        'Could not read report settings. Existing data was not overwritten.',
+      )
+      return defaultReportSettings
+    }
+  })
   const [macroDialogOpen, setMacroDialogOpen] = useState(false)
   const [decisionGuideOpen, setDecisionGuideOpen] = useState(false)
   const [macros, setMacros] = useState<MacroRecording[]>(loadMacros)
   const [macroRecording, setMacroRecording] = useState<MacroAction[]>([])
   const [isRecordingMacro, setIsRecordingMacro] = useState(false)
+  const [macroPending, setMacroPending] = useState(false)
   const [macroName, setMacroName] = useState('New macro')
-  const [dashboardBlocks, setDashboardBlocks] = useState<DashboardBlock[]>(loadDashboardBlocks)
+  const [dashboardBlocks, setDashboardBlocks] = useState<DashboardBlock[]>(() =>
+    loadDashboardBlocks(initialLocal.dashboard.value),
+  )
   const [oneSampleTDialogOpen, setOneSampleTDialogOpen] = useState(false)
   const [oneSampleZDialogOpen, setOneSampleZDialogOpen] = useState(false)
   const [normalKSDialogOpen, setNormalKSDialogOpen] = useState(false)
@@ -1812,7 +1862,7 @@ function App() {
     setToast(`Recording macro: ${name}`)
   }
 
-  function stopMacro() {
+  async function stopMacro() {
     const name = macroName
     if (macroRecording.length === 0) {
       setIsRecordingMacro(false)
@@ -1825,18 +1875,31 @@ function App() {
       createdAt: new Date().toISOString(),
       actions: macroRecording,
     }
-    const next = [...macros, macro]
-    try {
-      saveMacros(next)
-    } catch {
-      setToast('Could not save the macro locally.')
-      return
-    }
-    setMacros(next)
-    setMacroRecording([])
     setIsRecordingMacro(false)
-    setToast(`Macro saved: ${name}`)
+    setMacroPending(true)
+    try {
+      setMacros(await addMacro(macro))
+      setMacroRecording([])
+      setToast(`Macro saved: ${name}`)
+    } catch {
+      setIsRecordingMacro(true)
+      setToast('Could not save the macro. The recording remains in this tab; retry or export it.')
+    } finally {
+      setMacroPending(false)
+    }
   }
+
+  useEffect(() => {
+    function onStorage(event: StorageEvent) {
+      if (
+        event.storageArea === localStorage &&
+        (event.key === macroStorageKey || event.key === null)
+      )
+        setMacros(loadMacros())
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [])
 
   function runMacro(macro: MacroRecording) {
     macro.actions.forEach((action) => {
@@ -1975,6 +2038,7 @@ function App() {
   }
 
   function clearSessionHistory() {
+    if (!confirmDiscardAnalysis()) return
     setComparisonIds([])
     setSessionHistory([])
     setActiveSessionId(null)
@@ -2059,22 +2123,31 @@ function App() {
     setSessionState(nextEntry.result)
   }, [activeSessionId, sessionHistory])
 
-  useEffect(() => {
-    if (activeSessionId) writeLocalStorage(activeAnalysisStorageKey, activeSessionId)
-    else removeLocalStorage(activeAnalysisStorageKey)
-  }, [activeSessionId])
-
-  useEffect(() => {
-    writeLocalStorage(analysisComparisonStorageKey, JSON.stringify(comparisonIds))
-  }, [comparisonIds])
-
-  useEffect(() => {
-    writeLocalStorage(analysisHistoryStorageKey, JSON.stringify(sessionHistory))
-  }, [sessionHistory])
-
-  useEffect(() => {
-    writeLocalStorage(dashboardStorageKey, JSON.stringify(dashboardBlocks))
-  }, [dashboardBlocks])
+  useCoordinatedLocalAutosave(
+    activeAnalysisStorageKey,
+    initialLocal.active.revision,
+    activeSessionId,
+  )
+  useCoordinatedLocalAutosave(
+    analysisComparisonStorageKey,
+    initialLocal.comparison.revision,
+    JSON.stringify(comparisonIds),
+  )
+  useCoordinatedLocalAutosave(
+    analysisHistoryStorageKey,
+    initialLocal.history.revision,
+    JSON.stringify(sessionHistory),
+  )
+  useCoordinatedLocalAutosave(
+    dashboardStorageKey,
+    initialLocal.dashboard.revision,
+    JSON.stringify(dashboardBlocks),
+  )
+  useCoordinatedLocalAutosave(
+    reportSettingsStorageKey,
+    initialLocal.report.revision,
+    JSON.stringify(reportSettings),
+  )
 
   const virtualizer = useVirtualizer({
     count: visibleRowIndexes.length,
@@ -2149,9 +2222,7 @@ function App() {
     void i18n.changeLanguage('en')
   }, [])
 
-  useEffect(() => {
-    writeLocalStorage('meanstat-project-name', projectName)
-  }, [projectName])
+  useCoordinatedLocalAutosave('meanstat-project-name', initialLocal.project.revision, projectName)
 
   useEffect(() => {
     let active = true
@@ -2252,6 +2323,7 @@ function App() {
         saveError ||
         hasDraft ||
         pendingWorkbookSaveRef.current ||
+        (isRecordingMacro && macroRecording.length > 0) ||
         hasPendingLocalWrites() ||
         Object.keys(storageFailures()).length > 0
       ) {
@@ -2261,7 +2333,7 @@ function App() {
     }
     window.addEventListener('beforeunload', warnUnsaved)
     return () => window.removeEventListener('beforeunload', warnUnsaved)
-  }, [saveError, hasDraft])
+  }, [saveError, hasDraft, isRecordingMacro, macroRecording.length])
 
   useEffect(() => {
     if (!menuOpen) return
@@ -4794,6 +4866,7 @@ function App() {
 
   async function deleteCurrentProject() {
     if (!window.confirm(t('confirmDeleteProject'))) return
+    if (!confirmDiscardAnalysis()) return
     suppressNextAutosaveRef.current = true
     setIsDeletingProject(true)
     try {
@@ -4835,6 +4908,7 @@ function App() {
           : 'Create a new project? Unsaved changes will be replaced.',
       )
       if (!confirmed) return
+      if (!confirmDiscardAnalysis()) return
       replaceWorkbook({ columns: [], rows: [] })
       setSession(null)
       setFilterQuery('')
@@ -5192,9 +5266,10 @@ function App() {
     try {
       const value: unknown = JSON.parse(await file.text())
       if (importRequestId !== fileImportRequestRef.current) return
-      if (isWorkbookDocument(value)) replaceWorkbook(value)
-      else if (isWorkbookSnapshot(value)) replaceWorkbook(value)
-      else throw new Error('Invalid project file format.')
+      if (!isWorkbookDocument(value) && !isWorkbookSnapshot(value))
+        throw new Error('Invalid project file format.')
+      if (!confirmDiscardAnalysis()) return
+      replaceWorkbook(value)
       setWorkbookLoadFailed(false)
       setSaveError(null)
       setSession(null)
@@ -5208,17 +5283,29 @@ function App() {
   }
 
   function handlePaste(event: ClipboardEvent<HTMLDivElement>) {
-    if (event.target instanceof HTMLInputElement && !event.target.matches('.cell-input')) return
+    if (
+      event.target !== event.currentTarget &&
+      (!(event.target instanceof HTMLInputElement) || !event.target.matches('.cell-input'))
+    )
+      return
     const text = event.clipboardData.getData('text/plain')
-    if (!text.includes('\t') && !text.includes('\n')) return
+    if (!text) return
+    if (event.target instanceof HTMLInputElement && !/[\t\r\n]/.test(text)) return
     event.preventDefault()
-    const values = text
-      .replace(/\r/g, '')
-      .replace(/\n$/, '')
-      .split('\n')
-      .map((line) => line.split('\t'))
-    pasteCells(activeCell.row, activeCell.column, values)
-    setToast(`${values.length} row${values.length === 1 ? '' : 's'} pasted.`)
+    try {
+      const values = parseClipboardTsv(text)
+      const width = values.reduce((maximum, line) => Math.max(maximum, line.length), 0)
+      const addedColumns = Math.max(
+        0,
+        activeCell.column + width - useWorkbookStore.getState().columns.length,
+      )
+      pasteCells(activeCell.row, activeCell.column, values)
+      setToast(
+        `${values.length} row${values.length === 1 ? '' : 's'} pasted.${addedColumns ? ` ${addedColumns} new column${addedColumns === 1 ? '' : 's'} added; check inferred types.` : ''}`,
+      )
+    } catch (error) {
+      setToast(error instanceof Error ? error.message : 'Clipboard data could not be pasted.')
+    }
   }
 
   function activateCell(row: number, column: number, extend: boolean) {
@@ -5470,6 +5557,15 @@ function App() {
     columns.length > 0 ||
     (projectName !== 'New project' && projectName !== 'Nytt projekt')
 
+  function confirmDiscardAnalysis(): boolean {
+    return (
+      sessionHistory.length === 0 ||
+      window.confirm(
+        'This replaces the current analysis history and its report results. A workbook project file does not include them. Create a complete local backup first if you need to keep them. Continue?',
+      )
+    )
+  }
+
   function beginNewProject(): boolean {
     if (
       hasExistingProject &&
@@ -5477,6 +5573,7 @@ function App() {
     ) {
       return false
     }
+    if (!confirmDiscardAnalysis()) return false
     replaceWorkbook({ columns: [], rows: [] })
     setSession(null)
     setFilterQuery('')
@@ -5595,6 +5692,7 @@ function App() {
           language={language}
           onOpenChange={setSampleDataDialogOpen}
           onLoad={(dataset) => {
+            if (!confirmDiscardAnalysis()) return
             replaceData(dataset.columns, dataset.rows)
             setProjectName(dataset.name)
             setSession(null)
@@ -6197,6 +6295,9 @@ function App() {
           <div
             className="sheet-scroll"
             autoCorrect="off"
+            role="region"
+            aria-label="Worksheet clipboard area"
+            tabIndex={0}
             ref={scrollRef}
             onCopy={handleCopy}
             onCut={handleCut}
@@ -6288,13 +6389,25 @@ function App() {
                           </button>
                         </div>
                       )}
-                      <span className="column-type">
-                        {column.type === 'numeric'
-                          ? 'numeric'
-                          : column.type === 'date'
-                            ? 'date/time'
-                            : 'text'}
-                      </span>
+                      <select
+                        className="column-type"
+                        aria-label={`Data type for ${column.name}`}
+                        value={column.type}
+                        onChange={(event) => {
+                          const type = event.target.value
+                          if (type !== 'text' && type !== 'numeric' && type !== 'date') return
+                          try {
+                            setColumnType(column.id, type)
+                            setToast(`${column.name}: data type changed to ${type}.`)
+                          } catch (error) {
+                            setToast(error instanceof Error ? error.message : 'Type change failed.')
+                          }
+                        }}
+                      >
+                        <option value="numeric">numeric</option>
+                        <option value="text">text</option>
+                        <option value="date">date/time</option>
+                      </select>
                     </th>
                   ))}
                 </tr>
@@ -6472,8 +6585,8 @@ function App() {
               )}
               <span>
                 {language === 'sv'
-                  ? `${sessionHistory.length} resultat`
-                  : `${sessionHistory.length} results`}
+                  ? `${sessionHistory.length} resultat (högst 40)`
+                  : `${sessionHistory.length} results (40 max)`}
               </span>
               {sessionHistory.length > 0 && (
                 <button
@@ -11369,6 +11482,10 @@ function App() {
             </div>
           )}
           <div className="session-actions">
+            <button className="session-action" type="button" onClick={() => setDashboardOpen(true)}>
+              <LayoutDashboard size={13} />
+              Dashboard
+            </button>
             <button
               className="session-action"
               type="button"
@@ -11853,6 +11970,7 @@ function App() {
           language={language}
           onOpenChange={setSampleDataDialogOpen}
           onLoad={(dataset) => {
+            if (!confirmDiscardAnalysis()) return
             replaceData(dataset.columns, dataset.rows)
             setProjectName(dataset.name)
             setSession(null)
@@ -11863,19 +11981,51 @@ function App() {
         <MacroDialog
           open={macroDialogOpen}
           recording={isRecordingMacro}
+          pending={macroPending}
           actionCount={macroRecording.length}
           macros={macros}
           onOpenChange={setMacroDialogOpen}
           onStart={startMacro}
-          onStop={stopMacro}
+          onStop={() => void stopMacro()}
           onRun={runMacro}
-          onDelete={(id) => {
-            const next = macros.filter((macro) => macro.id !== id)
+          onDelete={async (id) => {
+            setMacroPending(true)
             try {
-              saveMacros(next)
-              setMacros(next)
+              setMacros(await deleteMacro(id))
             } catch {
-              setToast('Could not save the macro deletion locally.')
+              setToast('Could not delete the macro locally. Reload and try again.')
+            } finally {
+              setMacroPending(false)
+            }
+          }}
+          onExportRecording={() => {
+            const draft: MacroRecording = {
+              id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+              name: macroName,
+              createdAt: new Date().toISOString(),
+              actions: macroRecording,
+            }
+            downloadFile(
+              JSON.stringify(draft, null, 2),
+              'meanstat-macro-recovery.json',
+              'application/json',
+            )
+          }}
+          onImport={async (file) => {
+            setMacroPending(true)
+            try {
+              const parsed: unknown = JSON.parse(await file.text())
+              if (!isMacroRecording(parsed)) throw new Error('Invalid macro recording.')
+              const imported = {
+                ...parsed,
+                id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+              }
+              setMacros(await addMacro(imported))
+              setToast(`Macro imported: ${imported.name}`)
+            } catch {
+              setToast('Could not import the macro. Check the file and local storage.')
+            } finally {
+              setMacroPending(false)
             }
           }}
         />
@@ -11885,6 +12035,9 @@ function App() {
               open={reportBuilderOpen}
               appName="MeanStat"
               sections={reportSections}
+              activeSectionId={activeSessionId}
+              settings={reportSettings}
+              onSettingsChange={setReportSettings}
               onOpenChange={setReportBuilderOpen}
             />
           </DialogChunkBoundary>

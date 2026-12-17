@@ -5,6 +5,7 @@ import { jsPDF } from 'jspdf'
 import { Document, Packer, Paragraph, HeadingLevel, ImageRun, TextRun } from 'docx'
 import type { GraphModel } from '../charts/graphData'
 import { exportGraphImage, imageDataUriToBytes } from '../charts/exportGraphImage'
+import type { ReportSettings } from '../utils/reportSettings'
 
 export interface ReportSection {
   id: string
@@ -17,22 +18,36 @@ interface ReportBuilderDialogProps {
   open: boolean
   appName: string
   sections: ReportSection[]
+  activeSectionId: string | null
+  settings: ReportSettings
+  onSettingsChange: (settings: ReportSettings) => void
   onOpenChange: (open: boolean) => void
 }
 
 export function ReportBuilderDialog({
   open,
   appName,
-  sections,
+  sections: availableSections,
+  activeSectionId,
+  settings,
+  onSettingsChange,
   onOpenChange,
 }: ReportBuilderDialogProps) {
-  const [title, setTitle] = useState('MeanStat analysis report')
-  const [subtitle, setSubtitle] = useState('Analysis summary')
-  const [includeCharts, setIncludeCharts] = useState(true)
+  const { title, subtitle, includeCharts, selectedIds } = settings
+  const sections = useMemo(
+    () =>
+      selectedIds === null
+        ? availableSections
+        : availableSections.filter((section) => selectedIds.includes(section.id)),
+    [availableSections, selectedIds],
+  )
+  const missingCount =
+    selectedIds?.filter((id) => !availableSections.some((section) => section.id === id)).length ?? 0
   const [chartImages, setChartImages] = useState<Record<string, string>>({})
   const [chartLoading, setChartLoading] = useState(false)
   const [chartError, setChartError] = useState('')
   const charts = useMemo(() => sections.flatMap((section) => section.graphs ?? []), [sections])
+  const exportDisabled = chartLoading || Boolean(chartError) || !sections.length || missingCount > 0
 
   useEffect(() => {
     if (!open || !includeCharts || charts.length === 0) {
@@ -271,13 +286,79 @@ export function ReportBuilderDialog({
           <div className="dialog-grid">
             <label className="dialog-field">
               <span>Report title</span>
-              <input value={title} onChange={(event) => setTitle(event.target.value)} />
+              <input
+                value={title}
+                onChange={(event) => onSettingsChange({ ...settings, title: event.target.value })}
+              />
             </label>
             <label className="dialog-field">
               <span>Subtitle</span>
-              <input value={subtitle} onChange={(event) => setSubtitle(event.target.value)} />
+              <input
+                value={subtitle}
+                onChange={(event) =>
+                  onSettingsChange({ ...settings, subtitle: event.target.value })
+                }
+              />
             </label>
           </div>
+          <fieldset className="report-selection">
+            <legend>Analysis results in this report</legend>
+            <p>
+              Settings are saved locally, not as a separate report snapshot. Results remain in the
+              analysis history, which keeps the latest 40 results. Export a complete backup to keep
+              them.
+            </p>
+            <div className="report-selection-actions">
+              <button
+                className="dialog-button secondary"
+                type="button"
+                onClick={() => onSettingsChange({ ...settings, selectedIds: null })}
+              >
+                Include all results
+              </button>
+              <button
+                className="dialog-button secondary"
+                type="button"
+                disabled={!activeSectionId}
+                onClick={() =>
+                  onSettingsChange({
+                    ...settings,
+                    selectedIds: activeSectionId ? [activeSectionId] : [],
+                  })
+                }
+              >
+                Use active result
+              </button>
+            </div>
+            <div className="report-selection-list">
+              {availableSections.map((section) => (
+                <label key={section.id}>
+                  <input
+                    type="checkbox"
+                    checked={selectedIds === null || selectedIds.includes(section.id)}
+                    onChange={(event) => {
+                      const current = selectedIds ?? availableSections.map((item) => item.id)
+                      onSettingsChange({
+                        ...settings,
+                        selectedIds: event.target.checked
+                          ? [...current, section.id]
+                          : current.filter((id) => id !== section.id),
+                      })
+                    }}
+                  />
+                  {section.title}
+                </label>
+              ))}
+            </div>
+            {missingCount > 0 && (
+              <p role="alert">
+                {missingCount} selected result(s) are no longer in the analysis history. Restore a
+                complete backup, or choose Include all results or Use active result to reset the
+                selection.
+              </p>
+            )}
+            {sections.length === 0 && <p>Select at least one result to export.</p>}
+          </fieldset>
           <div className="report-preview">
             <header>
               <h1>{title}</h1>
@@ -306,7 +387,9 @@ export function ReportBuilderDialog({
             <input
               type="checkbox"
               checked={includeCharts}
-              onChange={(event) => setIncludeCharts(event.target.checked)}
+              onChange={(event) =>
+                onSettingsChange({ ...settings, includeCharts: event.target.checked })
+              }
             />
             Include charts from the recorded analysis results
           </label>
@@ -316,7 +399,7 @@ export function ReportBuilderDialog({
             <button
               className="dialog-button secondary"
               type="button"
-              disabled={chartLoading || Boolean(chartError)}
+              disabled={exportDisabled}
               onClick={() => void downloadPdf()}
             >
               <FileText size={15} />
@@ -325,7 +408,7 @@ export function ReportBuilderDialog({
             <button
               className="dialog-button secondary"
               type="button"
-              disabled={chartLoading || Boolean(chartError)}
+              disabled={exportDisabled}
               onClick={() => void downloadDocx()}
             >
               <FileText size={15} />
@@ -334,7 +417,7 @@ export function ReportBuilderDialog({
             <button
               className="dialog-button secondary"
               type="button"
-              disabled={chartLoading || Boolean(chartError)}
+              disabled={exportDisabled}
               onClick={printReport}
             >
               <Printer size={15} />
@@ -343,7 +426,7 @@ export function ReportBuilderDialog({
             <button
               className="dialog-button secondary"
               type="button"
-              disabled={chartLoading || Boolean(chartError)}
+              disabled={exportDisabled}
               onClick={() => download(`${safeName(title)}.doc`, 'application/msword')}
             >
               <FileText size={15} />
@@ -352,7 +435,7 @@ export function ReportBuilderDialog({
             <button
               className="dialog-button primary"
               type="button"
-              disabled={chartLoading || Boolean(chartError)}
+              disabled={exportDisabled}
               onClick={() => download(`${safeName(title)}.html`, 'text/html')}
             >
               <Download size={15} />

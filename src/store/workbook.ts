@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { immer } from 'zustand/middleware/immer'
+import { original } from 'immer'
 
 export interface SheetColumn {
   id: string
@@ -8,6 +9,15 @@ export interface SheetColumn {
 }
 
 export type SheetRow = Record<string, string>
+
+export function inferColumnType(values: readonly string[]): SheetColumn['type'] {
+  const present = values.filter((value) => value.trim() !== '')
+  if (present.length > 0 && present.every((value) => Number.isFinite(Number(value))))
+    return 'numeric'
+  if (present.length > 0 && present.every((value) => !Number.isNaN(Date.parse(value))))
+    return 'date'
+  return 'text'
+}
 
 export interface WorkbookSnapshot {
   columns: SheetColumn[]
@@ -50,6 +60,7 @@ interface WorkbookState extends WorkbookSnapshot {
   deleteRow: (rowIndex: number) => void
   deleteColumn: (columnId: string) => boolean
   renameColumn: (columnId: string, name: string) => void
+  setColumnType: (columnId: string, type: SheetColumn['type']) => void
   replaceMissing: (columnId: string, replacement: string) => void
   replaceColumnValues: (columnId: string, values: readonly string[]) => void
   replaceColumnValuesBatch: (
@@ -101,18 +112,63 @@ export const useWorkbookStore = create<WorkbookState>()(
       }),
     pasteCells: (startRow, startColumn, values) =>
       set((state) => {
-        state.past.push(snapshot(state))
+        if (
+          !Number.isSafeInteger(startRow) ||
+          startRow < 0 ||
+          !Number.isSafeInteger(startColumn) ||
+          startColumn < 0 ||
+          values.length === 0 ||
+          values.every((line) => line.length === 0)
+        )
+          throw new Error('Invalid paste range.')
+        const width = values.reduce((maximum, line) => Math.max(maximum, line.length), 0)
+        const previous = original(state)
+        if (!previous) throw new Error('Could not create an undo snapshot.')
+        state.past.push({ columns: previous.columns, rows: previous.rows })
         state.future = []
+        const ids = new Set(state.columns.map((column) => column.id))
+        let nextNumber = state.columns.length + 1
+        while (state.columns.length < startColumn + width) {
+          while (ids.has(`C${nextNumber}`)) nextNumber += 1
+          const id = `C${nextNumber++}`
+          ids.add(id)
+          const offset = state.columns.length - startColumn
+          const type = inferColumnType(values.map((line) => line[offset] ?? ''))
+          state.columns.push({ id, name: `Variable ${state.columns.length + 1}`, type })
+        }
+        const columnIds = state.columns.map((column) => column.id)
         values.forEach((line, rowOffset) => {
           const rowIndex = startRow + rowOffset
           while (state.rows.length <= rowIndex) {
-            state.rows.push(Object.fromEntries(state.columns.map((column) => [column.id, ''])))
+            state.rows.push({})
           }
           line.forEach((value, columnOffset) => {
-            const column = state.columns[startColumn + columnOffset]
-            if (column) state.rows[rowIndex][column.id] = value
+            state.rows[rowIndex][columnIds[startColumn + columnOffset]] = value
           })
         })
+      }),
+    setColumnType: (columnId, type) =>
+      set((state) => {
+        const index = state.columns.findIndex((column) => column.id === columnId)
+        if (index < 0) throw new Error('Column not found.')
+        if (state.columns[index].type === type) return
+        const previous = original(state)
+        if (!previous) throw new Error('Could not create an undo snapshot.')
+        const invalid = previous.rows.reduce((count, row) => {
+          const value = row[columnId]?.trim() ?? ''
+          if (!value || type === 'text') return count
+          const valid =
+            type === 'numeric' ? Number.isFinite(Number(value)) : !Number.isNaN(Date.parse(value))
+          return count + (valid ? 0 : 1)
+        }, 0)
+        if (invalid > 0) {
+          throw new Error(
+            `${invalid} non-empty value${invalid === 1 ? '' : 's'} cannot be interpreted as ${type}. Correct them before changing the type.`,
+          )
+        }
+        state.past.push({ columns: previous.columns, rows: previous.rows })
+        state.future = []
+        state.columns[index].type = type
       }),
     fillCells: (source, target) =>
       set((state) => {

@@ -94,6 +94,20 @@ async function openQuality(page: Page) {
   })
 }
 
+async function openFlowchart(page: Page) {
+  await page.goto('/')
+  await page.getByRole('button', { name: /^(Create a workbook|Continue )/ }).click()
+  await page.keyboard.press('Control+k')
+  await page.locator('.command-palette-search input').fill('Flowchart')
+  await page
+    .locator('.command-palette-results')
+    .getByRole('option', { name: /Flowchart/ })
+    .click()
+  await expect(page.getByRole('textbox', { name: 'Diagram name' })).toBeVisible({
+    timeout: 20_000,
+  })
+}
+
 async function holdPortfolioLock(page: Page) {
   await page.evaluate(() => {
     const state = window as unknown as {
@@ -721,6 +735,584 @@ test('complete backup waits for a pending quality save', async ({ page }) => {
   for await (const chunk of await (await download).createReadStream())
     chunks.push(Buffer.from(chunk))
   expect(Buffer.concat(chunks).toString()).toContain('Pending quality note')
+})
+
+test('preserves simultaneous flowchart edits and imports exported diagrams as copies', async ({
+  page,
+  context,
+}) => {
+  await openFlowchart(page)
+  const other = await context.newPage()
+  await openFlowchart(other)
+  await page.evaluate(() => {
+    const state = window as unknown as { flowHeld?: boolean; releaseFlow?: () => void }
+    void navigator.locks.request('meanstat-flowcharts-v2', async () => {
+      state.flowHeld = true
+      await new Promise<void>((resolve) => {
+        state.releaseFlow = resolve
+      })
+    })
+  })
+  await page.waitForFunction(() => (window as unknown as { flowHeld?: boolean }).flowHeld)
+  await Promise.all([
+    page.getByRole('textbox', { name: 'Diagram name' }).fill('First flowchart'),
+    other.getByRole('textbox', { name: 'Diagram name' }).fill('Second flowchart'),
+  ])
+  expect(await page.evaluate(() => localStorage.getItem('meanstat-flowcharts-v2'))).toBeNull()
+  await page.evaluate(() => (window as unknown as { releaseFlow: () => void }).releaseFlow())
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem('meanstat-flowcharts-v2')))
+    .not.toBeNull()
+  const saved = await page.evaluate(() => localStorage.getItem('meanstat-flowcharts-v2'))
+  const loser = saved?.includes('First flowchart') ? other : page
+  const lostTitle = loser === page ? 'First flowchart' : 'Second flowchart'
+  await expect(loser.getByRole('alert')).toContainText('saved version was not overwritten')
+  const [download] = await Promise.all([
+    loser.waitForEvent('download'),
+    loser.getByRole('button', { name: 'Export all diagrams (.json)' }).click(),
+  ])
+  const chunks: Buffer[] = []
+  for await (const chunk of await download.createReadStream()) chunks.push(Buffer.from(chunk))
+  const exported = Buffer.concat(chunks)
+  expect(exported.toString()).toContain(lostTitle)
+  expect(saved).not.toContain(lostTitle)
+
+  const recovery = await context.newPage()
+  await openFlowchart(recovery)
+  await recovery.getByText('Import and recovery').click()
+  const accessibility = await new AxeBuilder({ page: recovery })
+    .include('details.flow-recovery')
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze()
+  expect(accessibility.violations).toEqual([])
+  const input = recovery.getByLabel('Add diagrams from JSON')
+  await input.setInputFiles({
+    name: 'invalid.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from('{"version":2,"activeBoardId":"x","boards":[{"id":"x"}]}'),
+  })
+  await expect(recovery.getByRole('alert')).toContainText('Could not import diagrams')
+  expect(await recovery.evaluate(() => localStorage.getItem('meanstat-flowcharts-v2'))).toBe(saved)
+  await input.setInputFiles({
+    name: 'flowcharts.json',
+    mimeType: 'application/json',
+    buffer: exported,
+  })
+  await expect(recovery.getByRole('combobox', { name: 'Choose diagram' })).toContainText(lostTitle)
+  await expect
+    .poll(() => recovery.evaluate(() => localStorage.getItem('meanstat-flowcharts-v2')))
+    .toContain(lostTitle)
+  const combined = await recovery.evaluate(() =>
+    JSON.parse(localStorage.getItem('meanstat-flowcharts-v2') ?? '{}'),
+  )
+  expect(combined.boards).toHaveLength(2)
+  expect(new Set(combined.boards.map((board: { id: string }) => board.id)).size).toBe(2)
+})
+
+test('fails closed for flowchart edits without Web Locks', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'locks', { configurable: true, value: undefined })
+  })
+  await openFlowchart(page)
+  await page.getByRole('textbox', { name: 'Diagram name' }).fill('Unsaved flowchart')
+  await expect(page.getByRole('alert')).toContainText('cannot safely coordinate flowchart writes')
+  expect(await page.evaluate(() => localStorage.getItem('meanstat-flowcharts-v2'))).toBeNull()
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Export all diagrams (.json)' }).click(),
+  ])
+  const chunks: Buffer[] = []
+  for await (const chunk of await download.createReadStream()) chunks.push(Buffer.from(chunk))
+  expect(Buffer.concat(chunks).toString()).toContain('Unsaved flowchart')
+})
+
+test('imports populated flowchart exports without changing the existing diagram', async ({
+  page,
+}) => {
+  await openFlowchart(page)
+  await page.getByRole('button', { name: 'New diagram' }).click()
+  await page.getByRole('button', { name: 'Mind map' }).click()
+  await expect(page.locator('.react-flow__node')).toHaveCount(5)
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const document = JSON.parse(localStorage.getItem('meanstat-flowcharts-v2') ?? '{}')
+        return document.boards?.some((board: { nodes: unknown[] }) => board.nodes.length === 5)
+      }),
+    )
+    .toBe(true)
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Export diagram' }).click(),
+  ])
+  const chunks: Buffer[] = []
+  for await (const chunk of await download.createReadStream()) chunks.push(Buffer.from(chunk))
+  const exported = Buffer.concat(chunks)
+  const original = JSON.parse(exported.toString())
+  expect(original.nodes).toHaveLength(5)
+  expect(original.edges).toHaveLength(4)
+  await page.getByText('Import and recovery').click()
+  await page.getByLabel('Add diagrams from JSON').setInputFiles({
+    name: 'mindmap.json',
+    mimeType: 'application/json',
+    buffer: exported,
+  })
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const document = JSON.parse(localStorage.getItem('meanstat-flowcharts-v2') ?? '{}')
+        return document.boards?.filter((board: { nodes: unknown[] }) => board.nodes.length === 5)
+          .length
+      }),
+    )
+    .toBe(2)
+  const saved = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem('meanstat-flowcharts-v2') ?? '{}'),
+  )
+  const copies = saved.boards.filter((board: { nodes: unknown[] }) => board.nodes.length === 5)
+  expect(copies[0].id).not.toBe(copies[1].id)
+  expect(copies[1].nodes).toEqual(original.nodes)
+  expect(copies[1].edges).toEqual(original.edges)
+})
+
+test('retries flowchart storage failures without overwriting newer data', async ({ page }) => {
+  await openFlowchart(page)
+  await page.evaluate(() => {
+    const original = Storage.prototype.setItem
+    ;(window as unknown as { restoreSetItem: () => void }).restoreSetItem = () => {
+      Storage.prototype.setItem = original
+    }
+    Storage.prototype.setItem = function (key, value) {
+      if (key === 'meanstat-flowcharts-v2') throw new DOMException('Full', 'QuotaExceededError')
+      return original.call(this, key, value)
+    }
+  })
+  await page.getByRole('textbox', { name: 'Diagram name' }).fill('Unsaved diagram')
+  await expect(page.getByRole('alert')).toContainText('Could not save flowcharts')
+  await page.evaluate(() => {
+    ;(window as unknown as { restoreSetItem: () => void }).restoreSetItem()
+    localStorage.setItem('meanstat-flowcharts-v2', 'newer data')
+  })
+  await page.getByRole('button', { name: 'Retry saving' }).click()
+  await expect(page.getByRole('alert')).toContainText('saved version was not overwritten')
+  expect(await page.evaluate(() => localStorage.getItem('meanstat-flowcharts-v2'))).toBe(
+    'newer data',
+  )
+})
+
+test('loads legacy flowcharts without writing a new copy until edited', async ({ page }) => {
+  await page.goto('/')
+  await page.evaluate(() =>
+    localStorage.setItem(
+      'meanstat-flowchart-v1',
+      JSON.stringify({ version: 1, title: 'Legacy diagram', nodes: [], edges: [] }),
+    ),
+  )
+  await openFlowchart(page)
+  await expect(page.getByRole('textbox', { name: 'Diagram name' })).toHaveValue('Legacy diagram')
+  expect(await page.evaluate(() => localStorage.getItem('meanstat-flowcharts-v2'))).toBeNull()
+  await page.getByRole('textbox', { name: 'Diagram name' }).fill('Edited legacy diagram')
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem('meanstat-flowcharts-v2')))
+    .toContain('Edited legacy diagram')
+})
+
+test('retries a transient flowchart quota error successfully', async ({ page }) => {
+  await openFlowchart(page)
+  await page.evaluate(() => {
+    const original = Storage.prototype.setItem
+    Storage.prototype.setItem = function (key, value) {
+      if (key === 'meanstat-flowcharts-v2') {
+        Storage.prototype.setItem = original
+        throw new DOMException('Full', 'QuotaExceededError')
+      }
+      return original.call(this, key, value)
+    }
+  })
+  await page.getByRole('textbox', { name: 'Diagram name' }).fill('Recovered diagram')
+  await expect(page.getByRole('alert')).toContainText('Could not save flowcharts')
+  await page.getByRole('button', { name: 'Retry saving' }).click()
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem('meanstat-flowcharts-v2')))
+    .toContain('Recovered diagram')
+  await expect(page.getByRole('alert')).toHaveCount(0)
+})
+
+test('complete backup includes a flowchart after its pending save finishes', async ({ page }) => {
+  await openFlowchart(page)
+  await page.evaluate(() => {
+    const state = window as unknown as { flowHeld?: boolean; releaseFlow?: () => void }
+    void navigator.locks.request('meanstat-flowcharts-v2', async () => {
+      state.flowHeld = true
+      await new Promise<void>((resolve) => {
+        state.releaseFlow = resolve
+      })
+    })
+  })
+  await page.waitForFunction(() => (window as unknown as { flowHeld?: boolean }).flowHeld)
+  await page.getByRole('textbox', { name: 'Diagram name' }).fill('Pending flowchart')
+  await page.getByRole('button', { name: 'Close diagram' }).click()
+  await expect(page.getByRole('alert')).toContainText('Wait for local saving')
+  await page.evaluate(() => (window as unknown as { releaseFlow: () => void }).releaseFlow())
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem('meanstat-flowcharts-v2')))
+    .toContain('Pending flowchart')
+  await page.getByRole('button', { name: 'Close diagram' }).click()
+  await page.getByRole('link', { name: 'MeanStat home' }).click()
+  await page.getByRole('button', { name: 'Local backup' }).click()
+  const button = page.getByRole('button', { name: 'Download complete backup (.json)' })
+  const download = page.waitForEvent('download')
+  await button.click()
+  const chunks: Buffer[] = []
+  for await (const chunk of await (await download).createReadStream())
+    chunks.push(Buffer.from(chunk))
+  expect(Buffer.concat(chunks).toString()).toContain('Pending flowchart')
+})
+
+test('exports and restores a large encrypted workbook and local tool data', async ({ page }) => {
+  test.setTimeout(240_000)
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Create a workbook' }).click()
+  await page.evaluate(async () => {
+    const { useWorkbookStore } = await import('/src/store/workbook.ts')
+    const padding = 'large-backup-data-'.repeat(35)
+    const rows = Array.from({ length: 20_000 }, (_, index) => ({
+      C1: `${index}:${padding}`,
+    }))
+    useWorkbookStore.getState().replaceData([{ id: 'C1', name: 'Value', type: 'text' }], rows)
+    localStorage.setItem(
+      'meanstat-stickyboards-v1',
+      JSON.stringify([
+        {
+          id: 'large-backup-board',
+          title: 'Saved local board',
+          notes: [],
+          texts: [],
+          updatedAt: '2026-01-01T00:00:00.000Z',
+        },
+      ]),
+    )
+  })
+
+  await expect(page.locator('.statusbar')).toContainText('Workbook saved locally', {
+    timeout: 60_000,
+  })
+  await page.getByRole('link', { name: 'MeanStat home' }).click()
+  await page.getByRole('button', { name: 'Local backup' }).click()
+  const panel = page.locator('.local-backup-panel')
+  const password = 'large backup test password'
+  await panel.getByLabel('Encryption password (at least 12 characters)').fill(password)
+  await panel.getByLabel('Confirm encryption password').fill(password)
+  const [download] = await Promise.all([
+    page.waitForEvent('download', { timeout: 90_000 }),
+    panel.getByRole('button', { name: 'Download encrypted complete backup (.json)' }).click(),
+  ])
+  const chunks: Buffer[] = []
+  for await (const chunk of await download.createReadStream()) chunks.push(Buffer.from(chunk))
+  const backup = Buffer.concat(chunks)
+  expect(backup.length).toBeGreaterThan(10 * 1024 * 1024)
+  expect(backup.includes(Buffer.from('large-backup-data-'))).toBe(false)
+  await page.getByRole('button', { name: 'Close local backup' }).click()
+  await page.getByRole('button', { name: /^Continue / }).click()
+  await setWorkbook(page, 'Replacement value')
+  await page.evaluate(() => localStorage.removeItem('meanstat-stickyboards-v1'))
+  await page.getByRole('link', { name: 'MeanStat home' }).click()
+  await page.getByRole('button', { name: 'Local backup' }).click()
+  await selectBackup(page, backup)
+  await panel.getByLabel('Backup password', { exact: true }).fill(password)
+  await panel.getByRole('button', { name: 'Unlock backup' }).click()
+  await expect(panel.getByText(/1 worksheets/)).toBeVisible({ timeout: 90_000 })
+  page.once('dialog', (dialog) => void dialog.accept())
+  await Promise.all([
+    page.waitForEvent('load', { timeout: 90_000 }),
+    panel.getByRole('button', { name: 'Restore complete local backup' }).click(),
+  ])
+  await expect
+    .poll(
+      () =>
+        page.evaluate(async () => {
+          const request = indexedDB.open('meanstat-projects', 1)
+          const db = await new Promise<IDBDatabase>((resolve, reject) => {
+            request.onsuccess = () => resolve(request.result)
+            request.onerror = () => reject(request.error)
+          })
+          try {
+            const read = db.transaction('workbooks').objectStore('workbooks').get('autosave')
+            const saved = await new Promise<{
+              sheets: { rows: { C1: string }[] }[]
+            }>((resolve, reject) => {
+              read.onsuccess = () => resolve(read.result)
+              read.onerror = () => reject(read.error)
+            })
+            const rows = saved.sheets[0].rows
+            return { count: rows.length, first: rows[0].C1, last: rows.at(-1)?.C1 }
+          } finally {
+            db.close()
+          }
+        }),
+      { timeout: 90_000 },
+    )
+    .toEqual({
+      count: 20_000,
+      first: `0:${'large-backup-data-'.repeat(35)}`,
+      last: `19999:${'large-backup-data-'.repeat(35)}`,
+    })
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem('meanstat-stickyboards-v1')))
+    .toContain('Saved local board')
+})
+
+test('does not close a flowchart while its save is queued', async ({ page }) => {
+  await openFlowchart(page)
+  await page.evaluate(() => {
+    const state = window as unknown as { flowLockHeld?: boolean; releaseFlowLock?: () => void }
+    void navigator.locks.request('meanstat-flowcharts-v2', async () => {
+      state.flowLockHeld = true
+      await new Promise<void>((resolve) => {
+        state.releaseFlowLock = resolve
+      })
+    })
+  })
+  await page.waitForFunction(() => (window as unknown as { flowLockHeld?: boolean }).flowLockHeld)
+  await page.getByRole('textbox', { name: 'Diagram name' }).fill('Queued diagram')
+  await page.getByRole('button', { name: 'Close diagram' }).click()
+  await expect(page.getByRole('alert')).toContainText('Wait for local saving')
+  await page.evaluate(() =>
+    (window as unknown as { releaseFlowLock: () => void }).releaseFlowLock(),
+  )
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem('meanstat-flowcharts-v2')))
+    .toContain('Queued diagram')
+  await page.getByRole('button', { name: 'Close diagram' }).click()
+  await page.keyboard.press('Control+k')
+  await page.locator('.command-palette-search input').fill('Flowchart')
+  await page
+    .locator('.command-palette-results')
+    .getByRole('option', { name: /Flowchart/ })
+    .click()
+  await expect(page.getByRole('textbox', { name: 'Diagram name' })).toHaveValue('Queued diagram')
+})
+
+test('preserves a conflicting dashboard model in a restorable recovery backup', async ({
+  page,
+  context,
+}) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Create a workbook' }).click()
+  const other = await context.newPage()
+  await other.goto('/')
+  await other.getByRole('button', { name: /^(Create a workbook|Continue )/ }).click()
+  for (const tab of [page, other]) {
+    await tab.locator('.nav-item').filter({ hasText: 'Dashboard' }).click()
+    await tab.getByRole('button', { name: 'Model' }).click()
+  }
+  await page.getByRole('checkbox', { name: 'Mobile report layout' }).check()
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => JSON.parse(localStorage.getItem('meanstat-dashboard-model') ?? '{}').mobileLayout,
+      ),
+    )
+    .toBe(true)
+  await other.getByRole('textbox', { name: 'Measure name' }).fill('Unsaved measure')
+  await other.getByRole('button', { name: 'Add measure' }).click()
+  await expect(other.locator('.status-storage-warning')).toBeVisible()
+  expect(
+    await other.evaluate(
+      () => JSON.parse(localStorage.getItem('meanstat-dashboard-model') ?? '{}').mobileLayout,
+    ),
+  ).toBe(true)
+  await other.getByRole('button', { name: 'Close dashboard' }).click()
+  other.once('dialog', (dialog) => void dialog.accept())
+  await other.getByRole('link', { name: 'MeanStat home' }).click()
+  await other.getByRole('button', { name: 'Local backup' }).click()
+  const panel = other.locator('.local-backup-panel')
+  const [download] = await Promise.all([
+    other.waitForEvent('download'),
+    panel.getByRole('button', { name: 'Download unencrypted recovery backup (.json)' }).click(),
+  ])
+  const chunks: Buffer[] = []
+  for await (const chunk of await download.createReadStream()) chunks.push(Buffer.from(chunk))
+  const backup = Buffer.concat(chunks)
+  const payload = JSON.parse(JSON.parse(backup.toString()).payload)
+  const model = JSON.parse(payload.storage['meanstat-dashboard-model'])
+  expect(model.mobileLayout).toBe(false)
+  expect(model.measures).toEqual([{ name: 'Unsaved measure', expression: '[Sales] * 1.1' }])
+  await page.close()
+  await selectBackup(other, backup)
+  await expect(panel.getByText(/1 worksheets/)).toBeVisible()
+  other.once('dialog', (dialog) => void dialog.accept())
+  await Promise.all([
+    other.waitForEvent('load'),
+    panel.getByRole('button', { name: 'Restore complete local backup' }).click(),
+  ])
+  await expect
+    .poll(() =>
+      other.evaluate(
+        () => JSON.parse(localStorage.getItem('meanstat-dashboard-model') ?? '{}').measures,
+      ),
+    )
+    .toEqual([{ name: 'Unsaved measure', expression: '[Sales] * 1.1' }])
+})
+
+test('preserves conflicting report settings in a recovery backup', async ({ page, context }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: /Browse datasets/ }).click()
+  await page.getByRole('button', { name: 'Load dataset' }).click()
+  await page.keyboard.press('Control+k')
+  await page.locator('.command-palette-search input').fill('One-sample t')
+  await page
+    .locator('.command-palette-results')
+    .getByRole('option', { name: /One-sample t/ })
+    .click()
+  await page.getByRole('button', { name: 'Run test' }).click()
+  await page.waitForFunction(() => localStorage.getItem('meanstat-analysis-history') !== null)
+  const other = await context.newPage()
+  await other.goto('/')
+  await other.getByRole('button', { name: /^Continue / }).click()
+  for (const tab of [page, other]) {
+    await tab.locator('.session-panel').getByRole('button', { name: 'Report', exact: true }).click()
+  }
+  await page.getByLabel('Report title').fill('First tab')
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => JSON.parse(localStorage.getItem('meanstat-report-settings') ?? '{}').title,
+      ),
+    )
+    .toBe('First tab')
+  await other.getByLabel('Report title').fill('Recovery title')
+  await expect(other.locator('.status-storage-warning')).toBeVisible()
+  expect(
+    await other.evaluate(
+      () => JSON.parse(localStorage.getItem('meanstat-report-settings') ?? '{}').title,
+    ),
+  ).toBe('First tab')
+  await other.getByRole('dialog', { name: 'Report builder' }).getByLabel('Close dialog').click()
+  other.once('dialog', (dialog) => void dialog.accept())
+  await other.getByRole('link', { name: 'MeanStat home' }).click()
+  await other.getByRole('button', { name: 'Local backup' }).click()
+  const panel = other.locator('.local-backup-panel')
+  const [download] = await Promise.all([
+    other.waitForEvent('download'),
+    panel.getByRole('button', { name: 'Download unencrypted recovery backup (.json)' }).click(),
+  ])
+  const chunks: Buffer[] = []
+  for await (const chunk of await download.createReadStream()) chunks.push(Buffer.from(chunk))
+  const payload = JSON.parse(JSON.parse(Buffer.concat(chunks).toString()).payload)
+  expect(JSON.parse(payload.storage['meanstat-report-settings']).title).toBe('Recovery title')
+})
+
+test('reloads saved dashboard slicer, what-if and field parameter blocks', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: /Browse datasets/ }).click()
+  await page.getByRole('button', { name: 'Load dataset' }).click()
+  await page.locator('.nav-item').filter({ hasText: 'Dashboard' }).click()
+  const toolbar = page.locator('.dashboard-powerbi-toolbar')
+  await toolbar.getByRole('button', { name: 'Slicer' }).click()
+  await toolbar.getByRole('button', { name: 'What-If' }).click()
+  await toolbar.getByRole('button', { name: 'Field parameter' }).click()
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => JSON.parse(localStorage.getItem('meanstat-dashboard-blocks') ?? '[]').length,
+      ),
+    )
+    .toBe(3)
+  await page.reload()
+  await page.getByRole('button', { name: /^Continue / }).click()
+  await page.locator('.nav-item').filter({ hasText: 'Dashboard' }).click()
+  await expect(page.locator('.dashboard-block-slicer')).toHaveCount(1)
+  await expect(page.locator('.dashboard-block-whatIf')).toHaveCount(1)
+  await expect(page.locator('.dashboard-block-fieldParameter')).toHaveCount(1)
+})
+
+test('exports and imports a macro recording when safe saving is unavailable', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Create a workbook' }).click()
+  const openMacros = async () => {
+    await page.keyboard.press('Control+k')
+    await page.locator('.command-palette-search input').fill('Macros')
+    await page
+      .locator('.command-palette-results')
+      .getByRole('option', { name: /Macros/ })
+      .click()
+  }
+  await openMacros()
+  await page.getByRole('textbox', { name: 'Macro name' }).fill('Recover this recording')
+  await page.getByRole('button', { name: 'Start recording' }).click()
+  await page.getByRole('button', { name: 'Close dialog' }).click()
+  await page.getByRole('button', { name: 'Insert row' }).click()
+  await expect(page.locator('.statusbar')).toContainText('Workbook saved locally')
+  await openMacros()
+  await expect(page.getByRole('button', { name: /Stop and save \(1\)/ })).toBeVisible()
+  await page.evaluate(async () => {
+    const { waitForAutosave } = await import('/src/utils/projects.ts')
+    await waitForAutosave()
+  })
+  expect(
+    await page.evaluate(async () => {
+      const { storageFailures } = await import('/src/utils/localStorageStatus.ts')
+      const { hasPendingLocalWrites } = await import('/src/utils/coordinatedLocalStorage.ts')
+      return { failures: Object.keys(storageFailures()), pending: hasPendingLocalWrites() }
+    }),
+  ).toEqual({ failures: [], pending: false })
+  expect(
+    await page.evaluate(() => {
+      const event = new Event('beforeunload', { cancelable: true })
+      window.dispatchEvent(event)
+      return event.defaultPrevented
+    }),
+  ).toBe(true)
+  await page.evaluate(() => {
+    const state = window as unknown as { savedMacroLocks: LockManager }
+    state.savedMacroLocks = navigator.locks
+    Object.defineProperty(navigator, 'locks', { configurable: true, value: undefined })
+  })
+  await page.getByRole('button', { name: /Stop and save/ }).click()
+  await expect(page.locator('.status-storage-warning')).toBeVisible()
+  await expect(page.getByRole('button', { name: /Stop and save \(1\)/ })).toBeVisible()
+  expect(await page.evaluate(() => localStorage.getItem('meanstat-macros'))).toBeNull()
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'Export recording (unencrypted)' }).click(),
+  ])
+  const chunks: Buffer[] = []
+  for await (const chunk of await download.createReadStream()) chunks.push(Buffer.from(chunk))
+  const exported = Buffer.concat(chunks)
+  expect(exported.toString()).toContain('Recover this recording')
+  await page.evaluate(() =>
+    Object.defineProperty(navigator, 'locks', {
+      configurable: true,
+      value: (window as unknown as { savedMacroLocks: LockManager }).savedMacroLocks,
+    }),
+  )
+  await page.getByLabel('Import macro').setInputFiles({
+    name: 'macro.json',
+    mimeType: 'application/json',
+    buffer: exported,
+  })
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem('meanstat-macros')))
+    .toContain('Recover this recording')
+})
+
+test('merges macro additions from different tabs', async ({ page, context }) => {
+  await page.goto('/')
+  const other = await context.newPage()
+  await other.goto('/')
+  await Promise.all(
+    [page, other].map((tab, index) =>
+      tab.evaluate(async (id) => {
+        const { addMacro } = await import('/src/utils/macros.ts')
+        await addMacro({ id, name: id, createdAt: '2026-01-01', actions: [{ type: 'add-row' }] })
+      }, `macro-${index}`),
+    ),
+  )
+  const saved = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem('meanstat-macros') ?? '[]'),
+  )
+  expect(saved.map((macro: { id: string }) => macro.id).sort()).toEqual(['macro-0', 'macro-1'])
 })
 
 test('serializes portfolio read-modify-write transfers from separate tabs', async ({

@@ -4,7 +4,10 @@ import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { extname, resolve, sep } from 'node:path'
 
-test('saves portfolio, Stickyboard, Studio and quality work offline', async ({ page, context }) => {
+test('saves portfolio, Stickyboard, Studio, quality and flowchart work offline', async ({
+  page,
+  context,
+}) => {
   await page.goto('/')
   await expect(page.getByRole('status', { name: 'Offline availability' })).toHaveText(
     'Offline ready',
@@ -55,6 +58,18 @@ test('saves portfolio, Stickyboard, Studio and quality work offline', async ({ p
   await expect
     .poll(() => page.evaluate(() => localStorage.getItem('meanstat-quality-workspace')))
     .toContain('Offline quality note')
+  await page.getByRole('button', { name: 'Close dialog' }).click()
+  await page.keyboard.press('Control+k')
+  await page.locator('.command-palette-search input').fill('Flowchart')
+  await page
+    .locator('.command-palette-results')
+    .getByRole('option', { name: /Flowchart/ })
+    .click()
+  await page.getByRole('textbox', { name: 'Diagram name' }).fill('Offline diagram')
+  await expect
+    .poll(() => page.evaluate(() => localStorage.getItem('meanstat-flowcharts-v2')))
+    .toContain('Offline diagram')
+  await page.getByRole('button', { name: 'Close diagram' }).click()
   await page.reload()
   await page.getByRole('button', { name: /^(Create a workbook|Continue )/ }).click()
   await page.getByRole('button', { name: 'Creative solutions' }).click()
@@ -85,6 +100,14 @@ test('saves portfolio, Stickyboard, Studio and quality work offline', async ({ p
   await expect(page.getByRole('textbox', { name: 'Decisions and notes' })).toHaveValue(
     'Offline quality note',
   )
+  await page.getByRole('button', { name: 'Close dialog' }).click()
+  await page.keyboard.press('Control+k')
+  await page.locator('.command-palette-search input').fill('Flowchart')
+  await page
+    .locator('.command-palette-results')
+    .getByRole('option', { name: /Flowchart/ })
+    .click()
+  await expect(page.getByRole('textbox', { name: 'Diagram name' })).toHaveValue('Offline diagram')
 })
 
 test('exports and restores encrypted complete backups offline', async ({ page, context }) => {

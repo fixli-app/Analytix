@@ -794,14 +794,18 @@ input:focus-visible {
 }
 .column-type {
   display: block;
-  height: 12px;
+  width: 100%;
+  min-width: 0;
+  height: 24px;
   margin: 0;
   padding-top: 1px;
   overflow: hidden;
+  border: 0;
   border-top: 1px solid color-mix(in srgb, var(--line) 70%, transparent);
+  background: var(--paper);
   color: var(--muted);
   font-family: 'DM Sans', 'Segoe UI', sans-serif;
-  font-size: 8px;
+  font-size: 10px;
   font-weight: 400;
 }
 .cell-input {
@@ -3067,6 +3071,32 @@ input:focus-visible {
   width: min(1120px, calc(100vw - 28px));
   max-height: calc(100dvh - 28px);
   overflow: auto;
+}
+.report-selection {
+  margin: 12px 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.report-selection p {
+  margin: 6px 0;
+}
+.report-selection-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 8px 0;
+}
+.report-selection-list {
+  display: grid;
+  gap: 6px;
+  max-height: 150px;
+  overflow: auto;
+}
+.report-selection-list label {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
 }
 .report-preview {
   max-height: min(52dvh, 620px);
@@ -8034,6 +8064,19 @@ input:focus-visible {
   flex-direction: column;
   color: var(--ink);
   background: var(--paper);
+}
+.flow-recovery {
+  flex: none;
+  max-height: 30vh;
+  padding: 6px 14px;
+  overflow: auto;
+  border-bottom: 1px solid var(--line);
+}
+.flow-recovery p {
+  margin: 4px 0;
+}
+.flow-recovery label {
+  display: block;
 }
 .flow-editor-toolbar {
   z-index: 2;

@@ -3,11 +3,23 @@ import {
   useEffect,
   useRef,
   useState,
+  type ChangeEvent,
   type CSSProperties,
   type KeyboardEvent as ReactKeyboardEvent,
 } from 'react'
 import * as Dialog from '@radix-ui/react-dialog'
-import { reportStorageFailure, writeLocalStorage } from '../utils/localStorageStatus'
+import {
+  clearStorageFailure,
+  isStorageProtected,
+  protectStorageKey,
+  reportStorageFailure,
+  storageFailures,
+} from '../utils/localStorageStatus'
+import {
+  hasPendingLocalWrites,
+  queueLocalWrite,
+  updateLocalStorage,
+} from '../utils/coordinatedLocalStorage'
 import { toPng, toSvg } from 'html-to-image'
 import {
   addEdge,
@@ -104,6 +116,7 @@ interface FlowchartEditorProps {
 }
 
 const storageKey = 'meanstat-flowcharts-v2'
+class FlowchartConflictError extends Error {}
 const legacyStorageKey = 'meanstat-flowchart-v1'
 const oldStorageKeys = ['statlab-flowcharts-v2', 'moreanalys-flowcharts-v2']
 const colorPalette = [
@@ -156,10 +169,10 @@ function englishFlowchartTitle(title: string, fallbackIndex = 1): string {
   return title.trim() || `Flowchart ${fallbackIndex}`
 }
 
-function readSavedFlowcharts(): SavedFlowchartDocument {
+function readSavedFlowcharts(current: string | null): SavedFlowchartDocument {
   try {
     const stored =
-      localStorage.getItem(storageKey) ??
+      current ??
       oldStorageKeys.map((key) => localStorage.getItem(key)).find((value) => value !== null)
     if (stored) {
       const document = JSON.parse(stored) as Partial<SavedFlowchartDocument>
@@ -221,6 +234,136 @@ function readSavedFlowcharts(): SavedFlowchartDocument {
     edges: [],
   }
   return { version: 2, activeBoardId: firstBoard.id, boards: [firstBoard] }
+}
+
+function currentDocument(
+  boards: SavedFlowchart[],
+  activeBoardId: string,
+  title: string,
+  nodes: FlowNode[],
+  edges: FlowEdge[],
+): SavedFlowchartDocument {
+  return {
+    version: 2,
+    activeBoardId,
+    boards: boards.map((board) =>
+      board.id === activeBoardId
+        ? {
+            ...board,
+            title,
+            nodes: nodes.map((node) => ({ ...node, selected: false })),
+            edges: edges.map((edge) => ({ ...edge, selected: false })),
+          }
+        : board,
+    ),
+  }
+}
+
+function comparableDocument(document: SavedFlowchartDocument): string {
+  return JSON.stringify({
+    ...document,
+    boards: document.boards.map((board) => ({
+      ...board,
+      nodes: board.nodes.map((node) => {
+        const copy = { ...node }
+        delete copy.selected
+        delete copy.measured
+        delete copy.dragging
+        return copy
+      }),
+      edges: board.edges.map((edge) => {
+        const copy = { ...edge }
+        delete copy.selected
+        return copy
+      }),
+    })),
+  })
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value)
+}
+
+function isFlowNode(value: unknown): value is FlowNode {
+  if (!isRecord(value) || !isRecord(value.position) || !isRecord(value.data)) return false
+  return (
+    typeof value.id === 'string' &&
+    value.id.length > 0 &&
+    value.type === 'flowShape' &&
+    typeof value.position.x === 'number' &&
+    Number.isFinite(value.position.x) &&
+    typeof value.position.y === 'number' &&
+    Number.isFinite(value.position.y) &&
+    typeof value.data.label === 'string' &&
+    typeof value.data.color === 'string' &&
+    typeof value.data.shape === 'string' &&
+    Object.hasOwn(shapeLabels, value.data.shape)
+  )
+}
+
+function isFlowEdge(value: unknown): value is FlowEdge {
+  if (!isRecord(value) || !isRecord(value.data)) return false
+  const data = value.data
+  return (
+    typeof value.id === 'string' &&
+    value.id.length > 0 &&
+    typeof value.source === 'string' &&
+    typeof value.target === 'string' &&
+    typeof data.label === 'string' &&
+    typeof data.color === 'string' &&
+    typeof data.arrow === 'string' &&
+    ['closed', 'open', 'none'].includes(data.arrow) &&
+    (data.direction === undefined ||
+      (typeof data.direction === 'string' &&
+        ['forward', 'reverse', 'both', 'none'].includes(data.direction))) &&
+    typeof data.line === 'string' &&
+    ['solid', 'dashed'].includes(data.line) &&
+    typeof data.route === 'string' &&
+    ['straight', 'smoothstep', 'step'].includes(data.route)
+  )
+}
+
+function isSavedFlowchart(value: unknown): value is SavedFlowchart {
+  if (
+    !isRecord(value) ||
+    typeof value.id !== 'string' ||
+    !value.id ||
+    typeof value.title !== 'string' ||
+    !Array.isArray(value.nodes) ||
+    !value.nodes.every(isFlowNode) ||
+    !Array.isArray(value.edges) ||
+    !value.edges.every(isFlowEdge)
+  )
+    return false
+  const nodeIds = new Set(value.nodes.map((node) => node.id))
+  const edgeIds = new Set(value.edges.map((edge) => edge.id))
+  return (
+    nodeIds.size === value.nodes.length &&
+    edgeIds.size === value.edges.length &&
+    value.edges.every((edge) => nodeIds.has(edge.source) && nodeIds.has(edge.target))
+  )
+}
+
+function parseFlowchartImport(value: unknown): SavedFlowchart[] {
+  if (!isRecord(value)) throw new Error('Invalid flowchart file.')
+  if (value.version === 1) {
+    const board = { ...value, id: createId('import') }
+    if (!isSavedFlowchart(board)) throw new Error('Invalid flowchart.')
+    return [board]
+  }
+  if (
+    value.version !== 2 ||
+    typeof value.activeBoardId !== 'string' ||
+    !Array.isArray(value.boards) ||
+    !value.boards.length ||
+    !value.boards.every(isSavedFlowchart)
+  )
+    throw new Error('Invalid flowchart collection.')
+  const ids = new Set(value.boards.map((board) => board.id))
+  if (ids.size !== value.boards.length || !ids.has(value.activeBoardId)) {
+    throw new Error('Invalid flowchart collection.')
+  }
+  return value.boards
 }
 
 function FlowShapeNode({ data, selected }: NodeProps<FlowNode>) {
@@ -292,7 +435,8 @@ function FlowchartWorkspace({
 }) {
   const [initialState] = useState(() => {
     try {
-      return { document: readSavedFlowcharts(), valid: true }
+      const revision = localStorage.getItem(storageKey)
+      return { document: readSavedFlowcharts(revision), revision, valid: true }
     } catch {
       return {
         document: {
@@ -300,6 +444,7 @@ function FlowchartWorkspace({
           activeBoardId: 'board-1',
           boards: [{ id: 'board-1', title: 'Flowchart 1', nodes: [], edges: [] }],
         },
+        revision: null,
         valid: false,
       }
     }
@@ -311,6 +456,13 @@ function FlowchartWorkspace({
   const [title, setTitle] = useState(activeBoard.title)
   const [nodes, setNodes, onNodesChange] = useNodesState<FlowNode>(activeBoard.nodes)
   const [edges, setEdges, onEdgesChange] = useEdgesState<FlowEdge>(activeBoard.edges)
+  const storedRevision = useRef(initialState.revision)
+  const lastScheduledDocument = useRef(comparableDocument(initial))
+  const [storageError, setStorageError] = useState(
+    initialState.valid ? '' : 'Could not read flowcharts. Existing data was not overwritten.',
+  )
+  const [storageConflict, setStorageConflict] = useState(false)
+  const [importError, setImportError] = useState('')
   const undoStack = useRef<FlowSnapshot[]>([])
   const redoStack = useRef<FlowSnapshot[]>([])
   const titleBeforeEdit = useRef<string | null>(null)
@@ -371,6 +523,47 @@ function FlowchartWorkspace({
     })
   }
 
+  const protectChangedFlowcharts = useCallback((unsupported = false) => {
+    const message = unsupported
+      ? 'This browser cannot safely coordinate flowchart writes. Export all diagrams before reloading; the saved version was not overwritten.'
+      : 'Flowcharts changed in another tab. Export all diagrams before reloading; the saved version was not overwritten.'
+    setStorageConflict(true)
+    setStorageError(message)
+    reportStorageFailure(storageKey, message)
+    protectStorageKey(storageKey, message)
+  }, [])
+
+  const saveDocument = useCallback(
+    (document: SavedFlowchartDocument) => {
+      const next = JSON.stringify(document)
+      queueLocalWrite(
+        async () => {
+          if (isStorageProtected(storageKey)) return
+          const written = await updateLocalStorage(storageKey, (previous) => {
+            if (previous !== storedRevision.current) throw new FlowchartConflictError()
+            return { next, result: undefined }
+          })
+          storedRevision.current = written.next
+          setStorageError('')
+          clearStorageFailure(storageKey)
+        },
+        (reason) => {
+          if (isStorageProtected(storageKey)) return
+          if (reason instanceof FlowchartConflictError) {
+            protectChangedFlowcharts()
+          } else if (!navigator.locks || typeof navigator.locks.request !== 'function') {
+            protectChangedFlowcharts(true)
+          } else {
+            const message = 'Could not save flowcharts. Your changes may be lost.'
+            setStorageError(message)
+            reportStorageFailure(storageKey, message)
+          }
+        },
+      )
+    },
+    [protectChangedFlowcharts],
+  )
+
   useEffect(() => {
     setBoards((current) =>
       current.map((board) =>
@@ -394,22 +587,26 @@ function FlowchartWorkspace({
       )
       return
     }
-    const saved: SavedFlowchartDocument = {
-      version: 2,
-      activeBoardId,
-      boards: boards.map((board) =>
-        board.id === activeBoardId
-          ? {
-              ...board,
-              title,
-              nodes: nodes.map((node) => ({ ...node, selected: false })),
-              edges: edges.map((edge) => ({ ...edge, selected: false })),
-            }
-          : board,
-      ),
+    const saved = currentDocument(boards, activeBoardId, title, nodes, edges)
+    const comparable = comparableDocument(saved)
+    if (comparable === lastScheduledDocument.current) return
+    lastScheduledDocument.current = comparable
+    saveDocument(saved)
+  }, [activeBoardId, boards, edges, nodes, title, initialState.valid, saveDocument])
+
+  useEffect(() => {
+    function receiveStorageChange(event: StorageEvent) {
+      if (event.storageArea !== localStorage || (event.key !== storageKey && event.key !== null))
+        return
+      try {
+        if (localStorage.getItem(storageKey) !== storedRevision.current) protectChangedFlowcharts()
+      } catch {
+        protectChangedFlowcharts()
+      }
     }
-    writeLocalStorage(storageKey, JSON.stringify(saved))
-  }, [activeBoardId, boards, edges, nodes, title, initialState.valid])
+    window.addEventListener('storage', receiveStorageChange)
+    return () => window.removeEventListener('storage', receiveStorageChange)
+  }, [protectChangedFlowcharts])
 
   const initialTemplateApplied = useRef(false)
 
@@ -689,6 +886,50 @@ function FlowchartWorkspace({
     URL.revokeObjectURL(url)
   }
 
+  function exportAllFlowcharts() {
+    const saved = currentDocument(boards, activeBoardId, title, nodes, edges)
+    const url = URL.createObjectURL(
+      new Blob([JSON.stringify(saved, null, 2)], { type: 'application/json' }),
+    )
+    const anchor = document.createElement('a')
+    anchor.href = url
+    anchor.download = 'meanstat-flowcharts.json'
+    anchor.click()
+    URL.revokeObjectURL(url)
+  }
+
+  async function importFlowcharts(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    setImportError('')
+    if (!file) return
+    try {
+      const imported = parseFlowchartImport(JSON.parse(await file.text()) as unknown)
+      if (isStorageProtected(storageKey) || storageFailures()[storageKey]) {
+        setImportError(
+          isSwedish
+            ? 'Lös sparfelet innan import.'
+            : 'Resolve the local save error before importing.',
+        )
+        return
+      }
+      if (hasPendingLocalWrites()) {
+        setImportError(
+          isSwedish ? 'Vänta tills lokal sparning är klar.' : 'Wait for local writes to finish.',
+        )
+        return
+      }
+      const copies = imported.map((board) => ({ ...board, id: createId('board') }))
+      setBoards((current) => [...current, ...copies])
+    } catch {
+      setImportError(
+        isSwedish
+          ? 'Importen misslyckades. Välj en giltig diagramfil i JSON-format.'
+          : 'Could not import diagrams. Select a valid flowchart JSON file.',
+      )
+    }
+  }
+
   async function exportImage(format: 'png' | 'svg') {
     if (!canvasRef.current) return
     try {
@@ -941,6 +1182,54 @@ function FlowchartWorkspace({
           </Dialog.Close>
         </div>
       </header>
+      {storageError && (
+        <div className="flow-recovery">
+          <p role="alert">
+            {isSwedish
+              ? storageConflict
+                ? 'Diagrammen kan inte sparas säkert. Exportera alla diagram före omladdning; den sparade versionen har inte skrivits över.'
+                : 'Diagrammen kunde inte läsas eller sparas. Kontrollera lagringen och exportera ditt arbete.'
+              : storageError}
+          </p>
+          {initialState.valid && !storageConflict && (
+            <button
+              type="button"
+              onClick={() =>
+                saveDocument(currentDocument(boards, activeBoardId, title, nodes, edges))
+              }
+            >
+              {isSwedish ? 'Försök spara igen' : 'Retry saving'}
+            </button>
+          )}
+          <button type="button" onClick={exportAllFlowcharts}>
+            {isSwedish ? 'Exportera alla diagram (.json)' : 'Export all diagrams (.json)'}
+          </button>
+          <p>{isSwedish ? 'JSON-exporten är okrypterad.' : 'JSON exports are not encrypted.'}</p>
+        </div>
+      )}
+      {importError && <p role="alert">{importError}</p>}
+      <details className="flow-recovery">
+        <summary>{isSwedish ? 'Import och återställning' : 'Import and recovery'}</summary>
+        <p>
+          {isSwedish
+            ? 'Importerade diagram läggs till som kopior. JSON-exporter är okrypterade.'
+            : 'Imported diagrams are added as copies. JSON exports are not encrypted.'}
+        </p>
+        {!storageError && (
+          <button type="button" onClick={exportAllFlowcharts}>
+            {isSwedish ? 'Exportera alla diagram (.json)' : 'Export all diagrams (.json)'}
+          </button>
+        )}
+        <label>
+          <span>{isSwedish ? 'Lägg till diagram från JSON' : 'Add diagrams from JSON'}</span>
+          <input
+            type="file"
+            accept=".json,application/json"
+            onChange={(event) => void importFlowcharts(event)}
+            disabled={!initialState.valid || Boolean(storageError)}
+          />
+        </label>
+      </details>
       {templatePickerOpen && (
         <div
           className="creative-template-picker"
@@ -1229,8 +1518,33 @@ export function FlowchartEditor({
   language,
   onOpenChange,
 }: FlowchartEditorProps) {
+  const [closeWarning, setCloseWarning] = useState('')
+
+  function changeOpen(nextOpen: boolean) {
+    if (!nextOpen && hasPendingLocalWrites()) {
+      setCloseWarning(
+        language === 'sv'
+          ? 'Vänta tills lokal sparning är klar innan du stänger editorn.'
+          : 'Wait for local saving to finish before closing the editor.',
+      )
+      return
+    }
+    if (
+      !nextOpen &&
+      storageFailures()[storageKey] &&
+      !window.confirm(
+        language === 'sv'
+          ? 'Osparade flödesscheman i denna flik kan gå förlorade. Exportera alla diagram först. Stäng ändå?'
+          : 'Unsaved flowcharts in this tab may be lost. Export all diagrams first. Close anyway?',
+      )
+    )
+      return
+    setCloseWarning('')
+    onOpenChange(nextOpen)
+  }
+
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+    <Dialog.Root open={open} onOpenChange={changeOpen}>
       <Dialog.Portal>
         <Dialog.Overlay className="flow-editor-overlay" />
         <Dialog.Content className="flow-editor-dialog" aria-describedby="flow-editor-description">
@@ -1240,6 +1554,7 @@ export function FlowchartEditor({
           <Dialog.Description id="flow-editor-description" className="sr-only">
             {language === 'sv' ? 'Redigera former och pilar.' : 'Edit shapes and arrows.'}
           </Dialog.Description>
+          {closeWarning && <p role="alert">{closeWarning}</p>}
           <ReactFlowProvider>
             <FlowchartWorkspace language={language} initialTemplate={initialTemplate} />
           </ReactFlowProvider>
